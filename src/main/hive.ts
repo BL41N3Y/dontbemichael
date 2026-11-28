@@ -2905,13 +2905,14 @@ export class HiveManager {
    *  "how to see which emails were organized?"). The office log keeps only
    *  the inbox numbers. Rows past 62 days move to the archive once a day, as
    *  the checks record's do. */
-  recordOrganized(moved: { agentId: string; mailbox: string; action: OrganizeAction; folder: string | null; messages: ReadonlyArray<{ from?: unknown; subject?: unknown }> }): void {
+  recordOrganized(moved: { agentId: string; mailbox: string; action: OrganizeAction; folder: string | null; kept?: boolean; messages: ReadonlyArray<{ from?: unknown; subject?: unknown }> }): void {
     const home = this.getHome();
     if (!home || !moved.messages.length) return;
     const at = Date.now();
     const agentName = this.registry().agents[moved.agentId]?.name?.trim() || null;
     const rows: OrganizedRow[] = moved.messages.map((m) => ({
       at, agentId: moved.agentId, agentName, mailbox: moved.mailbox, action: moved.action, folder: moved.folder,
+      ...(moved.kept ? { kept: true } : {}),
       subject: organizedText(m.subject), from: organizedText(m.from)
     }));
     const file = join(privateRoot(home), ORGANIZED_FILE);

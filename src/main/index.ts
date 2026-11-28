@@ -109,6 +109,7 @@ import { CASE_DRAFT_TIMEOUT_MS, CaseStudyService, caseInput, savePaths } from '.
 import { readSiteLogo } from './siteLogo';
 import type { CaseFont } from '../shared/caseStudy';
 import { CostLedgerStore } from './costLedger';
+import { MailHandledStore } from './mailHandled';
 import { backupFileName, checkBackupPassword, inspectBackup, restoreBackup, writeBackup } from './backup';
 import { MIN_BACKUP_PASSWORD } from './backupSecrets';
 import { photonQueryUrl, readPhoton, type AddressSuggestion } from '../shared/photon';
@@ -123,7 +124,7 @@ declare const __REPORT_KEY__: string;
 import { writeFileAtomic } from './atomicFile';
 import { IntegrationBroker } from './integrationBroker';
 import * as integrations from './integrations';
-import { MailService, handleMailRequest, saveMailbox, removeMailbox, setAgentCapabilities, setSendOnly, cannotStoreReason, classifyMailError, type AddMailboxInput } from './mail';
+import { MailService, handleMailRequest, saveMailbox, removeMailbox, setMailboxKeep, setAgentCapabilities, setSendOnly, cannotStoreReason, classifyMailError, type AddMailboxInput } from './mail';
 import { EMAIL_IPC, gmailMessageUrl, parseEmailHref, type OpenAttachmentResult, type OriginalFailure, type OriginalResult } from '../shared/emailLink';
 import { fetchableUrl, frameNavigationAllowed, remotePictureUrls } from '../shared/emailFrame';
 import { fetchPictures } from './emailPictures';
@@ -1159,7 +1160,11 @@ const mailService = new MailService({
   getConfig: () => readConfig(),
   getPassword: (id) => integrations.getSecret(secretRefForMailbox(id)),
   markStatus: (id, status, reason) => markMailboxStatus(id, status, reason),
-  journalPath: officeDataPath('mail-send-journal.json')
+  journalPath: officeDataPath('mail-send-journal.json'),
+  // Keep mail in the inbox (docs/designs/keep-mail-in-inbox.md). Read at call
+  // time, so persist and pulseOffice (declared below) are in place by then.
+  handled: new MailHandledStore(() => persist.database(), () => pulseOffice()),
+  log: (line) => console.log(line)
 });
 
 /** MB-7: a mailbox that stops accepting its password is marked "needs you" in
@@ -1606,6 +1611,7 @@ const mailAdmin = {
   deleteSecret: (ref: string) => integrations.deleteSecret(ref),
   endGrant: (agentId: string, mailbox: string, reason: string) => mailApprovals.endGrant(agentId, mailbox, reason),
   cancelFor: (agentId: string, mailbox: string, reason: string) => { mailApprovals.cancel({ agentId, mailbox }, reason); },
+  forgetHandled: (mailbox: string) => mailService.handledRecord()?.forget(mailbox),
   sendingChanged: (agentId: string, mailbox: string, address: string, sending: SendingMode, handBack: boolean) => mailApprovals.sendingChanged(agentId, mailbox, address, sending, handBack),
   present: memberPresent,
   canStoreSecrets: () => integrations.canStoreSecrets()
@@ -4945,6 +4951,11 @@ ipcMain.handle('mail:remove', (_evt, id: unknown) => {
   const res = removeMailbox(mailService, mailAdmin, id);
   if (res.ok && rec?.status === 'needs-attention') closeMailboxCard(id, `${rec.address} was removed in Settings.`);
   return res;
+});
+/** The owner's Keep mail in the inbox switch (docs/designs/keep-mail-in-inbox.md). */
+ipcMain.handle('mail:setKeepInInbox', (_evt, id: unknown, keep: unknown) => {
+  if (typeof id !== 'string' || typeof keep !== 'boolean') return { ok: false };
+  return setMailboxKeep(mailAdmin, id, keep);
 });
 ipcMain.handle('mail:setCapabilities', (_evt, agentId: unknown, caps: unknown) => {
   if (typeof agentId !== 'string' || !caps || typeof caps !== 'object') return { ok: false, restartNeeded: false };

@@ -23,6 +23,7 @@ import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import { simpleParser } from 'mailparser';
 import { writeFileAtomic } from './atomicFile';
+import type { HandledMail } from './mailHandled';
 import { SECRETS_FILE_UNREADABLE } from '../shared/secretStore';
 import {
   MAIL_TOOL_OPS,
@@ -147,6 +148,9 @@ export interface ImapLike {
   messageFlagsAdd?(range: string | number[], flags: string[], opts?: { uid?: boolean; useLabels?: boolean }): Promise<unknown>;
   messageMove?(range: string | number[], destination: string, opts?: { uid?: boolean }): Promise<unknown>;
   mailboxCreate?(path: string): Promise<unknown>;
+  /** The open folder (ImapFlow): its UIDVALIDITY names the uids a handled
+   *  record keeps (keep-mail-in-inbox.md). */
+  mailbox?: false | { uidValidity?: bigint | number | string };
   /** One body part, decoded, as UTF-8 for text (ImapFlow). Optional so a
    *  client without it reads whole messages. */
   download?(range: string | number, part?: string, options?: { uid?: boolean; maxBytes?: number; chunkSize?: number }): Promise<{ content?: AsyncIterable<Buffer | string> }>;
@@ -288,6 +292,17 @@ function isGmail(list: Array<{ path: string }>): boolean {
 }
 
 const RESERVED_USES = new Set(['\\Trash', '\\Junk', '\\Sent', '\\Drafts', '\\All', '\\Flagged', '\\Important']);
+
+/** Whether a label names one of the server's system folders (or one inside
+ *  it), whatever its name in this language. */
+function isSystemFolder(folders: Array<{ path: string; specialUse?: string; delimiter?: string }>, label: string): boolean {
+  const l = label.toLowerCase();
+  return folders.some((f) => {
+    if (!f.specialUse || !RESERVED_USES.has(f.specialUse)) return false;
+    const sys = f.path.toLowerCase();
+    return l === sys || [f.delimiter, '/', '.'].some((d) => !!d && l.startsWith(sys + d));
+  });
+}
 /** Folders a label search never opens: spam, trash and drafts. */
 const OFF_LIMITS_USES = new Set(['\\Trash', '\\Junk', '\\Drafts']);
 const OFF_LIMITS_NAMES = /^(?:\[(?:gmail|google mail)\]\/(?:spam|trash|bin|drafts)|(?:inbox[./])?(?:junk|spam|junk e-?mail|bulk|bulk mail|trash|deleted items|deleted messages|bin|drafts?))$/i;
@@ -315,6 +330,8 @@ export interface OrganizedMove {
   mailbox: string;
   action: 'archive' | 'mark_read' | 'mark_junk';
   folder: string | null;
+  /** Archived in a mailbox that keeps mail in the inbox: labelled and left there. */
+  kept?: boolean;
   messages: Array<{ id: string; from: string; subject: string }>;
 }
 
@@ -334,7 +351,20 @@ export interface MailDeps {
    *  in the middle of is not sent a second time either (for PENDING_MEMORY_MS).
    *  Without it the record lives in memory only. */
   journalPath?: string;
+  /** Inbox mail dealt with in a mailbox that keeps mail in the inbox
+   *  (docs/designs/keep-mail-in-inbox.md). Without it such a mailbox refuses
+   *  archive, so mail is never left in the inbox unrecorded. */
+  handled?: HandledMail;
 }
+
+/** The open folder's UIDVALIDITY as text; "0" when the server did not say. */
+function uidValidityOf(c: ImapLike): string {
+  const v = c.mailbox ? c.mailbox.uidValidity : undefined;
+  return v === undefined || v === null ? '0' : String(v);
+}
+
+/** Why a mailbox that keeps mail cannot record handled mail right now. */
+const HANDLED_UNAVAILABLE = 'This mailbox keeps mail in the inbox, and the app cannot record which mail is dealt with right now, so nothing was changed. Try again in a few minutes.';
 
 // `secure: false` means STARTTLS (MailServer), and both libraries only try it
 // when the server offers it: one that doesn't (or someone on the network who
@@ -713,10 +743,14 @@ export class MailService {
   private static drafts = (c: ImapLike): Promise<string> => MailService.special(c, '\\Drafts', ['Drafts', '[Gmail]/Drafts', 'INBOX.Drafts', 'Draft']);
   private static sentBox = (c: ImapLike): Promise<string> => MailService.special(c, '\\Sent', ['Sent', '[Gmail]/Sent Mail', 'Sent Messages', 'INBOX.Sent', 'Sent Items']);
 
-  async search(id: string, q: { text?: string; from?: string; subject?: string; since?: string; unread?: boolean; limit?: number; page?: number; folder?: string }) {
+  async search(id: string, q: { text?: string; from?: string; subject?: string; since?: string; unread?: boolean; limit?: number; page?: number; folder?: string; includeHandled?: boolean }) {
     const limit = Math.min(Math.max(1, Math.floor(q.limit ?? SEARCH_DEFAULT)), SEARCH_MAX);
     const page = Math.max(0, Math.floor(q.page ?? 0));
     const key = folderKey(q.folder);
+    // A mailbox that keeps mail in the inbox: the inbox shows only mail nobody
+    // has dealt with yet, unless the search asks for the rest too.
+    const hideHandled = key === 'inbox' && this.keepsMail(id) && !q.includeHandled;
+    if (hideHandled && !this.deps.handled?.ready()) throw new MailError('unsupported', HANDLED_UNAVAILABLE);
     return this.inFolder(id, MailService.folderOf(key), async (c) => {
       const query: Record<string, unknown> = {};
       if (q.text) query.text = q.text;
@@ -727,7 +761,18 @@ export class MailService {
       if (!Object.keys(query).length) query.all = true;
       // Never the owner's unsent drafts: Gmail's All Mail (the archive) holds them too.
       query.draft = false;
-      const newest = await this.searchIds(c, id, key, query, page);
+      let newest = await this.searchIds(c, id, key, query, page);
+      let handledCount = 0;
+      if (hideHandled) {
+        const validity = uidValidityOf(c);
+        const { uids: handled, restarted } = this.deps.handled!.handled(id, validity);
+        if (restarted) this.deps.log?.(`[mail] inbox rebuilt on ${id}, handled record restarts`);
+        // A whole inbox listing also drops rows for mail the owner moved away.
+        if (query.all === true && page === 0) this.deps.handled!.prune(id, validity, new Set(newest));
+        const before = newest.length;
+        newest = newest.filter((u) => !handled.has(u));
+        handledCount = before - newest.length;
+      }
       const slice = newest.slice(page * limit, page * limit + limit);
       const messages: Array<{ id: string; from: string; subject: string; date: string; unread: boolean }> = [];
       if (slice.length) {
@@ -750,10 +795,21 @@ export class MailService {
       // answer itself (owner, 2026-10-04: Pam searched only the inbox after the
       // folders shipped and concluded her tool could not see the rest).
       const hint = key === 'inbox' && !newest.length
-        ? { hint: 'Nothing in the inbox. Archived mail is in folder "archive" and mail the owner or the team sent is in folder "sent": search there too.' }
+        ? hideHandled
+          ? { hint: 'Nothing new in the inbox. This mailbox keeps mail in the inbox: mail already dealt with stays there, so search with include_handled to see it, and in folder "sent" for mail the owner or the team sent.' }
+          : { hint: 'Nothing in the inbox. Archived mail is in folder "archive" and mail the owner or the team sent is in folder "sent": search there too.' }
         : {};
-      return { folder: folderName(key), messages, total: newest.length, page, more: newest.length > (page + 1) * limit, ...hint };
+      const kept = hideHandled ? { handled_not_shown: handledCount } : {};
+      return { folder: folderName(key), messages, total: newest.length, page, more: newest.length > (page + 1) * limit, ...kept, ...hint };
     }, 'Searching the mailbox');
+  }
+
+  /** The handled mail record, for a removed mailbox's rows. */
+  handledRecord(): HandledMail | undefined { return this.deps.handled; }
+
+  /** Whether the owner chose Keep mail in the inbox for this mailbox. */
+  private keepsMail(id: string): boolean {
+    return (this.deps.getConfig().mailboxes ?? []).some((m) => m.id === id && m.keepInInbox === true);
   }
 
   /** The ids a query matches, newest first. A later page reuses what its
@@ -783,6 +839,10 @@ export class MailService {
    */
   async organize(id: string, action: 'archive' | 'mark_read' | 'mark_junk', uids: number[], label?: string) {
     if (!uids.length) throw new MailError('bad-request', `${action} needs the message ids from search.`);
+    // Keep mail in the inbox (keep-mail-in-inbox.md): archive labels, marks
+    // read and records the mail as handled, and nothing moves. Junk still goes.
+    const keep = action === 'archive' && this.keepsMail(id);
+    if (keep && !this.deps.handled?.ready()) throw new MailError('unsupported', HANDLED_UNAVAILABLE);
     // Moved or marked mail changes what a search finds: search again.
     for (const [k, v] of this.searches) if (v.mailbox === id) this.searches.delete(k);
     return this.inFolder(id, MailService.inbox, async (c) => {
@@ -804,7 +864,7 @@ export class MailService {
       const about = found.map((u) => ({ id: String(u), from: words.get(u)?.from ?? '', subject: words.get(u)?.subject ?? '' }));
       if (action === 'mark_read') {
         await c.messageFlagsAdd(found, ['\\Seen'], { uid: true });
-        return { done: found.map(String), missing: missing.map(String), about, folder: null };
+        return { done: found.map(String), missing: missing.map(String), about, folder: null, kept: false };
       }
       // Where they go is settled before anything changes, so a mailbox with no
       // junk folder leaves the messages exactly as they were.
@@ -812,18 +872,24 @@ export class MailService {
       // The same test as a search's archive, so archived mail is where the
       // team later looks for it (Codex adversarial review, 2026-10-04).
       const gmail = isGmail(folders) && folders.some((f) => f.specialUse === '\\All');
+      if (keep) {
+        if (label && isSystemFolder(folders, label)) throw new MailError('bad-request', `"${label}" is a system folder, not a label.`);
+        // The record first: mail labelled but not recorded would come back on
+        // every inbox search. A label that fails after it leaves the mail
+        // handled and unlabelled, which the agent hears as an error.
+        this.deps.handled!.mark(id, uidValidityOf(c), found, label);
+        // Gmail keeps the label beside Inbox; other servers have no labels,
+        // so the label lives in the record and the organized list only.
+        if (gmail && label) await c.messageFlagsAdd(found, [label], { uid: true, useLabels: true });
+        await c.messageFlagsAdd(found, ['\\Seen'], { uid: true });
+        return { done: found.map(String), missing: missing.map(String), ...(label ? { label } : {}), about, folder: label ?? null, kept: true };
+      }
       let destination: string;
       if (action === 'mark_junk') {
         const junk = folders.find((f) => f.specialUse === '\\Junk') ?? folders.find((f) => /^(junk|spam|junk e-?mail|\[gmail\]\/spam|inbox\.junk)$/i.test(f.path));
         if (!junk) throw new MailError('not-found', 'This mailbox has no junk folder.');
         destination = junk.path;
-      } else if (label && folders.some((f) => {
-        if (!f.specialUse || !RESERVED_USES.has(f.specialUse)) return false;
-        const sys = f.path.toLowerCase();
-        const l = label.toLowerCase();
-        // The folder itself, or one inside it, whatever its name in this language.
-        return l === sys || [f.delimiter, '/', '.'].some((d) => !!d && l.startsWith(sys + d));
-      })) {
+      } else if (label && isSystemFolder(folders, label)) {
         throw new MailError('bad-request', `"${label}" is a system folder, not a label.`);
       } else if (gmail) {
         // Gmail: the label is added in place, then the message leaves the inbox
@@ -838,7 +904,7 @@ export class MailService {
       await c.messageFlagsAdd(found, ['\\Seen'], { uid: true });
       await c.messageMove(found, destination, { uid: true });
       const folder = action === 'archive' ? (gmail ? label ?? null : destination) : null;
-      return { done: found.map(String), missing: missing.map(String), ...(label ? { label } : {}), about, folder };
+      return { done: found.map(String), missing: missing.map(String), ...(label ? { label } : {}), about, folder, kept: false };
     }, action === 'mark_read' ? 'Marking mail read' : action === 'mark_junk' ? 'Moving mail to junk' : 'Archiving mail');
   }
 
@@ -1543,6 +1609,11 @@ const sendingStanding = new Set<string>();
  *  write): a later send repeats the result instead of sending again. */
 const sentUnrecorded = new Map<string, string>();
 
+/** What Keep mail in the inbox means, for list_mailboxes and the archive
+ *  result (docs/designs/keep-mail-in-inbox.md). */
+const KEEP_HOW = 'The owner chose to keep mail in this inbox (Settings, Connections, Mailboxes). archive labels each message, marks it read and records it as dealt with; it stays in the inbox, so the owner still sees it there. A search of the inbox shows only mail nobody has dealt with yet; add include_handled to see the rest. Your work is the same: give every new message its outcome, then archive it. mark_junk still moves junk out.';
+const KEPT_NOTE = 'Kept in the inbox, the owner\'s choice for this mailbox: labelled, marked read and recorded as dealt with, so inbox searches no longer show it.';
+
 /** What Send only means, for a grant's list_mailboxes entry. */
 const SEND_ONLY_HOW = 'You send only from this mailbox: draft, propose and send follow its sending, below; search, read, archive, mark_read, mark_junk, forward and attach_from do not. Its owner reads the replies, and Michael passes on what is yours. Need a file or a fact from an email in it: ask read_by, the teammate who reads it. To follow up in the same thread, reply_to with this mailbox and the message_id of one of your_recent_sends.';
 
@@ -1723,7 +1794,7 @@ async function runMailRequest(
     const standingFor = (mid: string, mode: SendingMode) => (mode !== 'approval' ? [] : (deps.proposals?.standing(agentId) ?? []).filter((r) => r.mailbox === mid).map((r) => ({ standing: r.id, kind: r.kind })));
     const entries: Array<Record<string, unknown>> = own.map((mid) => {
       const r = recs.find((m) => m.id === mid);
-      return { mailbox: mid, address: r?.address, status: r?.status };
+      return { mailbox: mid, address: r?.address, status: r?.status, ...(r?.keepInInbox ? { keeps_mail_in_inbox: true } : {}) };
     });
     if (grant) {
       const r = recs.find((m) => m.id === grant.mailbox);
@@ -1746,7 +1817,7 @@ async function runMailRequest(
         // The member's own mailbox; a grant carries its own sending and how.
         ...(own.length ? {
           sending: sendingWords(sendingMode(email)),
-          how: SENDING_HOW[sendingMode(email)],
+          how: recs.some((m) => m.id === own[0] && m.keepInInbox) ? `${SENDING_HOW[sendingMode(email)]} ${KEEP_HOW}` : SENDING_HOW[sendingMode(email)],
           // Kinds the owner let this agent send without asking (send with standing).
           standing_approvals: standingFor(own[0], sendingMode(email))
         } : {}),
@@ -1975,7 +2046,7 @@ async function runMailRequest(
       return { status: 200, body: await svc.search(mailbox!, {
         text: str(body.text, 200), from: str(body.from, 200), subject: str(body.subject, 200), since: str(body.since, 40),
         unread: body.unread === true, limit: typeof body.limit === 'number' ? body.limit : undefined, page: typeof body.page === 'number' ? body.page : undefined,
-        folder: str(body.folder, 80)
+        folder: str(body.folder, 80), includeHandled: body.include_handled === true
       }) };
     }
     if (op === 'read') {
@@ -2035,14 +2106,14 @@ async function runMailRequest(
       const label = op === 'archive' ? str(body.label, 60)?.trim().replace(/[\r\n]/g, ' ') : undefined;
       const problem = label ? labelProblem(label) : null;
       if (problem) return { status: 400, body: { error: problem } };
-      const { about, folder, ...done } = await svc.organize(mailbox!, op, uids, label);
+      const { about, folder, kept, ...done } = await svc.organize(mailbox!, op, uids, label);
       // Every move is written to the office log, so the owner can see what an
       // agent cleared from the inbox and where it went.
       try { deps.audit?.({ kind: 'mail-organize', agentId, mailbox, action: op, ids: done.done, ...(label ? { label } : {}) }); } catch { /* the move stands */ }
       // And each email's sender and subject to the owner's private list (the
       // agent's answer stays as it was: it already read them).
-      try { deps.organized?.({ agentId, mailbox: mailbox!, action: op, folder, messages: about }); } catch { /* the move stands */ }
-      return { status: 200, body: done };
+      try { deps.organized?.({ agentId, mailbox: mailbox!, action: op, folder, messages: about, ...(kept ? { kept: true } : {}) }); } catch { /* the move stands */ }
+      return { status: 200, body: kept ? { ...done, kept_in_inbox: KEPT_NOTE } : done };
     }
     if (!input.to || !input.subject) return { status: 400, body: { error: `${op} needs "to" and "subject".` } };
     // Read inside the member's walls before anything is drafted, filed or sent,
@@ -2129,6 +2200,8 @@ export interface MailAdminDeps {
   endGrant?(agentId: string, mailbox: string, reason: string): void;
   /** Withdraw an agent's waiting and approved emails from a mailbox. */
   cancelFor?(agentId: string, mailbox: string, reason: string): void;
+  /** A removed mailbox's handled mail record (keep-mail-in-inbox.md). */
+  forgetHandled?(mailbox: string): void;
   /** The owner changed an agent's Sending on a mailbox it keeps: tell it,
    *  note it in its memory, and on Can send hand back its waiting emails. */
   sendingChanged?(agentId: string, mailbox: string, address: string, sending: SendingMode, handBack: boolean): void;
@@ -2203,7 +2276,7 @@ export async function saveMailbox(svc: MailService, admin: MailAdminDeps, preset
   }
   const now = Date.now();
   const prior = existing.find((m) => m.id === id);
-  const record: MailboxRecord = { id, address, provider: input.provider, imap, smtp, status: 'connected', createdAt: prior?.createdAt ?? now, updatedAt: now };
+  const record: MailboxRecord = { id, address, provider: input.provider, imap, smtp, status: 'connected', ...(prior?.keepInInbox ? { keepInInbox: true } : {}), createdAt: prior?.createdAt ?? now, updatedAt: now };
   admin.saveConfig({ mailboxes: prior ? existing.map((m) => (m.id === id ? record : m)) : [...existing, record] });
   svc.close(id); // a fixed password must not reuse the old connection
   return { ok: true, record };
@@ -2241,8 +2314,25 @@ export function removeMailbox(svc: MailService, admin: MailAdminDeps, id: string
     try { admin.endGrant?.(agentId, id, `${address} was removed in Settings.`); } catch (e) { console.error('[mail] end grant:', e); }
   }
   if (admin.deleteSecret(secretRefForMailbox(id)) === false) console.error('[mail] the mailbox was removed, but its saved password could not be:', id);
+  try { admin.forgetHandled?.(id); } catch (e) { console.error('[mail] forget handled:', e); }
   svc.close(id);
   return { ok: true, affected };
+}
+
+/** The owner's Keep mail in the inbox switch on one mailbox
+ *  (docs/designs/keep-mail-in-inbox.md). The handled record stays when it is
+ *  turned off, so turning it back on finds the same mail dealt with. */
+export function setMailboxKeep(admin: MailAdminDeps, id: string, keep: boolean): { ok: boolean } {
+  const list = admin.getConfig().mailboxes ?? [];
+  if (!list.some((m) => m.id === id)) return { ok: false };
+  admin.saveConfig({
+    mailboxes: list.map((m) => {
+      if (m.id !== id) return m;
+      const { keepInInbox: _was, ...rest } = m;
+      return { ...rest, ...(keep ? { keepInInbox: true } : {}), updatedAt: Date.now() };
+    })
+  });
+  return { ok: true };
 }
 
 /** Save one agent's Capabilities. Unknown mailbox ids are dropped. Returns
