@@ -1568,8 +1568,6 @@ const api = {
   /** Which OS this window runs on, for platform-specific copy. */
   platform: process.platform as string,
   arch: process.arch as string,
-  /** The OS version (e.g. 10.0.26100 on Windows 11), for a prefilled problem report. */
-  osVersion: (typeof process.getSystemVersion === 'function' ? process.getSystemVersion() : '') as string,
   /** DEV ONLY — fabricate an update status so the update card can be inspected without
    *  cutting a release. Refused (`{ok:false}`) in a packaged build; see the
    *  handler in updater.ts. Call it from the devtools console:

@@ -1,4 +1,3 @@
-- **What an email promises becomes a card Michael keeps.**
-- Remove a business whose folder is gone.
-- Attach PDFs and documents again.
-- An update the job already covers says so.
+- **A file you asked to change opens on the new version.**
+- Earlier wording stays at the end, marked do not send.
+- A record a team member keeps keeps its own history.
