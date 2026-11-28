@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.4.6] (2026-11-28)
+
+### Changed
+- **A file you asked to change opens on the new version.** When you ask a team member for changes to a file they made for you to look at, such as drafts or a plan, they change that file in place: the new wording goes where the old was, and the earlier wording moves to a section at the end headed Earlier versions, do not send, newest first. Open on the Ask me card shows the version to look at first. A record a team member keeps, such as a customer list, still keeps its own history file.
+
 ## [0.4.5] (2026-11-27)
 
 ### Added

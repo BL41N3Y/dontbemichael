@@ -41,8 +41,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.4.5: what an email promises becomes a card.** When a team member's email tells
-> someone the office will send something later, Michael keeps a card for it until the follow up goes out.
+> **New in 0.4.6: a file you asked to change opens on the new version.** A team member changes the
+> file itself, and the earlier wording moves to the end, so Open on Ask me shows what to look at first.
 
 ## Contents
 
