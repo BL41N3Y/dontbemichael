@@ -6117,6 +6117,7 @@ function teardownAndQuit(): void {
   // Each teardown step is best-effort: a throw here (e.g. a dying child or a
   // half-torn-down socket) must never abort the quit or pop a crash dialog.
   try { clearMissionTimers(); } catch (e) { console.error('[quit] clearMissionTimers:', e); }
+  try { stopAlwaysOnBeats(); } catch (e) { console.error('[quit] stopAlwaysOnBeats:', e); }
   try { integrationBroker.stop(); } catch (e) { console.error('[quit] broker.stop:', e); }
   try { mailService.closeAll(); } catch (e) { console.error('[quit] mail.closeAll:', e); }
   try { hive.stopRouter(); } catch (e) { console.error('[quit] stopRouter:', e); }
@@ -6208,6 +6209,7 @@ ipcMain.handle('app:closingTimeSaid', (_evt, ids: unknown) => {
 function stopForReset(tag: string, opts: { keepPersist?: boolean } = {}): void {
   const step = (name: string, fn: () => void): void => { try { fn(); } catch (e) { console.error(`[${tag}] ${name}:`, e); } };
   step('clearMissionTimers', () => clearMissionTimers());
+  step('stopAlwaysOnBeats', () => stopAlwaysOnBeats());
   step('broker.stop', () => integrationBroker.stop());
   step('mail.closeAll', () => mailService.closeAll());
   step('stopRouter', () => hive.stopRouter());
@@ -7365,6 +7367,19 @@ function armAlwaysOnBeats(): void {
   runWorkerWakeBeat(); // catch-up on arm — power-resume re-arms and drains the backlog
   // A break's timer freezes in system sleep like the beats above.
   armOfficeBreak();
+}
+
+/** Stop every beat armAlwaysOnBeats set, before a quit or a reset closes the
+ *  database and kills the terminals. Seen 2026-11-28: a breaker beat fired after
+ *  persist.close() ("harness.db is not open") and the safe clear beat typed into
+ *  a terminal killAll had just removed. */
+function stopAlwaysOnBeats(): void {
+  for (const t of [fleetTimer, breakerBeatTimer, workerWakeTimer, safeClearTimer, pulseFlushTimer, pulseTickTimer, pulsePresenceTimer]) {
+    if (t) clearInterval(t);
+  }
+  fleetTimer = breakerBeatTimer = workerWakeTimer = safeClearTimer = pulseFlushTimer = pulseTickTimer = pulsePresenceTimer = null;
+  if (officeBreakTimer) clearTimeout(officeBreakTimer);
+  officeBreakTimer = null;
 }
 
 /** Wall-clock instant we last observed the machine suspend or lock, so a resume
