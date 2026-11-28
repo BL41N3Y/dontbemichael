@@ -72,7 +72,10 @@ mail; not done.
   Accepted; the log line `[mail] inbox rebuilt on <mailbox>, handled record restarts` says so.
 - Rows for uids no longer in the inbox (the owner moved or deleted them) are pruned on the next
   inbox search of that mailbox.
-- Turning the choice off keeps the table; turning it back on reuses it. Removing the mailbox drops
+- Turning the choice off keeps the table, and inbox searches still leave out the mail it names:
+  that mail is still in the inbox, already answered, and must not come back as new work (ship
+  review, 2026-11-28). Archive moves mail out again; rows for mail that left the inbox are pruned.
+  Turning it back on reuses the table. Removing the mailbox drops
   its rows. Reset and start over erase them with the office's other Pulse data.
 
 ### What agents are told
@@ -148,4 +151,8 @@ about an hour, about 15 minutes here. Risk low: off is today's path, untouched.
 - Tests: `test/keep-mail-in-inbox.test.cjs` (service, broker, settings, words) and
   `test/mail-handled-store.test.cjs` (SQLite, run under Electron's Node). Migration count tests moved
   from 7 to 8; the Mailboxes "no switch" check now allows only this switch.
-
+- Ship review fixes (2026-11-28): handled mail stays hidden with the switch off; a record failure is
+  reported as the app's, never the mail server's, and a prune failure never fails a search; any first
+  page inbox search prunes (filtered ones ask the server for the whole inbox); in keep mode an
+  `archive:` or `label:` id is pointed at include_handled; saving the switch never hides an earlier
+  failure alert.

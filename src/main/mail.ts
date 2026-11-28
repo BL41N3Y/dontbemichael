@@ -747,10 +747,13 @@ export class MailService {
     const limit = Math.min(Math.max(1, Math.floor(q.limit ?? SEARCH_DEFAULT)), SEARCH_MAX);
     const page = Math.max(0, Math.floor(q.page ?? 0));
     const key = folderKey(q.folder);
-    // A mailbox that keeps mail in the inbox: the inbox shows only mail nobody
-    // has dealt with yet, unless the search asks for the rest too.
-    const hideHandled = key === 'inbox' && this.keepsMail(id) && !q.includeHandled;
-    if (hideHandled && !this.deps.handled?.ready()) throw new MailError('unsupported', HANDLED_UNAVAILABLE);
+    // The inbox shows only mail nobody has dealt with yet, unless the search
+    // asks for the rest too. Mail recorded as handled stays hidden after the
+    // owner turns Keep mail in the inbox off: it is still in the inbox, already
+    // answered, and must not come back as new work (ship review, 2026-11-28).
+    const keeps = key === 'inbox' && this.keepsMail(id);
+    const hideHandled = key === 'inbox' && !q.includeHandled;
+    if (keeps && hideHandled && !this.deps.handled?.ready()) throw new MailError('unsupported', HANDLED_UNAVAILABLE);
     return this.inFolder(id, MailService.folderOf(key), async (c) => {
       const query: Record<string, unknown> = {};
       if (q.text) query.text = q.text;
@@ -763,12 +766,30 @@ export class MailService {
       query.draft = false;
       let newest = await this.searchIds(c, id, key, query, page);
       let handledCount = 0;
-      if (hideHandled) {
+      const record = this.deps.handled;
+      if (hideHandled && record?.ready()) {
         const validity = uidValidityOf(c);
-        const { uids: handled, restarted } = this.deps.handled!.handled(id, validity);
-        if (restarted) this.deps.log?.(`[mail] inbox rebuilt on ${id}, handled record restarts`);
-        // A whole inbox listing also drops rows for mail the owner moved away.
-        if (query.all === true && page === 0) this.deps.handled!.prune(id, validity, new Set(newest));
+        let handled = new Set<number>();
+        try {
+          const read = record.handled(id, validity);
+          handled = read.uids;
+          if (read.restarted) this.deps.log?.(`[mail] inbox rebuilt on ${id}, handled record restarts`);
+        } catch (e) {
+          // Kept mail would all show as new: refuse. Switched off, a failed
+          // read shows the inbox as it is, as before the switch existed.
+          if (keeps) throw new MailError('unsupported', HANDLED_UNAVAILABLE);
+          this.deps.log?.(`[mail] handled record unreadable on ${id}: ${String((e as Error)?.message ?? e).slice(0, 120)}`);
+        }
+        // A first page drops rows for mail the owner moved away. Housekeeping
+        // only: a failure leaves the rows and the search stands.
+        if (handled.size && page === 0) {
+          try {
+            const inbox = query.all === true ? newest : [...((await c.search({ all: true }, { uid: true })) || [])];
+            record.prune(id, validity, new Set(inbox));
+          } catch (e) {
+            this.deps.log?.(`[mail] handled record not pruned on ${id}: ${String((e as Error)?.message ?? e).slice(0, 120)}`);
+          }
+        }
         const before = newest.length;
         newest = newest.filter((u) => !handled.has(u));
         handledCount = before - newest.length;
@@ -794,12 +815,13 @@ export class MailService {
       // with an outcome, and the owner's replies live in Sent. Say so in the
       // answer itself (owner, 2026-10-04: Pam searched only the inbox after the
       // folders shipped and concluded her tool could not see the rest).
+      const leftOut = keeps || handledCount > 0;
       const hint = key === 'inbox' && !newest.length
-        ? hideHandled
-          ? { hint: 'Nothing new in the inbox. This mailbox keeps mail in the inbox: mail already dealt with stays there, so search with include_handled to see it, and in folder "sent" for mail the owner or the team sent.' }
+        ? leftOut
+          ? { hint: 'Nothing new in the inbox. Mail the team already dealt with that is still in the inbox is left out: search with include_handled to see it. Archived mail is in folder "archive" and mail the owner or the team sent is in folder "sent".' }
           : { hint: 'Nothing in the inbox. Archived mail is in folder "archive" and mail the owner or the team sent is in folder "sent": search there too.' }
         : {};
-      const kept = hideHandled ? { handled_not_shown: handledCount } : {};
+      const kept = hideHandled && leftOut ? { handled_not_shown: handledCount } : {};
       return { folder: folderName(key), messages, total: newest.length, page, more: newest.length > (page + 1) * limit, ...kept, ...hint };
     }, 'Searching the mailbox');
   }
@@ -877,7 +899,8 @@ export class MailService {
         // The record first: mail labelled but not recorded would come back on
         // every inbox search. A label that fails after it leaves the mail
         // handled and unlabelled, which the agent hears as an error.
-        this.deps.handled!.mark(id, uidValidityOf(c), found, label);
+        try { this.deps.handled!.mark(id, uidValidityOf(c), found, label); }
+        catch { throw new MailError('unsupported', HANDLED_UNAVAILABLE); }
         // Gmail keeps the label beside Inbox; other servers have no labels,
         // so the label lives in the record and the organized list only.
         if (gmail && label) await c.messageFlagsAdd(found, [label], { uid: true, useLabels: true });
@@ -2099,7 +2122,15 @@ async function runMailRequest(
       const raw = Array.isArray(body.ids) ? body.ids : body.id !== undefined ? [body.id] : [];
       // Only inbox mail is archived, marked or moved: anything else is already out of the inbox.
       const outside = raw.find((v) => typeof v === 'string' && /^(sent|archive|label):/.test(v.trim()));
-      if (outside !== undefined) return { status: 400, body: { error: `${op} works on inbox messages only; "${outside}" is already out of the inbox.` } };
+      if (outside !== undefined) {
+        // A mailbox that keeps mail: All Mail and labels also hold mail still in
+        // the inbox, so the id is not proof the message left it.
+        const keeps = (cfg.mailboxes ?? []).some((m) => m.id === mailbox && m.keepInInbox === true);
+        const why = keeps && /^(archive|label):/.test(String(outside).trim())
+          ? `${op} takes inbox ids, and "${outside}" is an id from another folder. This mailbox keeps mail in the inbox, so the message may still be there: search the inbox with include_handled to get its inbox id.`
+          : `${op} works on inbox messages only; "${outside}" is already out of the inbox.`;
+        return { status: 400, body: { error: why } };
+      }
       const uids = [...new Set(raw.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))];
       if (!uids.length) return { status: 400, body: { error: `${op} needs "ids": the message ids from search.` } };
       if (uids.length > ORGANIZE_MAX) return { status: 400, body: { error: `At most ${ORGANIZE_MAX} messages per call.` } };

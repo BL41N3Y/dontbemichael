@@ -206,7 +206,71 @@ test('kept: an empty inbox says where handled mail is', async () => {
   const { call } = setup({ inbox: [msg(1, 'Only one')] });
   await call('archive', { ids: ['1'] });
   const res = await call('search', {});
-  assert.match(res.body.hint, /Nothing new in the inbox\. This mailbox keeps mail in the inbox[\s\S]*include_handled/);
+  assert.match(res.body.hint, /Nothing new in the inbox\. Mail the team already dealt with that is still in the inbox is left out: search with include_handled/);
+});
+
+test('switched off after a while: mail the team dealt with stays hidden, new mail moves out as before', async () => {
+  // Value: protects=clients never get a second reply after the owner turns the switch off; fails_when=handled mail shows as new once keepInInbox is false; why_new=ship review 2026-11-28 (important finding); seam=none
+  const { call, config, folders, calls } = setup();
+  await call('archive', { ids: ['1', '2'], label: 'Finance' });
+  delete config.mailboxes[0].keepInInbox;
+  const inbox = await call('search', {});
+  assert.deepEqual(subjects(inbox), ['Lunch?']);
+  assert.equal(inbox.body.handled_not_shown, 2);
+  const res = await call('archive', { ids: ['3'] });
+  assert.equal(res.body.kept_in_inbox, undefined);
+  assert.deepEqual(calls.moved, ['[Gmail]/All Mail'], 'off: archive moves again');
+  assert.deepEqual(folders.INBOX.map((m) => m.uid), [1, 2]);
+  const empty = await call('search', {});
+  assert.deepEqual(subjects(empty), []);
+  assert.match(empty.body.hint, /left out: search with include_handled/);
+  assert.equal((await call('search', { include_handled: true })).body.total, 2);
+});
+
+test('a failing record is the app\'s problem, never the mail server\'s, and pruning never fails a search', async () => {
+  // Value: protects=an agent is not told the mail server broke when the app's own record failed, and housekeeping cannot fail a search; fails_when=a store error surfaces as "The mail server returned an error" or a prune error fails the search; why_new=ship review 2026-11-28; seam=none
+  const broken = memoryHandled();
+  broken.handled = () => { throw new Error('database is locked'); };
+  const a = setup({ handled: broken });
+  const res = await a.call('search', {});
+  assert.notEqual(res.status, 200);
+  assert.match(res.body.error, /the app cannot record which mail is dealt with right now/);
+  assert.doesNotMatch(res.body.error, /mail server returned/);
+
+  const noMark = memoryHandled();
+  noMark.mark = () => { throw new Error('disk I/O error'); };
+  const b = setup({ handled: noMark });
+  const arch = await b.call('archive', { ids: ['1'], label: 'Finance' });
+  assert.match(arch.body.error, /the app cannot record which mail is dealt with right now, so nothing was changed/);
+  assert.equal(b.folders.INBOX[0].labels.size + b.folders.INBOX[0].flags.size, 0, 'nothing changed');
+
+  const noPrune = memoryHandled();
+  noPrune.prune = () => { throw new Error('database is locked'); };
+  const c = setup({ handled: noPrune });
+  await c.call('archive', { ids: ['1'] });
+  const ok = await c.call('search', {});
+  assert.equal(ok.status, 200);
+  assert.ok(c.logs.some((l) => /handled record not pruned on office: database is locked/.test(l)));
+});
+
+test('a filtered first page search also drops rows for mail the owner moved away', async () => {
+  // Value: protects=the record shrinks even for a member who always searches with a filter; fails_when=prune runs only on unfiltered listings; why_new=ship review 2026-11-28; seam=none
+  const { call, folders, handled } = setup();
+  await call('archive', { ids: ['1', '2'] });
+  folders.INBOX = folders.INBOX.filter((m) => m.uid !== 1);
+  await call('search', { subject: 'Lunch' });
+  assert.deepEqual([...handled.rows.get('office|7').keys()], [2]);
+});
+
+test('kept: an archive or label id is pointed at include_handled, not called out of the inbox', async () => {
+  // Value: protects=an agent that found kept mail through All Mail or a label gets its inbox id instead of a false claim; fails_when=the old "already out of the inbox" wording comes back in keep mode; why_new=ship review 2026-11-28; seam=none
+  const on = await setup().call('archive', { ids: ['archive:8'], label: 'Waiting' });
+  assert.equal(on.status, 400);
+  assert.match(on.body.error, /keeps mail in the inbox, so the message may still be there: search the inbox with include_handled/);
+  const sent = await setup().call('archive', { ids: ['sent:3'] });
+  assert.match(sent.body.error, /is already out of the inbox/);
+  const off = await setup({ keep: false }).call('archive', { ids: ['archive:8'] });
+  assert.match(off.body.error, /is already out of the inbox/);
 });
 
 test('list_mailboxes tells the member the mailbox keeps mail, in its how', async () => {
@@ -270,6 +334,8 @@ test('the words: Settings switch, tool text and Pulse, with no dashes', () => {
   const ui = read('src/renderer/src/components/MailboxesSettings.tsx');
   assert.match(ui, /<Toggle on=\{!!m\.keepInInbox\}/);
   assert.match(ui, /window\.cth\.mailSetKeepInInbox\(id, keep\)/);
+  assert.match(ui, /if \(!ok\) setFailed\(true\);\n  \};/, 'a save never hides an earlier failure');
+  assert.doesNotMatch(ui, /setFailed\(!ok\)/);
   assert.match(read('src/preload/index.ts'), /mailSetKeepInInbox: \(id: string, keep: boolean\)/);
   assert.match(read('src/main/index.ts'), /ipcMain\.handle\('mail:setKeepInInbox'/);
   const mcp = read('resources/md-mail-mcp.cjs');

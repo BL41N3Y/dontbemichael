@@ -94,7 +94,8 @@ export function MailboxesSettings({ focus }: { focus?: { add?: boolean; seq: num
     let ok = false;
     try { ok = (await window.cth.mailSetKeepInInbox(id, keep)).ok; } catch { /* reported below */ }
     setSaving(null);
-    setFailed(!ok);
+    // Only a failure sets the alert, so a save never hides an earlier failure.
+    if (!ok) setFailed(true);
   };
 
   return (
