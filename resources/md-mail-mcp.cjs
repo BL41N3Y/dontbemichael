@@ -67,7 +67,7 @@ const TOOLS = [
         unread: { type: 'boolean' },
         limit: { type: 'number', description: 'How many messages per page: 20 if left out, at most 50.' },
         page: { type: 'number', description: 'Which page, counting from 0 (0 is the newest messages).' },
-        include_handled: { type: 'boolean', description: 'Only for a mailbox that keeps mail in the inbox: also list inbox mail already dealt with, which a search of the inbox leaves out.' }
+        include_handled: { type: 'boolean', description: 'Also list inbox mail the team already dealt with and left in the inbox (a mailbox that keeps mail in the inbox, or did), which a search of the inbox leaves out.' }
       },
       required: ['mailbox']
     }

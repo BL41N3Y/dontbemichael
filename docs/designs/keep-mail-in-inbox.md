@@ -156,3 +156,8 @@ about an hour, about 15 minutes here. Risk low: off is today's path, untouched.
   page inbox search prunes (filtered ones ask the server for the whole inbox); in keep mode an
   `archive:` or `label:` id is pointed at include_handled; saving the switch never hides an earlier
   failure alert.
+- Second ship review (2026-11-28): `MailboxRecord.keptMailBefore` is set once the switch was ever on
+  (and for a record saved on by the first build when it is turned off); an inbox search of such a
+  mailbox refuses when the record cannot be read, so answered mail never shows as new, while a
+  mailbox that never kept mail searches as before. After the switch goes off, a search that leaves
+  mail out says why (`handled_note`). The search tool's include_handled text covers both cases.

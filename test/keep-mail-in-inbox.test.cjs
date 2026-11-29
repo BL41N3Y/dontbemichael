@@ -169,7 +169,9 @@ test('kept: with no record to write, archive and the inbox search refuse and cha
   assert.notEqual(res.status, 200);
   assert.match(res.body.error, /cannot record which mail is dealt with right now, so nothing was changed/);
   assert.equal(folders.INBOX[0].flags.size + folders.INBOX[0].labels.size, 0);
-  assert.notEqual((await call('search', {})).status, 200);
+  const refused = await call('search', {});
+  assert.notEqual(refused.status, 200);
+  assert.match(refused.body.error, /could show answered mail as new/);
   assert.equal((await call('search', { include_handled: true })).status, 200, 'the whole inbox can still be listed');
 });
 
@@ -214,9 +216,11 @@ test('switched off after a while: mail the team dealt with stays hidden, new mai
   const { call, config, folders, calls } = setup();
   await call('archive', { ids: ['1', '2'], label: 'Finance' });
   delete config.mailboxes[0].keepInInbox;
+  config.mailboxes[0].keptMailBefore = true;
   const inbox = await call('search', {});
   assert.deepEqual(subjects(inbox), ['Lunch?']);
   assert.equal(inbox.body.handled_not_shown, 2);
+  assert.match(inbox.body.handled_note, /dealt with these while this mailbox kept mail in the inbox; the owner has since turned that off[\s\S]*include_handled/);
   const res = await call('archive', { ids: ['3'] });
   assert.equal(res.body.kept_in_inbox, undefined);
   assert.deepEqual(calls.moved, ['[Gmail]/All Mail'], 'off: archive moves again');
@@ -234,7 +238,7 @@ test('a failing record is the app\'s problem, never the mail server\'s, and prun
   const a = setup({ handled: broken });
   const res = await a.call('search', {});
   assert.notEqual(res.status, 200);
-  assert.match(res.body.error, /the app cannot record which mail is dealt with right now/);
+  assert.match(res.body.error, /cannot read its record of the mail the team already dealt with right now/);
   assert.doesNotMatch(res.body.error, /mail server returned/);
 
   const noMark = memoryHandled();
@@ -251,6 +255,23 @@ test('a failing record is the app\'s problem, never the mail server\'s, and prun
   const ok = await c.call('search', {});
   assert.equal(ok.status, 200);
   assert.ok(c.logs.some((l) => /handled record not pruned on office: database is locked/.test(l)));
+});
+
+test('switched off: an unreadable record refuses the search for a mailbox that kept mail, never for one that did not', async () => {
+  // Value: protects=a database hiccup after the switch goes off never shows answered mail as new, and ordinary mailboxes keep working; fails_when=an off mailbox with keptMailBefore shows handled mail on a read failure, or a never kept mailbox is refused; why_new=ship review 2026-11-28 (second pass); seam=none
+  const broken = memoryHandled();
+  broken.handled = () => { throw new Error('database is locked'); };
+  const was = setup({ keep: false, handled: broken });
+  was.config.mailboxes[0].keptMailBefore = true;
+  const res = await was.call('search', {});
+  assert.notEqual(res.status, 200);
+  assert.match(res.body.error, /could show answered mail as new/);
+  const never = setup({ keep: false, handled: memoryHandled() });
+  never.handled.handled = () => { throw new Error('database is locked'); };
+  const ok = await never.call('search', {});
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.total, 3);
+  assert.equal(ok.body.handled_note, undefined);
 });
 
 test('a filtered first page search also drops rows for mail the owner moved away', async () => {
@@ -308,6 +329,12 @@ test('the switch: saved per mailbox, kept by a password fix, and a removed mailb
 
   assert.deepEqual(setMailboxKeep(admin, 'a', false), { ok: true });
   assert.equal('keepInInbox' in cfg.mailboxes.find((m) => m.id === 'a'), false);
+  assert.equal(cfg.mailboxes.find((m) => m.id === 'a').keptMailBefore, true, 'remembered once on');
+  assert.equal(cfg.mailboxes.find((m) => m.id === 'b').keptMailBefore, undefined);
+  // A mailbox saved on by the first build (no flag yet) is remembered when turned off.
+  cfg.mailboxes = cfg.mailboxes.map((m) => (m.id === 'b' ? { ...m, keepInInbox: true } : m));
+  setMailboxKeep(admin, 'b', false);
+  assert.equal(cfg.mailboxes.find((m) => m.id === 'b').keptMailBefore, true);
   removeMailbox(svc, admin, 'b');
   assert.deepEqual(forgot, ['b']);
 });
@@ -339,7 +366,8 @@ test('the words: Settings switch, tool text and Pulse, with no dashes', () => {
   assert.match(read('src/preload/index.ts'), /mailSetKeepInInbox: \(id: string, keep: boolean\)/);
   assert.match(read('src/main/index.ts'), /ipcMain\.handle\('mail:setKeepInInbox'/);
   const mcp = read('resources/md-mail-mcp.cjs');
-  assert.match(mcp, /include_handled: \{ type: 'boolean'/);
+  assert.match(mcp, /include_handled: \{ type: 'boolean', description: 'Also list inbox mail the team already dealt with and left in the inbox \(a mailbox that keeps mail in the inbox, or did\)/);
+  assert.doesNotMatch(mcp, /Only for a mailbox that keeps mail/);
   assert.match(mcp, /When the mailbox keeps mail in the inbox \(list_mailboxes says so\)/);
   assert.match(mcp, /Keep mail in the inbox\); list_mailboxes says which/);
 });

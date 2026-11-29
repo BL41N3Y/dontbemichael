@@ -365,6 +365,10 @@ function uidValidityOf(c: ImapLike): string {
 
 /** Why a mailbox that keeps mail cannot record handled mail right now. */
 const HANDLED_UNAVAILABLE = 'This mailbox keeps mail in the inbox, and the app cannot record which mail is dealt with right now, so nothing was changed. Try again in a few minutes.';
+/** Why an inbox search of a mailbox that keeps (or kept) mail cannot run now. */
+const HANDLED_UNREADABLE = 'The app cannot read its record of the mail the team already dealt with right now, so this inbox search could show answered mail as new. Nothing was searched; try again in a few minutes.';
+/** Why an inbox search leaves mail out after Keep mail in the inbox went off. */
+const HANDLED_AFTER_OFF = 'The team dealt with these while this mailbox kept mail in the inbox; the owner has since turned that off. They are still in the inbox and already answered, so they are left out. Add include_handled to see them.';
 
 // `secure: false` means STARTTLS (MailServer), and both libraries only try it
 // when the server offers it: one that doesn't (or someone on the network who
@@ -752,8 +756,10 @@ export class MailService {
     // owner turns Keep mail in the inbox off: it is still in the inbox, already
     // answered, and must not come back as new work (ship review, 2026-11-28).
     const keeps = key === 'inbox' && this.keepsMail(id);
+    // Kept mail now or before: an unreadable record would show answered mail as new.
+    const mustRead = key === 'inbox' && this.keptEver(id);
     const hideHandled = key === 'inbox' && !q.includeHandled;
-    if (keeps && hideHandled && !this.deps.handled?.ready()) throw new MailError('unsupported', HANDLED_UNAVAILABLE);
+    if (mustRead && hideHandled && !this.deps.handled?.ready()) throw new MailError('unsupported', HANDLED_UNREADABLE);
     return this.inFolder(id, MailService.folderOf(key), async (c) => {
       const query: Record<string, unknown> = {};
       if (q.text) query.text = q.text;
@@ -775,9 +781,9 @@ export class MailService {
           handled = read.uids;
           if (read.restarted) this.deps.log?.(`[mail] inbox rebuilt on ${id}, handled record restarts`);
         } catch (e) {
-          // Kept mail would all show as new: refuse. Switched off, a failed
-          // read shows the inbox as it is, as before the switch existed.
-          if (keeps) throw new MailError('unsupported', HANDLED_UNAVAILABLE);
+          // A mailbox that ever kept mail would show answered mail as new:
+          // refuse. One that never did has no rows, so its inbox shows as it is.
+          if (mustRead) throw new MailError('unsupported', HANDLED_UNREADABLE);
           this.deps.log?.(`[mail] handled record unreadable on ${id}: ${String((e as Error)?.message ?? e).slice(0, 120)}`);
         }
         // A first page drops rows for mail the owner moved away. Housekeeping
@@ -821,7 +827,11 @@ export class MailService {
           ? { hint: 'Nothing new in the inbox. Mail the team already dealt with that is still in the inbox is left out: search with include_handled to see it. Archived mail is in folder "archive" and mail the owner or the team sent is in folder "sent".' }
           : { hint: 'Nothing in the inbox. Archived mail is in folder "archive" and mail the owner or the team sent is in folder "sent": search there too.' }
         : {};
-      const kept = hideHandled && leftOut ? { handled_not_shown: handledCount } : {};
+      const kept = hideHandled && leftOut ? {
+        handled_not_shown: handledCount,
+        // Switched off since: say why mail is left out (ship review, 2026-11-28).
+        ...(!keeps && handledCount > 0 ? { handled_note: HANDLED_AFTER_OFF } : {})
+      } : {};
       return { folder: folderName(key), messages, total: newest.length, page, more: newest.length > (page + 1) * limit, ...kept, ...hint };
     }, 'Searching the mailbox');
   }
@@ -832,6 +842,11 @@ export class MailService {
   /** Whether the owner chose Keep mail in the inbox for this mailbox. */
   private keepsMail(id: string): boolean {
     return (this.deps.getConfig().mailboxes ?? []).some((m) => m.id === id && m.keepInInbox === true);
+  }
+
+  /** Whether this mailbox keeps mail now or ever did, so its record may hold rows. */
+  private keptEver(id: string): boolean {
+    return (this.deps.getConfig().mailboxes ?? []).some((m) => m.id === id && (m.keepInInbox === true || m.keptMailBefore === true));
   }
 
   /** The ids a query matches, newest first. A later page reuses what its
@@ -2307,7 +2322,7 @@ export async function saveMailbox(svc: MailService, admin: MailAdminDeps, preset
   }
   const now = Date.now();
   const prior = existing.find((m) => m.id === id);
-  const record: MailboxRecord = { id, address, provider: input.provider, imap, smtp, status: 'connected', ...(prior?.keepInInbox ? { keepInInbox: true } : {}), createdAt: prior?.createdAt ?? now, updatedAt: now };
+  const record: MailboxRecord = { id, address, provider: input.provider, imap, smtp, status: 'connected', ...(prior?.keepInInbox ? { keepInInbox: true } : {}), ...(prior?.keptMailBefore ? { keptMailBefore: true } : {}), createdAt: prior?.createdAt ?? now, updatedAt: now };
   admin.saveConfig({ mailboxes: prior ? existing.map((m) => (m.id === id ? record : m)) : [...existing, record] });
   svc.close(id); // a fixed password must not reuse the old connection
   return { ok: true, record };
@@ -2360,7 +2375,11 @@ export function setMailboxKeep(admin: MailAdminDeps, id: string, keep: boolean):
     mailboxes: list.map((m) => {
       if (m.id !== id) return m;
       const { keepInInbox: _was, ...rest } = m;
-      return { ...rest, ...(keep ? { keepInInbox: true } : {}), updatedAt: Date.now() };
+      // Once on, the mailbox may hold handled rows for good: remembered so a
+      // search after the switch goes off still refuses an unreadable record.
+      // A record saved on, before this flag existed, counts as on before.
+      const before = keep || m.keepInInbox === true || m.keptMailBefore === true;
+      return { ...rest, ...(keep ? { keepInInbox: true } : {}), ...(before ? { keptMailBefore: true } : {}), updatedAt: Date.now() };
     })
   });
   return { ok: true };
