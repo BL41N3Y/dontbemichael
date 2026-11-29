@@ -1,3 +1,4 @@
-- **A file you asked to change opens on the new version.**
-- Earlier wording stays at the end, marked do not send.
-- A record a team member keeps keeps its own history.
+- **Keep mail in the inbox: a switch on each mailbox.**
+- The team labels each email and leaves it there.
+- Nobody answers an email twice.
+- Quitting no longer logs database errors.

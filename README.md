@@ -41,8 +41,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.4.6: a file you asked to change opens on the new version.** A team member changes the
-> file itself, and the earlier wording moves to the end, so Open on Ask me shows what to look at first.
+> **New in 0.4.7: keep mail in the inbox.** Turn it on for a mailbox and the team labels each email
+> it deals with and leaves it in your inbox, instead of moving it out.
 
 ## Contents
 
