@@ -1807,7 +1807,8 @@ export class HiveManager {
    * with the id; the private record also writes once more when that session's
    * file first arrives. So this is a no-op on the vast majority of hook
    * events. The id is the `--resume` key for idempotent resume after a
-   * crash/restart AND the accounting/dedup key for cost samples. Best-effort — never throws into a hook handler. `transcript` is
+   * crash/restart AND the accounting/dedup key for cost samples.
+   * Best-effort — never throws into a hook handler. `transcript` is
    * the session's file in Claude's projects folder, from the hook frame.
    */
   recordSession(agentId: string, sessionId: string, transcript?: string): void {
