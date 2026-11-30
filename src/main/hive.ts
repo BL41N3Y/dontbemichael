@@ -3851,6 +3851,15 @@ export class HiveManager {
     } catch { /* the drop is logged */ }
   }
 
+  /** A folder under agents/ that is no team member's, logged once a run. Not
+   *  when the registry read came back empty, which is a failed read. */
+  private noteStrayOutbox(id: string, reg: Registry): void {
+    if (this.strayOutboxes.has(id) || !Object.keys(reg.agents).length) return;
+    this.strayOutboxes.add(id);
+    this.appendLog({ kind: 'drop', reason: 'outbox-not-a-member', from: id });
+  }
+  private readonly strayOutboxes = new Set<string>();
+
   routeOnce(): number {
     const root = this.root();
     if (!root) return 0;
@@ -3884,6 +3893,14 @@ export class HiveManager {
       const badDir = home ? join(privateRoot(home), 'research-outbox', 'refused') : join(outbox, '.sent');
       if (home) mkdirSync(badDir, { recursive: true });
       const names = readdirSync(outbox);
+      // Only a team member's own folder sends. An agent can make a folder of
+      // any name, and one named like the app (system, scheduler, mail) would
+      // reach Michael as the app's own words. Its files are left as they are,
+      // so a registry that can't be read for a moment loses nothing.
+      if (names.some((f) => f.endsWith('.json'))) {
+        reg ??= this.registry();
+        if (!reg.agents[id]) { this.noteStrayOutbox(id, reg); continue; }
+      }
       if (!research) this.pruneRouting(id, new Set(names));
       for (const f of names) {
         if (!f.endsWith('.json')) continue;

@@ -252,7 +252,7 @@ the mode: PR1 (D1 B), AP1 (D2 A).
 | `router-throw` | `routeOnce` throws (`hive.ts:3644`); one report per distinct fingerprint per run, not per tick | repo |
 | `loop-messages` | `drop` `hop-cap` (`hive.ts:3403`) | repo |
 | `loop-agent` | breaker reaches `constrained` or `stopped` (`breaker.ts`) | repo |
-| `outbox-bad` | `drop` `malformed-json`, `outbox-not-a-file` (`hive.ts:3736,3798`) | repo |
+| `outbox-bad` | `drop` `malformed-json`, `outbox-not-a-file`, `outbox-not-a-member` (`hive.ts:3736,3798`, `noteStrayOutbox`) | repo |
 | `research-inbox` | `drop` `unstamped-research-inbox`, `research-unchecked` (the app's own Research guard broke) | repo |
 | `canary` | filed only by the release workflow (Section 8); detail `release` | none (never promoted; the Action only checks that it arrived) |
 | `proxy-degraded` | `log.jsonl` kind `proxy-degraded` (`hive.ts:1558`, emitted with `hive:degraded` reason `proxy-bind`, `hive.ts:1559`) | repo |
@@ -275,7 +275,7 @@ Every kind carries a closed `detail` value (part of the fingerprint):
 | `agent-exit` | the signal name (`SIGSEGV`, `SIGABRT`, ...) if `^SIG[A-Z0-9]{2,8}$`, else `code-1` to `code-255`, else `other` |
 | `loop-messages` | `hop-cap` |
 | `loop-agent` | `repeat`, `error-storm`, `velocity`, `no-progress` (the breaker arm), joined with the level `constrained` or `stopped` |
-| `outbox-bad` | `malformed-json`, `outbox-not-a-file` |
+| `outbox-bad` | `malformed-json`, `outbox-not-a-file`, `outbox-not-a-member` |
 | `owner-outbox-unrouted` | `owner-outbox-not-routed` |
 | `research-inbox` | `unstamped-research-inbox`, `research-unchecked` |
 | `proxy-degraded` | `proxy-bind` |
