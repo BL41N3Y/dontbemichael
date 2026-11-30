@@ -319,7 +319,9 @@ test('a recorded file swapped for a fresh plain file just before its real place 
   twoRuns(f);
   const bad = path.join(f.projects, '-office-pam', 's-bad.jsonl');
   fsp.realpath = async (p, ...rest) => {
-    if (p === bad) { fs.rmSync(bad); fs.writeFileSync(bad, line('user', T0 + 24 * H + 1500, 'SWAPPED LINE') + '\n'); } // swapped after the lstat
+    // Write the new file first and rename it over, so the two files never share an
+    // inode (a remove then write can reuse the freed one on Linux).
+    if (p === bad) { const tmp = bad + '.new'; fs.writeFileSync(tmp, line('user', T0 + 24 * H + 1500, 'SWAPPED LINE') + '\n'); fs.renameSync(tmp, bad); } // swapped after the lstat
     return realRp(p, ...rest);
   };
   const s = await f.store.wentWrong({ runId: 2, agentId: 'pam', workStyle: 'x' });

@@ -1830,7 +1830,8 @@ export class HiveManager {
   /** Each member's session ids in the app's private folder, for a memory reset
    *  (reset-agent-memory.md R5). The registry and log are written by members'
    *  shells too, so this record keeps its own last id per member and never
-   *  checks against them. Called only from authenticated hook frames. The
+   *  checks against them. Called through recordSession from authenticated
+   *  hook frames and from the cost sampler (which never passes a file). The
    *  session's transcript file is kept with its id, so run comparison reads
    *  that file and never one found by name (a member's shell could write one). */
   private recordPrivateSession(agentId: string, sessionId: string, transcript?: string): void {
