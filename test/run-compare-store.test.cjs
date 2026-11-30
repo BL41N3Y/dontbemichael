@@ -310,6 +310,23 @@ test('a recorded file swapped for a symlink just before its real place is looked
   assert.equal(s.reason, 'no-transcript');
 });
 
+test('a recorded file swapped for a fresh plain file just before its real place is looked up is not read', async (t) => {
+  // Value: protects=the file opened is the very file lstat checked, on every platform; fails_when=openChecked drops its device and file id check, so a new plain file put in the recorded place between the lstat and the realpath is read (it has one name and sits in the right folder); why_new=PR 739 post merge review 2026-11-29, the symlink row above is POSIX only and Windows can't refuse a link on open; seam=fs.promises.realpath wrapped to swap the file just before it resolves
+  const fsp = require('node:fs/promises');
+  const realRp = fsp.realpath;
+  t.after(() => { fsp.realpath = realRp; });
+  const f = setup(t);
+  twoRuns(f);
+  const bad = path.join(f.projects, '-office-pam', 's-bad.jsonl');
+  fsp.realpath = async (p, ...rest) => {
+    if (p === bad) { fs.rmSync(bad); fs.writeFileSync(bad, line('user', T0 + 24 * H + 1500, 'SWAPPED LINE') + '\n'); } // swapped after the lstat
+    return realRp(p, ...rest);
+  };
+  const s = await f.store.wentWrong({ runId: 2, agentId: 'pam', workStyle: 'x' });
+  assert.ok(f.calls.every((c) => !/SWAPPED LINE/.test(c)), 'the file read is the file that was checked');
+  assert.equal(s.reason, 'no-transcript');
+});
+
 test('a comparison cut short by a quit reads as failed after a restart, and Try again runs it', async (t) => {
   // Value: protects=a Went wrong never sticks at working; fails_when=a working row saved before the model call is read back as working with nothing doing it, so the jobs list hides Went wrong for that run for good; why_new=testing and state machine review; seam=fake model; no_claim=none beyond protects
   const f = setup(t);
