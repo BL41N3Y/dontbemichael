@@ -84,7 +84,7 @@ import {
   type OwnerRequestFlags, type StuckCard, type ThreadMessage
 } from '../shared/ownerRequests';
 import { expandTilde } from './fs';
-import { MEMBER_SESSIONS_FILE, idsFromRecord, transcriptsFromRecord } from './memoryReset';
+import { MEMBER_SESSIONS_FILE, idsFromRecord, sessionOwners, transcriptsFromRecord } from './memoryReset';
 import { CONNECTOR_UNDECIDED, MCP_RESOURCE_TOOLS, type SpawnConnectorPlan } from '../shared/claudeConnectors';
 import { HOOK_PATH_UNCHECKED, MAX_HOOK_FRAME_BYTES } from '../shared/hookEvents';
 import { TOOL_KEY_STRING_CAP } from './breaker';
@@ -1813,7 +1813,13 @@ export class HiveManager {
   recordSession(agentId: string, sessionId: string, transcript?: string): void {
     const root = this.root();
     if (!root || !sessionId) return;
-    this.recordPrivateSession(agentId, sessionId, transcript);
+    // Another member's session is never taken: not into the private record,
+    // where run comparison would read its transcript, nor as this member's
+    // resume key (sessionOwners, first claim wins).
+    if (this.recordPrivateSession(agentId, sessionId, transcript) === 'taken') {
+      this.appendLog({ kind: 'hook-frame-rejected', reason: 'session-of-another-member', agentId, event: null });
+      return;
+    }
     try {
       const reg = this.rosterForSave();
       const agent = reg?.agents[agentId];
@@ -1832,7 +1838,7 @@ export class HiveManager {
    *  checks against them. Called only from authenticated hook frames. The
    *  session's transcript file is kept with its id, so run comparison reads
    *  that file and never one found by name (a member's shell could write one). */
-  private recordPrivateSession(agentId: string, sessionId: string, transcript?: string): void {
+  private recordPrivateSession(agentId: string, sessionId: string, transcript?: string): 'taken' | void {
     const home = this.getHome();
     if (!home || !/^[\w-]+$/.test(agentId) || !/^[A-Za-z0-9_-]+$/.test(sessionId)) return;
     const file = join(privateRoot(home), MEMBER_SESSIONS_FILE);
@@ -1841,8 +1847,10 @@ export class HiveManager {
       if (this.privateSessionsFor !== file) {
         this.privateSessionsFor = file;
         this.lastPrivateSession = new Map();
+        this.privateSessionOwner = new Map();
         if (existsSync(file)) {
           const text = readFileSync(file, 'utf8');
+          this.privateSessionOwner = sessionOwners(text);
           const files = transcriptsFromRecord(text);
           for (const [id, set] of idsFromRecord(text)) {
             const last = [...set].pop();
@@ -1850,6 +1858,8 @@ export class HiveManager {
           }
         }
       }
+      const owner = this.privateSessionOwner.get(sessionId);
+      if (owner && owner !== agentId) return 'taken';
       // A cost sample can name the session before a hook brings its file:
       // the file is added once, then the id alone writes nothing.
       const last = this.lastPrivateSession.get(agentId);
@@ -1857,6 +1867,7 @@ export class HiveManager {
       mkdirSync(dirname(file), { recursive: true });
       appendFileSync(file, JSON.stringify({ agentId, sessionId, at: new Date().toISOString(), ...(named ? { transcript: named } : {}) }) + '\n', 'utf8');
       this.lastPrivateSession.set(agentId, { sessionId, transcript: !!named });
+      this.privateSessionOwner.set(sessionId, agentId);
     } catch { /* best-effort: a hook handler never throws */ }
   }
 
@@ -1896,6 +1907,7 @@ export class HiveManager {
     if (ok && home) { try { rmSync(join(privateRoot(home), MEMBER_SESSIONS_FILE), { force: true }); } catch { /* next reset finds ids from Pulse */ } }
     this.privateSessionsFor = null;
     this.lastPrivateSession = new Map();
+    this.privateSessionOwner = new Map();
     this.appendLog({ kind: 'memory-reset', ...row, registryCleared: ok });
     return ok;
   }
@@ -6160,6 +6172,8 @@ export class HiveManager {
    *  last id in it (recordPrivateSession). */
   private privateSessionsFor: string | null = null;
   private lastPrivateSession = new Map<string, { sessionId: string; transcript: boolean }>();
+  /** Which member first recorded each session id (memoryReset.ts sessionOwners). */
+  private privateSessionOwner = new Map<string, string>();
   /** Has the one-time notes untrack pass run in this process yet? */
   private untrackedNotes = false;
 

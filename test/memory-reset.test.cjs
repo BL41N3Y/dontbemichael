@@ -248,6 +248,39 @@ test('the private session record keeps each session\'s transcript file, added on
   assert.match(read('src/main/hooks.ts'), /const tp = typeof p\.transcript_path === 'string' && isClaudeTranscript\(p\.transcript_path\) \? p\.transcript_path : undefined;\n\s+this\.hive\.recordSession\(agentId, p\.session_id, tp\);/);
 });
 
+test('a member never takes another member\'s session, in the private record or as its resume key', async (t) => {
+  // Value: protects=a member's shell that sends its own hook frame naming another member's session and file never gets that transcript into its run comparison, nor that session as its resume key; fails_when=recordSession records a session id another member already recorded; why_new=PR 739 review, adversarial pass (a member's hook secret proves only who sent the frame); seam=none; no_claim=hook authentication (hooks.ts tests)
+  const { HiveManager } = loadTs('src/main/hive.ts');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-memreset-taken-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const hive = new HiveManager(() => home);
+  await hive.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home });
+  await hive.ensureAgent({ id: 'jim', name: 'Jim', provider: 'claude', cwd: home });
+  const jims = path.join(home, 'projects', '-office', 'sess-j.jsonl');
+  hive.recordSession('jim', 'sess-j', jims);
+  hive.recordSession('pam', 'sess-p');
+  hive.recordSession('pam', 'sess-j', jims);
+  hive.recordSession('pam', 'sess-j');
+  const text = hive.privateSessionsText();
+  assert.equal(text.trim().split('\n').length, 2, 'nothing written for the taken session');
+  assert.equal(transcriptsFromRecord(text).get('pam'), undefined, 'Jim\'s file is never Pam\'s');
+  assert.deepEqual([...idsFromRecord(text).get('pam')], ['sess-p']);
+  assert.equal(hive.registry().agents.pam.sessionId, 'sess-p', 'Pam keeps her own resume key');
+  assert.ok(hive.logTail(200).some((e) => e.kind === 'hook-frame-rejected' && e.reason === 'session-of-another-member' && e.agentId === 'pam'));
+  // After a restart too: the owner is read back from the record.
+  const after = new HiveManager(() => home);
+  after.recordSession('pam', 'sess-j', jims);
+  assert.equal(after.privateSessionsText(), text);
+});
+
+test('a record line naming another member\'s session is skipped by every reader', () => {
+  // Value: protects=a line an older version wrote for a session another member recorded first never reaches run comparison or a memory reset; fails_when=transcriptsFromRecord or idsFromRecord keep a session for anyone but its first member; why_new=PR 739 review, adversarial pass; seam=none
+  const line = (agentId, sessionId, transcript) => JSON.stringify({ agentId, sessionId, at: 'x', ...(transcript ? { transcript } : {}) });
+  const text = [line('jim', 's-j', '/p/-o/s-j.jsonl'), line('pam', 's-p'), line('pam', 's-j', '/p/-o/s-j.jsonl'), line('jim', 's-p')].join('\n') + '\n';
+  assert.deepEqual([...transcriptsFromRecord(text)], [['jim', new Map([['s-j', '/p/-o/s-j.jsonl']])]]);
+  assert.deepEqual([...idsFromRecord(text)].map(([id, s]) => [id, [...s]]), [['jim', ['s-j']], ['pam', ['s-p']]]);
+});
+
 test('after a restart, a session a cost sample named first still gets its file once', async (t) => {
   // Value: protects=a session recorded by id alone before the app restarts still has its file recorded after it, once; fails_when=the reload of the private record treats every last id as already having its file, so run comparison never finds a transcript for that session, or a restart writes the file again for a session that has it; why_new=PR 739 review 2026-11-28; seam=a second HiveManager on the same home; no_claim=hook authentication (hooks.ts tests)
   const { HiveManager } = loadTs('src/main/hive.ts');
