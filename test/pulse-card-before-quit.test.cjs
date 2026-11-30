@@ -304,3 +304,110 @@ test('a flush with no database saves no board, and the card it lost counts exact
   assert.deepEqual(done(), ['a']);
   assert.deepEqual(s.failedWrites(OFFICE), {});
 });
+
+/** A database whose points insert throws while `broken` is set. */
+function breakable(persist) {
+  const state = { broken: false };
+  state.db = () => {
+    const real = persist.database();
+    if (!state.broken) return real;
+    return {
+      transaction: (fn) => real.transaction(fn),
+      prepare: (sql) => (sql.startsWith('INSERT INTO telemetry_events') ? { run: () => { throw new Error('disk full'); } } : real.prepare(sql))
+    };
+  };
+  return state;
+}
+
+test('a failed first flush, with no board saved yet, still counts the change once', (t) => {
+  // Value: protects=a change made before an office's first good write; fails_when=a failed write forgets the board, so the next read finds no saved board and only remembers; why_new=owner review of #737 (third round); seam=a database whose points insert throws; no_claim=none beyond protects
+  t.mock.method(console, 'error', () => {});
+  const { persist, launch, done } = setup(t);
+  const w = breakable(persist);
+  const s = launch({ db: w.db });
+  w.broken = true;
+  s.tasks([card('a', 'doing')], t0);
+  s.tasks([card('a', 'done')], t0 + 8_000);
+  s.flush();
+  w.broken = false;
+  s.tasks([card('a', 'done')], t0 + 16_000);
+  s.flush();
+  assert.deepEqual(done(), ['a']);
+  assert.deepEqual(s.failedWrites(OFFICE), {});
+});
+
+test('no database for a flush and the next tick, then back: the change counts once', (t) => {
+  // Value: protects=a change made while the database is away; fails_when=the next read needs the database to rebuild the board, so with none it only remembers and the change is saved without its point; why_new=owner review of #737 (third round); seam=db() returns null; no_claim=none beyond protects
+  const { persist, launch, done } = setup(t);
+  let away = false;
+  const s = launch({ db: () => (away ? null : persist.database()) });
+  s.tasks([card('a', 'doing')], t0); s.flush();
+  s.tasks([card('a', 'done')], t0 + 8_000); away = true; s.flush();
+  s.tasks([card('a', 'done')], t0 + 16_000); away = false; s.flush();
+  s.tasks([card('a', 'done')], t0 + 24_000); s.flush();
+  assert.deepEqual(done(), ['a']);
+});
+
+test('a card created after the last save, while writes fail, keeps its points', (t) => {
+  // Value: protects=a card new since the last save; fails_when=the rebuild after a failed write skips cards the saved board does not have, though it was not cut at the cap; why_new=owner review of #737 (third round); seam=a database whose points insert throws; no_claim=a board cut at the cap (the cap test)
+  t.mock.method(console, 'error', () => {});
+  const { persist, launch, done } = setup(t);
+  const w = breakable(persist);
+  const s = launch({ db: w.db });
+  s.tasks([card('a', 'doing')], t0);
+  s.flush();
+  s.tasks([card('a', 'doing'), card('b', 'done')], t0 + 8_000);
+  w.broken = true;
+  s.flush();
+  w.broken = false;
+  s.tasks([card('a', 'doing'), card('b', 'done')], t0 + 16_000);
+  s.flush();
+  assert.deepEqual(done(), ['b']);
+  const b = persist.database().prepare("SELECT attrs FROM telemetry_events WHERE kind = 'card-status'").all().map((r) => JSON.parse(r.attrs));
+  assert.deepEqual(b.map((p) => [p.id, p.from, p.to]), [['b', null, 'done']], 'once, from nothing');
+
+  // `c` is created and finished after the last poll, then the app quits: the
+  // saved board is far below the cap, so a card it lacks is new.
+  const s2 = launch();
+  s2.tasks([card('a', 'doing'), card('b', 'done'), card('c', 'done')], t0 + 60_000);
+  s2.flush();
+  assert.deepEqual(done(), ['b', 'c']);
+});
+
+test('after a failed write, the cards a cut saved board left out are still only remembered', (t) => {
+  // Value: protects=no double count past the cap after a failed write; fails_when=the board a failed write goes back to lacks the cards cut from the saved board, so the next read counts them as new; why_new=owner review of #737 (third round); seam=a database whose points insert throws; no_claim=none beyond protects
+  t.mock.method(console, 'error', () => {});
+  const { persist, launch, done } = setup(t);
+  const board = [];
+  for (let i = 0; i < MAX_SAVED_CARDS + 10; i++) board.push(card(`d${i}`, 'done'));
+  board.push(card('open', 'doing'));
+  const s1 = launch();
+  s1.tasks(board, t0);
+  s1.flush();
+  const w = breakable(persist);
+  const s2 = launch({ db: w.db });
+  const after = board.map((c) => (c.id === 'open' ? card('open', 'done') : c));
+  s2.tasks(after, t0 + 60_000);
+  w.broken = true;
+  s2.flush();
+  w.broken = false;
+  s2.tasks(after, t0 + 68_000);
+  s2.flush();
+  assert.deepEqual(done(), ['open']);
+});
+
+test('with no database at the first read after a launch, the saved board is kept and diffed later', (t) => {
+  // Value: protects=a card finished just before a quit when the first read finds no database; fails_when=that read only remembers and the next flush overwrites the saved board, so the late card is lost; why_new=owner review of #737 (third round); seam=db() returns null for the first tick; no_claim=a query that throws
+  const { persist, launch, done } = setup(t);
+  const s1 = launch();
+  s1.tasks([card('a', 'doing')], t0);
+  s1.flush();
+  let away = true;
+  const s2 = launch({ db: () => (away ? null : persist.database()) });
+  s2.tasks([card('a', 'done')], t0 + 60_000);
+  away = false;
+  s2.flush();
+  s2.tasks([card('a', 'done')], t0 + 68_000);
+  s2.flush();
+  assert.deepEqual(done(), ['a']);
+});

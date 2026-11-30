@@ -98,6 +98,9 @@ export class TelemetryStore {
   private lastCards = new Map<string, Map<string, string>>();
   /** office -> the board last seen, saved by the next flush with its points. */
   private unsavedCards = new Map<string, Map<string, string>>();
+  /** office -> the board whose points are all saved: the last one a flush
+   *  wrote, or the one read at launch. A failed write goes back to it. */
+  private savedBoards = new Map<string, Map<string, string>>();
   private away: boolean | null = null;
   /** The last running tick; null before the clock starts and after a sleep. */
   private lastTick: number | null = null;
@@ -124,8 +127,10 @@ export class TelemetryStore {
     if (mayFlush && this.buf.length >= MAX_BUFFER) this.flush();
   }
 
-  /** Write the queued points in one transaction. A failure is counted for the
-   *  day of each point it lost, and those days are left out of advice (D15). */
+  /** Write the queued points in one transaction, with the boards they came
+   *  from. A failure is counted for the day of each point it lost, and those
+   *  days are left out of advice (D15); card points are left to the next read,
+   *  which records them again. */
   flush(): void {
     if (!this.buf.length && !this.failed.size && !this.unsavedCards.size) return;
     const batch = this.buf;
@@ -148,6 +153,7 @@ export class TelemetryStore {
         for (const [key, n] of this.failed) { const [office, day] = key.split('\t'); fail.run(office, day, n); }
       })();
       this.failed.clear();
+      for (const [office, cards] of this.unsavedCards) this.savedBoards.set(office, cards);
       this.unsavedCards.clear();
       this.loggedFailure = false;
     } catch (e) {
@@ -157,12 +163,17 @@ export class TelemetryStore {
   }
 
   /** After a failed write the points of the pending boards are lost, so the
-   *  next read diffs against the board still saved and records them again.
-   *  Those card points are not failures; the rest of the batch is (D15). */
+   *  board goes back to the last one saved and the next read records them
+   *  again, with or without a database. Those card points are not failures;
+   *  the rest of the batch is (D15). */
   private writeFailed(batch: Array<TelemetryEvent & { office: string }>): void {
     const pending = this.unsavedCards;
     this.countFailures(batch.filter((e) => !(e.kind === 'card-status' && pending.has(e.office))));
-    for (const office of pending.keys()) this.lastCards.delete(office);
+    for (const office of pending.keys()) {
+      const base = this.savedBoards.get(office);
+      if (base) this.lastCards.set(office, base);
+      else this.lastCards.delete(office);
+    }
     pending.clear();
   }
 
@@ -217,15 +228,19 @@ export class TelemetryStore {
   /** The 8 s tick's tasks: one card-status point per change (doneAt is the
    *  time a card reaches done). The first read of an office diffs against the
    *  board saved before the last quit, so a card done in its last seconds
-   *  still counts; with none saved it only remembers. */
+   *  still counts; with none saved it only remembers. After a failed write it
+   *  diffs against the last board saved. An empty read is never kept. */
   tasks(cards: CardLite[], ts = this.now()): void {
     const office = this.office();
     if (!office) return;
     const seen = this.lastCards.get(office);
-    // A card the saved board does not have is only remembered: it may have
-    // been left out at the cap.
     const saved = seen ? undefined : this.savedCards(office);
+    // No database yet: keep nothing, so the next read diffs against the saved board.
+    if (saved === null) return;
     const prev = seen ?? saved;
+    // A card a cut saved board does not have is only remembered: it may have
+    // been left out at the cap. On a board below the cap it really is new.
+    const cut = !!saved && saved.size >= MAX_SAVED_CARDS;
     let changed = false;
     // A card id listed twice is one card: its last entry wins and is compared
     // once. Comparing each entry recorded a change on every tick.
@@ -240,7 +255,7 @@ export class TelemetryStore {
       next.set(c.id, c.status);
       const was = prev?.get(c.id);
       if (was !== c.status) changed = true;
-      if (!prev || was === c.status || (saved && was === undefined)) continue;
+      if (!prev || was === c.status || (cut && was === undefined)) continue;
       const excluded = c.closedBy === 'owner' || (Array.isArray(c.humanQA) && c.humanQA.some((e) => e?.kind === 'report'));
       // No flush inside the loop: it would save these points with the old board.
       this.push({
@@ -252,16 +267,26 @@ export class TelemetryStore {
     // be read, and keeping it, even as a first read, would count every card
     // again on the next read. An office is remembered only from cards.
     if (!next.size) return;
+    if (!seen) {
+      // The board whose points are all saved: the saved one, plus the cards
+      // only remembered now; with none saved, this first read.
+      const base = new Map(saved ?? next);
+      if (cut) for (const [id, status] of next) if (!base.has(id)) base.set(id, status);
+      this.savedBoards.set(office, base);
+    }
     this.lastCards.set(office, next);
     if (changed || next.size !== (prev?.size ?? 0)) this.unsavedCards.set(office, next);
     if (this.buf.length >= MAX_BUFFER) this.flush();
   }
 
-  /** The board saved for an office, or undefined when there is none or it
-   *  cannot be read (the first read then only remembers). */
-  private savedCards(office: string): Map<string, string> | undefined {
+  /** The board saved for an office; undefined when there is none or it
+   *  cannot be read (the first read then only remembers), null when there is
+   *  no database yet (nothing is kept, so a later read tries again). */
+  private savedCards(office: string): Map<string, string> | undefined | null {
+    const db = this.db();
+    if (!db) return null;
     try {
-      const row = this.db()?.prepare('SELECT value FROM kv WHERE key = ?').get(cardsKey(office)) as { value: string } | undefined;
+      const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(cardsKey(office)) as { value: string } | undefined;
       const v: unknown = row ? JSON.parse(row.value) : null;
       if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
       const out = new Map<string, string>();
