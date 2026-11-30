@@ -24,7 +24,9 @@ import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 
 /** The private record of each member's session ids, written from
- *  authenticated hook frames (hive.recordSession), one JSON line each. */
+ *  authenticated hook frames (hive.recordSession), one JSON line each. A line
+ *  can also carry `transcript`, the session's file from the hook frame, which
+ *  run comparison reads (transcriptsFromRecord). */
 export const MEMBER_SESSIONS_FILE = 'member-sessions.jsonl';
 
 /** The session id charset (transcript.ts VALID_SESSION_ID). */

@@ -47,8 +47,9 @@ export const STUCK_CONFIRM_MS = 60_000;
 const STUCK_MOVED_ON = new Set(['UserPromptSubmit', 'PostToolUse', 'Stop']);
 
 /** A Claude Code session transcript: a .jsonl file in Claude's own projects
- *  folder (CLAUDE_CONFIG_DIR when set, as Claude Code uses it), where agents
- *  don't write. */
+ *  folder (CLAUDE_CONFIG_DIR when set, as Claude Code uses it). This checks
+ *  the place only: on Windows a member's shell can write there, so a reader
+ *  checks the real file too (runCompare.ts sessionFiles). */
 function isClaudeTranscript(path: string): boolean {
   return inClaudeProjects(path) && resolve(path).endsWith('.jsonl');
 }

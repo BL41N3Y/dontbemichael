@@ -180,7 +180,7 @@ test('only the member\'s own sessions from the private record are read', async (
 });
 
 test('only the transcript file the private record names is read, never one found by its session id', async (t) => {
-  // Value: protects=a file a member's shell writes under its own session id elsewhere in the projects folder never enters the comparison; fails_when=the slicer searches every project folder for <session id>.jsonl, or a session with no recorded file is searched for; why_new=TODOS "Run comparison reads transcripts it finds by name" (adversarial review, 2026-10-26); seam=transcriptsOf
+  // Value: protects=a file a member's shell writes under its own session id elsewhere in the projects folder never enters the comparison; fails_when=the slicer searches every project folder for <session id>.jsonl, or a session with no recorded file is searched for; why_new=PR 739 (run comparison reads only the transcript the app recorded for each session); seam=transcriptsOf
   const f = setup(t);
   twoRuns(f);
   fs.mkdirSync(path.join(f.projects, '-elsewhere'), { recursive: true });
@@ -288,6 +288,26 @@ test('a session file swapped for a link after it was checked is not read', async
   };
   await f.store.wentWrong({ runId: 2, agentId: 'pam', workStyle: 'x' });
   assert.ok(f.calls.every((c) => !/LINKED LINE/.test(c)), 'the file read is the file that was checked');
+});
+
+test('a recorded file swapped for a symlink just before its real place is looked up is not read', posixOnly('making a symlink needs extra rights on Windows'), async (t) => {
+  // Value: protects=the file opened is the very file lstat checked; fails_when=openChecked drops its device and file id check, so a symlink to another member's transcript put in place between the lstat and the realpath is read (it resolves inside the projects folder, and the file it names is plain with one name); why_new=PR 739 review 2026-11-28; seam=fs.promises.realpath wrapped to swap the file just before it resolves
+  const fsp = require('node:fs/promises');
+  const realRp = fsp.realpath;
+  t.after(() => { fsp.realpath = realRp; });
+  const f = setup(t);
+  twoRuns(f);
+  fs.mkdirSync(path.join(f.projects, '-office-jim'), { recursive: true });
+  const target = path.join(f.projects, '-office-jim', 's-jim.jsonl');
+  fs.writeFileSync(target, line('user', T0 + 24 * H + 1500, 'LINKED LINE') + '\n');
+  const bad = path.join(f.projects, '-office-pam', 's-bad.jsonl');
+  fsp.realpath = async (p, ...rest) => {
+    if (p === bad) { fs.rmSync(bad); fs.symlinkSync(target, bad); } // swapped after the lstat
+    return realRp(p, ...rest);
+  };
+  const s = await f.store.wentWrong({ runId: 2, agentId: 'pam', workStyle: 'x' });
+  assert.ok(f.calls.every((c) => !/LINKED LINE/.test(c)), 'the file read is the file that was checked');
+  assert.equal(s.reason, 'no-transcript');
 });
 
 test('a comparison cut short by a quit reads as failed after a restart, and Try again runs it', async (t) => {

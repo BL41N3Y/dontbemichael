@@ -223,7 +223,7 @@ test('the private session record: appended from hook frames, its own last id per
 });
 
 test('the private session record keeps each session\'s transcript file, added once when a hook brings it', async (t) => {
-  // Value: protects=run comparison has the exact file Claude Code wrote for each session; fails_when=the file is not kept, a cost sample's id alone writes again, a file not named for its session is kept, or a later hook never adds the file; why_new=TODOS "Run comparison reads transcripts it finds by name"; seam=none; no_claim=hook authentication (hooks.ts tests)
+  // Value: protects=run comparison has the exact file Claude Code wrote for each session; fails_when=the file is not kept, a cost sample's id alone writes again, a file not named for its session is kept, or a later hook never adds the file; why_new=PR 739 (run comparison reads only the transcript the app recorded for each session); seam=none; no_claim=hook authentication (hooks.ts tests)
   const { HiveManager } = loadTs('src/main/hive.ts');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-memreset-transcript-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -246,6 +246,29 @@ test('the private session record keeps each session\'s transcript file, added on
   ], 'a file named for another session is not kept');
   // The hook frame's file is kept only when it sits in Claude's own projects folder.
   assert.match(read('src/main/hooks.ts'), /const tp = typeof p\.transcript_path === 'string' && isClaudeTranscript\(p\.transcript_path\) \? p\.transcript_path : undefined;\n\s+this\.hive\.recordSession\(agentId, p\.session_id, tp\);/);
+});
+
+test('after a restart, a session a cost sample named first still gets its file once', async (t) => {
+  // Value: protects=a session recorded by id alone before the app restarts still has its file recorded after it, once; fails_when=the reload of the private record treats every last id as already having its file, so run comparison never finds a transcript for that session, or a restart writes the file again for a session that has it; why_new=PR 739 review 2026-11-28; seam=a second HiveManager on the same home; no_claim=hook authentication (hooks.ts tests)
+  const { HiveManager } = loadTs('src/main/hive.ts');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-memreset-restart-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = (sid) => path.join(home, 'projects', '-office', `${sid}.jsonl`);
+  const before = new HiveManager(() => home);
+  await before.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home });
+  await before.ensureAgent({ id: 'jim', name: 'Jim', provider: 'claude', cwd: home });
+  before.recordSession('jim', 'sess-j', file('sess-j'));
+  before.recordSession('pam', 'sess-p');
+  const lines = () => before.privateSessionsText().trim().split('\n').length;
+  assert.equal(lines(), 2);
+
+  const after = new HiveManager(() => home);
+  after.recordSession('jim', 'sess-j', file('sess-j'));
+  assert.equal(lines(), 2, 'a session that has its file writes nothing after a restart');
+  after.recordSession('pam', 'sess-p', file('sess-p'));
+  after.recordSession('pam', 'sess-p', file('sess-p'));
+  assert.equal(lines(), 3, 'the file arrives once after the restart');
+  assert.equal(transcriptsFromRecord(after.privateSessionsText()).get('pam')?.get('sess-p'), file('sess-p'));
 });
 
 test('members\' notes and the tidy up\'s copies leave the hive\'s history; the files stay', async (t) => {

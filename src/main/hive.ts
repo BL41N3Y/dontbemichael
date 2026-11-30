@@ -1803,8 +1803,9 @@ export class HiveManager {
 
   /**
    * Persist the agent's Claude Code session_id (Lane A #6.6a). Captured from hook
-   * payloads; written only when it actually changes (a new session), so this is a
-   * no-op on the vast majority of hook events. The id is the `--resume` key for
+   * payloads; written only when it actually changes (a new session, or once
+   * more when that session's file first arrives), so this is a no-op on the
+   * vast majority of hook events. The id is the `--resume` key for
    * idempotent resume after a crash/restart AND the accounting/dedup key for cost
    * samples. Best-effort — never throws into a hook handler. `transcript` is
    * the session's file in Claude's projects folder, from the hook frame.
