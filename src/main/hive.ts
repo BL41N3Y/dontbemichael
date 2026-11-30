@@ -589,9 +589,9 @@ const RESEARCH_KEPT_FILE = 'research-kept.json';
  *  a line is under 200 bytes. */
 const OWNER_SAID_SPAN = 1024 * 1024;
 
-/** One outbox file's entry in the outbox journal (HiveManager.routingFile). */
 /** A message for Research whose check or delivery had not finished: never its body. */
 interface ResearchPendingRow { id: string; from: string; subject: string; checked?: boolean; teammate?: boolean; conversation?: string }
+/** One outbox file's entry in the outbox journal (HiveManager.routingFile). */
 interface RoutingRecord { ino: number; birth: number; id: string; created_at: string; delivered: boolean }
 
 /** A id an agent put in its own outbox is UNTRUSTED: it becomes a file name in
@@ -3063,7 +3063,7 @@ export class HiveManager {
     // Kept in the app's private folder while its check runs, so a crash in
     // between is told to Michael, and a teammate sender too, at the next
     // start, not lost (Codex review; ship review D3.3).
-    this.researchPending(msg, true);
+    this.researchPending(msg, true, false, fromAgent);
     const refuse = (reason: string, why?: string): void => {
       this.appendLog({ kind: 'trust-denied', from: msg.from, id: msg.id, ...(why ? { reason: why } : {}) });
       tell(reason);
@@ -3131,7 +3131,7 @@ export class HiveManager {
         if (outcome === 'again') {
           // Its row now says it passed its check, so a start after a close
           // tells Michael it was not delivered, not that it was being checked.
-          if (deliveries === 1) this.researchPending(msg, true, true);
+          if (deliveries === 1) this.researchPending(msg, true, true, fromAgent);
           this.researchUndelivered.set(msg.id, settle);
           return;
         }
@@ -3163,8 +3163,9 @@ export class HiveManager {
    *  check is under way, or that passed it and wait to be delivered
    *  (`checked`), by id: what they were, who sent them and the thread, nothing
    *  more. A teammate's row says so, so only those and the owner's and the
-   *  app's are told at the next start. */
-  private researchPending(msg: HiveMessage, add: boolean, checked = false): void {
+   *  app's are told at the next start. Whether it is a teammate's is decided
+   *  when it was sent, so a later save keeps it if the teammate is removed. */
+  private researchPending(msg: HiveMessage, add: boolean, checked = false, teammate = false): void {
     // Anything left from before this start is told first, never this run's.
     // A note that can't go out yet never stops this row from changing.
     try { this.tellLostResearchPending(); } catch { /* next pass */ }
@@ -3175,7 +3176,6 @@ export class HiveManager {
     try { const r = JSON.parse(readFileSync(file, 'utf8')); if (Array.isArray(r)) rows = r; } catch { /* none yet */ }
     rows = rows.filter((r) => r && r.id !== msg.id);
     if (add) {
-      const teammate = msg.from !== RESEARCH_ID && !!this.registry().agents[msg.from];
       rows.push({
         id: msg.id, from: msg.from, subject: String(msg.subject ?? '').slice(0, 80),
         ...(teammate ? { teammate: true } : {}), ...(checked ? { checked: true } : {}),

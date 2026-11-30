@@ -883,6 +883,61 @@ test('a teammate\'s row is saved as a teammate\'s, and an app sender\'s is not',
   assert.deepEqual(pending.map((r) => [r.from, r.teammate === true]), [['pam', true], ['scheduler', false]]);
 });
 
+test('a teammate\'s row stays a teammate\'s when it is saved again after the teammate is removed', async (t) => {
+  // Value: protects=a question whose first delivery failed is still told at the next start though its sender left the team meanwhile; fails_when=researchPending reads the registry again on every save; why_new=owner review of #741; seam=fake layer, deliverToResearch, registry
+  const { hive } = await office(t);
+  const home = path.dirname(hive.root());
+  const realRegistry = hive.registry.bind(hive);
+  let removed = false;
+  hive.registry = () => {
+    const reg = realRegistry();
+    if (!removed) return reg;
+    const { pam: _pam, ...agents } = reg.agents;
+    return { ...reg, agents };
+  };
+  hive.deliverToResearch = () => { removed = true; throw new Error('disk full'); };
+  hive.send({ to: 'research', act: 'query', subject: 'Flour', body: 'Flour prices' }, 'pam');
+  await tick();
+  assert.ok(removed, 'its first delivery failed');
+  const pending = JSON.parse(fs.readFileSync(path.join(home, 'private', 'research-pending.json'), 'utf8'));
+  assert.deepEqual(pending.map((r) => [r.from, r.checked, r.teammate]), [['pam', true, true]]);
+});
+
+test('a thread id that is not a plain token is not kept on the row', async (t) => {
+  // Value: protects=only a safe conversation id is saved with a pending row; fails_when=any conversation value is kept; why_new=owner review of #741; seam=fake layer
+  const layer = fakeLayer({ inbound: () => new Promise(() => {}) });
+  const { hive } = await office(t, { layer });
+  hive.send({ to: 'research', act: 'query', subject: 'Flour', body: 'Flour prices', conversation: '../c flour' }, 'pam');
+  const home = path.dirname(hive.root());
+  const [row] = JSON.parse(fs.readFileSync(path.join(home, 'private', 'research-pending.json'), 'utf8'));
+  assert.equal(row.from, 'pam');
+  assert.ok(!('conversation' in row));
+});
+
+test('a teammate hears of its lost message once while Michael\'s note fails for a few passes', async (t) => {
+  // Value: protects=a row kept for Michael's retry never sends the teammate the same note again; fails_when=the sender is not marked once its note went out; why_new=owner review of #741; seam=fake layer, deliver
+  const layer = fakeLayer({ inbound: () => new Promise(() => {}) });
+  const { hive } = await office(t, { layer });
+  hive.send({ to: 'research', act: 'query', subject: 'Flour', body: 'Flour prices' }, 'pam');
+  const home = path.dirname(hive.root());
+  const again = new HiveManager(() => home);
+  let fails = 3;
+  again.deliver = function (msg, toId) {
+    if (toId === 'god' && msg.subject === R.NOT_SENT_SUBJECT && fails > 0) { fails--; return false; }
+    return HiveManager.prototype.deliver.call(this, msg, toId);
+  };
+  again.setResearchEnabled(() => true);
+  again.setTrustLayer(fakeLayer());
+  for (let i = 0; i < 3; i++) again.routeOnce();
+  assert.equal(fails, 0, 'Michael\'s note failed three times');
+  assert.equal(notes(again, 'god', R.NOT_SENT_SUBJECT).length, 0);
+  assert.equal(notes(again, 'pam', R.NOT_SENT_SUBJECT).length, 1, 'the teammate heard once');
+  again.routeOnce();
+  again.routeOnce();
+  assert.equal(notes(again, 'god', R.NOT_SENT_SUBJECT).length, 1, 'Michael is told once it works');
+  assert.equal(notes(again, 'pam', R.NOT_SENT_SUBJECT).length, 1, 'still once');
+});
+
 test('a teammate\'s question still settles when an earlier lost note can\'t reach Michael', async (t) => {
   // Value: protects=a failed note about an earlier row never keeps a delivered question in the pending list, so the next start doesn't tell its sender to resend it; fails_when=researchPending lets tellLostResearchPending throw; why_new=owner review of #741; seam=read only inbox
   if (process.platform === 'win32') return t.skip('POSIX folder modes');
