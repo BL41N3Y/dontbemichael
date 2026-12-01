@@ -1805,11 +1805,12 @@ export class HiveManager {
 
   /**
    * Persist the agent's Claude Code session_id (Lane A #6.6a). Captured from hook
-   * payloads; written only when it actually changes (a new session, or once
-   * more when that session's file first arrives), so this is a no-op on the
-   * vast majority of hook events. The id is the `--resume` key for
-   * idempotent resume after a crash/restart AND the accounting/dedup key for cost
-   * samples. Best-effort — never throws into a hook handler. `transcript` is
+   * payloads. The roster, the `session` log row and the commit change only
+   * with the id; the private record also writes once more when that session's
+   * file first arrives. So this is a no-op on the vast majority of hook
+   * events. The id is the `--resume` key for idempotent resume after a
+   * crash/restart AND the accounting/dedup key for cost samples.
+   * Best-effort — never throws into a hook handler. `transcript` is
    * the session's file in Claude's projects folder, from the hook frame.
    */
   recordSession(agentId: string, sessionId: string, transcript?: string): void {
@@ -1831,7 +1832,8 @@ export class HiveManager {
   /** Each member's session ids in the app's private folder, for a memory reset
    *  (reset-agent-memory.md R5). The registry and log are written by members'
    *  shells too, so this record keeps its own last id per member and never
-   *  checks against them. Called only from authenticated hook frames. The
+   *  checks against them. Called through recordSession from authenticated
+   *  hook frames and from the cost sampler (which never passes a file). The
    *  session's transcript file is kept with its id, so run comparison reads
    *  that file and never one found by name (a member's shell could write one). */
   private recordPrivateSession(agentId: string, sessionId: string, transcript?: string): void {
@@ -1846,9 +1848,14 @@ export class HiveManager {
         if (existsSync(file)) {
           const text = readFileSync(file, 'utf8');
           const files = transcriptsFromRecord(text);
-          for (const [id, set] of idsFromRecord(text)) {
-            const last = [...set].pop();
-            if (last) this.lastPrivateSession.set(id, { sessionId: last, transcript: files.get(id)?.has(last) ?? false });
+          // Each member's last valid line, not its last new id: a record
+          // can read A, B, then A again.
+          const lastIds = new Map<string, string>();
+          for (const line of text.split('\n')) {
+            for (const [id, set] of idsFromRecord(line)) lastIds.set(id, [...set][0]);
+          }
+          for (const [id, last] of lastIds) {
+            this.lastPrivateSession.set(id, { sessionId: last, transcript: files.get(id)?.has(last) ?? false });
           }
         }
       }
