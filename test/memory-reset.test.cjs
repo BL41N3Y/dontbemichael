@@ -304,6 +304,25 @@ test('after a restart, a session a cost sample named first still gets its file o
   assert.equal(transcriptsFromRecord(after.privateSessionsText()).get('pam')?.get('sess-p'), file('sess-p'));
 });
 
+test('after a restart, a member back on an earlier session writes nothing more', async (t) => {
+  // Value: protects=the reload takes each member's last line, so a record reading A, B, then A again starts from A; fails_when=the reload takes the last new id (B), so the next frame for A writes another line after every restart; why_new=PR 739 post merge review 2026-11-29; seam=a second HiveManager on the same home; no_claim=hook authentication (hooks.ts tests)
+  const { HiveManager } = loadTs('src/main/hive.ts');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-memreset-aba-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = (sid) => path.join(home, 'projects', '-office', `${sid}.jsonl`);
+  const before = new HiveManager(() => home);
+  await before.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home });
+  before.recordSession('pam', 'sess-a', file('sess-a'));
+  before.recordSession('pam', 'sess-b', file('sess-b'));
+  before.recordSession('pam', 'sess-a', file('sess-a'));
+  const lines = () => before.privateSessionsText().trim().split('\n').length;
+  assert.equal(lines(), 3);
+
+  const after = new HiveManager(() => home);
+  after.recordSession('pam', 'sess-a', file('sess-a'));
+  assert.equal(lines(), 3, 'the last line is already sess-a with its file');
+});
+
 test('members\' notes and the tidy up\'s copies leave the hive\'s history; the files stay', async (t) => {
   // Value: protects=no member reads another's notes through git (R3); fails_when=memory.md, memory/ or backups/ stay tracked or are deleted from disk; why_new=R3; seam=none; no_claim=past commits (kept by the owner's choice)
   const { HiveManager } = loadTs('src/main/hive.ts');

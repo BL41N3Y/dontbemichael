@@ -23,10 +23,11 @@ import { existsSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 
-/** The private record of each member's session ids, written from
- *  authenticated hook frames (hive.recordSession), one JSON line each. A line
- *  can also carry `transcript`, the session's file from the hook frame, which
- *  run comparison reads (transcriptsFromRecord). */
+/** The private record of each member's session ids, one JSON line each,
+ *  written by hive.recordSession from authenticated hook frames and from the
+ *  cost sampler (index.ts, always without a file). A line from a hook frame
+ *  can also carry `transcript`, the session's file, which run comparison
+ *  reads (transcriptsFromRecord). */
 export const MEMBER_SESSIONS_FILE = 'member-sessions.jsonl';
 
 /** The session id charset (transcript.ts VALID_SESSION_ID). */
