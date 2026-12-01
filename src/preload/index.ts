@@ -802,7 +802,7 @@ const api = {
   /** Read a named file for its office tab (docs/designs/open-file-tab.md). Main
    *  checks the folders again; `place` is 'office' or a team member's id. */
   readAskFile: (p: string, who: { raisedBy?: string; assignee?: string }): Promise<
-    | { ok: true; path: string; kind: 'markdown' | 'text' | 'json' | 'csv' | 'image' | 'document'; text?: string; bytes?: Uint8Array; mime?: string; size: number; place: string; folder: string[] }
+    | { ok: true; path: string; kind: 'markdown' | 'text' | 'json' | 'csv' | 'sheet' | 'image' | 'document'; text?: string; bytes?: Uint8Array; mime?: string; size: number; place: string; folder: string[] }
     | { ok: false; error: 'not found' | 'too large' | 'unreadable' }
   > => ipcRenderer.invoke('fs:readAskFile', p, who),
   /** Watch an open file tab's file; `onAskFileChanged` fires with its id. */

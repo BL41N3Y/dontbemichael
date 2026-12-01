@@ -2,7 +2,8 @@
  * A file opened from a reply or an Ask me card, read inside the office
  * (docs/designs/open-file-tab.md): Markdown rendered, text and JSON as
  * monospace, CSV and TSV as a table (E3), images fitted to the width, and the
- * words of a Word, PowerPoint or PDF file as a page (R3a; a sheet as monospace).
+ * words of a Word, PowerPoint or PDF file as a page (R3a), and an Excel
+ * workbook as a table per sheet.
  * Main reads it after the same folder check as Open, and the tab re-reads it within
  * a second of a change on disk while it is shown (E1), keeping the scroll.
  * Copy puts it on the clipboard ready to paste (docs/designs/copy-document.md).
@@ -14,14 +15,15 @@ import { FileText } from './FileChip';
 import { useStore } from '@/store/store';
 import type { FileTab } from '@/store/fileTabs';
 import { PixelButton } from './PixelButton';
+import { groupName } from './fieldText';
 import { EmailTabView } from './EmailTabView';
-import { CSV_ROW_LIMIT, parseDelimited } from './delimited';
+import { CSV_ROW_LIMIT, parseDelimited, parseSheets } from './delimited';
 import { cleanCopy, onePost, copyPicture, encodeShownPicture, escapeHtml, tableCopy, type CopyData, type CopyResult } from './fileTabCopy';
 
 type Read =
   | { status: 'reading' }
   | { status: 'not found' | 'too large' | 'unreadable' }
-  | { status: 'ok'; kind: 'markdown' | 'text' | 'json' | 'csv' | 'image' | 'document'; text?: string; url?: string; size: number; place: string; folder: string[] };
+  | { status: 'ok'; kind: 'markdown' | 'text' | 'json' | 'csv' | 'sheet' | 'image' | 'document'; text?: string; url?: string; size: number; place: string; folder: string[] };
 
 export function FileTabView() {
   const tab = useStore((s) => s.fileTabs.find((f) => f.id === s.activeFileTab));
@@ -114,6 +116,18 @@ function FileTabBody({ tab }: { tab: FileTab }) {
         else if (kind === 'csv') {
           const rows = parseDelimited(read.text ?? '', extensionOf(tab.id) === 'tsv' ? '\t' : ',');
           if (rows && rows.length) data = tableCopy(rows);
+        } else if (kind === 'sheet') {
+          // Every sheet's rows as tab-separated text (pastes into Excel or
+          // Numbers), and a table each for rich paste; two or more are named.
+          const sheets = parseSheets(read.text ?? '')?.filter((x) => x.rows.length);
+          if (sheets?.length === 1) data = tableCopy(sheets[0].rows);
+          else if (sheets?.length) {
+            const each = sheets.map((x) => ({ name: x.name, copy: tableCopy(x.rows) }));
+            data = {
+              text: each.map((x) => `${x.name}\n${x.copy.text}`).join('\n\n'),
+              html: each.map((x) => `<h3>${escapeHtml(x.name)}</h3>${x.copy.html ?? ''}`).join('')
+            };
+          }
         }
         result = await window.cth.copyRich(data);
       }
@@ -189,6 +203,20 @@ function FileTabBody({ tab }: { tab: FileTab }) {
   } else if (read.kind === 'csv') {
     const rows = parseDelimited(read.text ?? '', extensionOf(tab.id) === 'tsv' ? '\t' : ',');
     body = rows && rows.length ? <CsvTable rows={rows} /> : <Mono text={read.text ?? ''} />;
+  } else if (read.kind === 'sheet') {
+    // A workbook: a table per sheet, under its name, long cells wrapping in
+    // their column (owner, 2026-12-01).
+    const sheets = parseSheets(read.text ?? '')?.filter((x) => x.rows.length);
+    body = sheets?.length ? (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {sheets.map((x, i) => (
+          <section key={i} aria-label={x.name}>
+            <h3 dir="auto" style={{ ...groupName, margin: '0 0 8px' }}>{x.name}</h3>
+            <CsvTable rows={x.rows} wrap />
+          </section>
+        ))}
+      </div>
+    ) : <Mono text={read.text ?? ''} />;
   } else if (read.kind === 'document') {
     // The document reader gives a Word file's headings, lists and tables as
     // markdown, so it shows like the original (owner, 2026-11-05).
@@ -241,11 +269,15 @@ function Mono({ text }: { text: string }) {
 }
 
 /** A document's words, one paragraph to a line, at a width that reads well. */
-function CsvTable({ rows }: { rows: string[][] }) {
+/** `wrap`: a cell's text wraps inside a column of at most 320 px, for a
+ *  workbook whose cells hold sentences (a CRM's policies and notes). */
+function CsvTable({ rows, wrap }: { rows: string[][]; wrap?: boolean }) {
   const { t } = useTranslation();
   const [head, ...rest] = rows;
   const shown = rest.slice(0, CSV_ROW_LIMIT);
-  const cell = { padding: '6px 10px', borderBottom: '1px solid var(--cth-line)', textAlign: 'start' as const, whiteSpace: 'nowrap' as const };
+  const cell = wrap
+    ? { padding: '6px 10px', borderBottom: '1px solid var(--cth-line)', textAlign: 'start' as const, verticalAlign: 'top' as const, whiteSpace: 'pre-wrap' as const, overflowWrap: 'anywhere' as const, minWidth: 72, maxWidth: 320 }
+    : { padding: '6px 10px', borderBottom: '1px solid var(--cth-line)', textAlign: 'start' as const, whiteSpace: 'nowrap' as const };
   return (
     <div>
       <table style={{ borderCollapse: 'collapse', fontSize: 12, color: 'var(--cth-ink)' }}>

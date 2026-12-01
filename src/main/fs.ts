@@ -494,7 +494,7 @@ export async function askFileVerdict(
 
 /** What a file tab gets back (docs/designs/open-file-tab.md). */
 export type AskFileRead =
-  | { ok: true; path: string; root: string; real: string; kind: 'markdown' | 'text' | 'json' | 'csv' | 'image' | 'document'; text?: string; bytes?: Uint8Array<ArrayBuffer>; mime?: string; size: number }
+  | { ok: true; path: string; root: string; real: string; kind: 'markdown' | 'text' | 'json' | 'csv' | 'sheet' | 'image' | 'document'; text?: string; bytes?: Uint8Array<ArrayBuffer>; mime?: string; size: number }
   | { ok: false; error: 'not found' | 'too large' | 'unreadable' };
 
 /**
@@ -544,8 +544,10 @@ export async function readAskFile(
     if (!text) return { ok: false, error: 'unreadable' };
     const size = Buffer.byteLength(text);
     if (size > MAX_READ_BYTES) return { ok: false, error: 'too large' };
-    // A sheet's columns line up only in monospace.
-    return { ok: true, path: v.path, root, real: v.real, kind: kind === 'excel' ? 'text' : 'document', text, size };
+    // A workbook's text is its sheets as tab-separated rows (docText.ts),
+    // which the tab shows as a table per sheet (owner, 2026-12-01: as one
+    // block of monospace a CRM's long cells wrapped across every column).
+    return { ok: true, path: v.path, root, real: v.real, kind: kind === 'excel' ? 'sheet' : 'document', text, size };
   }
   const r = await readFileText(v.real, rel);
   if (!r.ok) return { ok: false, error: /too large/.test(r.error) ? 'too large' : /ENOENT|escapes/.test(r.error) ? 'not found' : 'unreadable' };

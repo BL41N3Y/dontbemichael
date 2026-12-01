@@ -18,7 +18,7 @@ const { askFilePaths, plainFilePaths, unescapeMarkdown, kindOf, TAB_EXTENSIONS, 
 const { askFileVerdict, readAskFile } = loadTs('src/main/fs.ts');
 const { remarkFileChips } = loadTs('src/renderer/src/markdown/remarkFileChips.ts');
 const { openTab, closeTab, MAX_FILE_TABS } = loadTs('src/renderer/src/store/fileTabs.ts');
-const { parseDelimited, CSV_ROW_LIMIT } = loadTs('src/renderer/src/components/delimited.ts');
+const { parseDelimited, parseSheets, CSV_ROW_LIMIT } = loadTs('src/renderer/src/components/delimited.ts');
 const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
 
 test('full paths in plain text are files; URLs, words and relative bits are not (R1)', () => {
@@ -278,8 +278,28 @@ test('R3a: a Word file a member saved shows its words in a tab, read by the docu
   assert.equal((await askFileVerdict('Email attachments/Workflow.docx', roots)).verdict, 'open', 'Open in app still reaches the file');
 
   assert.deepEqual(await readAskFile('Email attachments/Broken.docx', roots, words), { ok: false, error: 'unreadable' });
-  assert.equal((await readAskFile('Email attachments/Numbers.xlsx', roots, async () => 'a\tb')).kind, 'text', 'a sheet keeps its columns in monospace');
+  assert.equal((await readAskFile('Email attachments/Numbers.xlsx', roots, async () => 'a\tb')).kind, 'sheet', 'a workbook shows as a table per sheet');
   assert.deepEqual(await readAskFile('Email attachments/Huge.pdf', roots, async () => 'x'.repeat(2 * 1024 * 1024 + 1)), { ok: false, error: 'too large' });
   assert.deepEqual(await readAskFile('Email attachments/Huge.pdf', roots, async () => { throw new Error('reader died'); }), { ok: false, error: 'unreadable' });
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('an Excel workbook shows as a table per sheet, long cells wrapping, and copies as tab-separated rows', () => {
+  // Value: protects=a workbook reads as rows and columns, sheet by sheet; fails_when=the reader's sheet text stops parsing, columns stop lining up, the tab goes back to monospace, or Copy loses the sheets; why_new=a business owner's Client CRM opened as one block of wrapped text (2026-12-01); seam=the parser on the document reader's text, source pins for the view
+  const text = 'Sheet: Client CRM\nClient\tStage\tPolicies\nMukesh Goel\tClient\tAllianz iul, pending\nRosie Wheeler\tClient\n\nSheet: Notes\nCall back Monday';
+  assert.deepEqual(parseSheets(text), [
+    { name: 'Client CRM', rows: [['Client', 'Stage', 'Policies'], ['Mukesh Goel', 'Client', 'Allianz iul, pending'], ['Rosie Wheeler', 'Client', '']] },
+    { name: 'Notes', rows: [['Call back Monday']] }
+  ], 'a short row is padded so its columns line up');
+  assert.equal(parseSheets('a\tb\n1\t2'), null, 'not the reader\'s shape: shown as it is');
+  assert.equal(parseSheets(''), null);
+  assert.deepEqual(parseSheets('Sheet: Prices\nItem\tPrice\nSheet: not a heading\t1'), [
+    { name: 'Prices', rows: [['Item', 'Price'], ['Sheet: not a heading', '1']] }
+  ], 'a cell that starts like a heading, inside a sheet, stays a row');
+
+  const view = read('src/renderer/src/components/FileTabView.tsx');
+  assert.match(view, /\} else if \(read\.kind === 'sheet'\) \{[\s\S]*?<CsvTable rows=\{x\.rows\} wrap \/>/);
+  assert.match(view, /maxWidth: 320 \}/, 'a long cell wraps in its column');
+  assert.match(view, /\} else if \(kind === 'sheet'\) \{[\s\S]*?if \(sheets\?\.length === 1\) data = tableCopy\(sheets\[0\]\.rows\);/, 'Copy gives the sheet as rows');
+  assert.match(read('src/main/fs.ts'), /kind: kind === 'excel' \? 'sheet' : 'document'/);
 });
