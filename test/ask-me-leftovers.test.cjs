@@ -170,7 +170,7 @@ test('members decide each leftover, Michael records it, Not yet brings a questio
   assert.ok(hive.includes('decide each one, weighing who is waiting and any deadline: dropped (it no longer matters; say why), settled (you answered it yourself; say how), now (it still needs the owner now: file it again, as it was or reworded to what you now know), or later (it needs the owner, but not yet: give the date and time it should come back, however far off, and why)'));
   assert.ok(hive.includes('nothing the owner left open is ever just left'));
   assert.ok(hive.includes('you record that on the answered question as "leftovers"; the app lists each one without a decision to you every turn, and tells you when a later one comes due.'));
-  assert.ok(hive.includes('such as "Not yet" with "later": true, which brings the question back at a time the office chooses'));
+  assert.ok(hive.includes('"Not yet" with "later": true, which brings the question back at a time the office chooses'), 'Not yet still brings it back, now one of the three fixed choices');
   assert.ok(hive.includes("When the owner asks why a question changed or left Needs you, read that card\\'s whole history before answering"));
   assert.ok(hive.includes('Nothing the owner left open is ever just left.'), 'the protocol every member reads');
   assert.doesNotMatch(hive, /within \d+ hours?/i, 'no fixed time to decide');

@@ -145,7 +145,12 @@ test('Michael writes options and parts, and team members settle what the owner l
   const hive = read('src/main/hive.ts');
   assert.match(hive, /When you offer choices, put them in "options" on the ask, as \[\{"label": "\.\.\."\}\], with "recommended": true on the one you recommend, and leave them out of the text\./);
   assert.match(hive, /An ask has options or parts, never both, and the owner may answer only some of the parts\./);
-  assert.match(hive, /make the first option "Done, I did it"/);
+  // An owner only job has the same three choices however it reaches Needs you,
+  // and no two options mean the same (owner, 2026-12-01: "Done, I did it" beside
+  // "Already signed earlier" confused a business owner).
+  assert.match(hive, /When the ask is something only the owner can do, its options are exactly "Done, I did it" \(recommended\), "Not yet" with "later": true, which brings the question back at a time the office chooses, and "I need help" with a note asking what;/);
+  assert.match(hive, /leave them out of the text\. Each option leads to a different next step: never offer two that mean the same to the owner, such as "Done" beside "Already did it"\./);
+  assert.doesNotMatch(hive, /add others as fit/);
   // Since 2026-11-05 (ask-me-leftovers.md) each one left open gets a decision, never just left.
   assert.match(hive, /When the owner's answers come back through \$\{michael\} with questions left unanswered or answered "Not yet", decide each one/);
   assert.doesNotMatch(hive, /Give each option its own bullet or number/);
