@@ -88,6 +88,25 @@ export function sessionOwners(text: string): Map<string, string> {
   return out;
 }
 
+/** Each member's session on its last valid line of the private record, not
+ *  its last new id: a record can read A, B, then A again. A line naming a
+ *  session another member recorded first is skipped (sessionOwners). */
+export function lastIdsFromRecord(text: string): Map<string, string> {
+  const owners = sessionOwners(text);
+  const out = new Map<string, string>();
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const { agentId, sessionId } = JSON.parse(line) as { agentId?: unknown; sessionId?: unknown };
+      if (typeof agentId !== 'string' || !MEMBER_ID.test(agentId)) continue;
+      if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) continue;
+      if (owners.get(sessionId) !== agentId) continue;
+      out.set(agentId, sessionId);
+    } catch { /* a torn line */ }
+  }
+  return out;
+}
+
 /** Each member's recorded transcript files, by session id, from the private
  *  record's lines. Only a file named for its own session is kept. */
 export function transcriptsFromRecord(text: string): Map<string, Map<string, string>> {

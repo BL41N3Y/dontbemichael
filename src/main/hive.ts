@@ -84,7 +84,7 @@ import {
   type OwnerRequestFlags, type StuckCard, type ThreadMessage
 } from '../shared/ownerRequests';
 import { expandTilde } from './fs';
-import { MEMBER_SESSIONS_FILE, idsFromRecord, sessionOwners, transcriptsFromRecord } from './memoryReset';
+import { MEMBER_SESSIONS_FILE, lastIdsFromRecord, sessionOwners, transcriptsFromRecord } from './memoryReset';
 import { CONNECTOR_UNDECIDED, MCP_RESOURCE_TOOLS, type SpawnConnectorPlan } from '../shared/claudeConnectors';
 import { HOOK_PATH_UNCHECKED, MAX_HOOK_FRAME_BYTES } from '../shared/hookEvents';
 import { TOOL_KEY_STRING_CAP } from './breaker';
@@ -1856,13 +1856,7 @@ export class HiveManager {
           const text = readFileSync(file, 'utf8');
           this.privateSessionOwner = sessionOwners(text);
           const files = transcriptsFromRecord(text);
-          // Each member's last valid line, not its last new id: a record
-          // can read A, B, then A again.
-          const lastIds = new Map<string, string>();
-          for (const line of text.split('\n')) {
-            for (const [id, set] of idsFromRecord(line)) lastIds.set(id, [...set][0]);
-          }
-          for (const [id, last] of lastIds) {
+          for (const [id, last] of lastIdsFromRecord(text)) {
             this.lastPrivateSession.set(id, { sessionId: last, transcript: files.get(id)?.has(last) ?? false });
           }
         }

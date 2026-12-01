@@ -18,7 +18,7 @@ const loadTs = require('./load-ts.cjs');
 
 const {
   memoryResetTargets, eraseMemoryTargets, idsFromCostRows, idsFromRecord, foldersFromRoster,
-  autoMemoryFolders, memberIdsIn, MEMBER_SESSIONS_FILE, transcriptsFromRecord
+  autoMemoryFolders, memberIdsIn, MEMBER_SESSIONS_FILE, transcriptsFromRecord, lastIdsFromRecord
 } = loadTs('src/main/memoryReset.ts');
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 
@@ -321,6 +321,35 @@ test('after a restart, a member back on an earlier session writes nothing more',
   const after = new HiveManager(() => home);
   after.recordSession('pam', 'sess-a', file('sess-a'));
   assert.equal(lines(), 3, 'the last line is already sess-a with its file');
+});
+
+test('each member\'s last session is its own last line, never one another member recorded first', () => {
+  // Value: protects=the reload's last session per member follows the same first claim rule as every other reader; fails_when=lastIdsFromRecord takes a line naming another member's session, or the last new id instead of the last line; why_new=merge of PR 752 into the first claim fix; seam=none
+  const line = (agentId, sessionId) => JSON.stringify({ agentId, sessionId, at: 'x' });
+  const text = [line('pam', 's-a'), line('jim', 's-j'), line('pam', 's-b'), line('jim', 's-a'), '{"agentId":"pam"', line('pam', 's-a'), ''].join('\n');
+  assert.deepEqual([...lastIdsFromRecord(text)], [['pam', 's-a'], ['jim', 's-j']]);
+});
+
+test('after a restart, a line naming another member\'s session does not change what the member writes', async (t) => {
+  // Value: protects=a record line an older version wrote for another member's session is not taken as that member's last session on reload, so its own next frame writes nothing new; fails_when=the reload reads lines one at a time without the first claim rule, so Jim starts from Pam's session and his own frame writes another line; why_new=merge of PR 752 into the first claim fix; seam=a record written by hand, then a HiveManager on the same home
+  const { HiveManager } = loadTs('src/main/hive.ts');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-memreset-forged-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = (sid) => path.join(home, 'projects', '-office', `${sid}.jsonl`);
+  const first = new HiveManager(() => home);
+  await first.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home });
+  await first.ensureAgent({ id: 'jim', name: 'Jim', provider: 'claude', cwd: home });
+  first.recordSession('pam', 'sess-p', file('sess-p'));
+  first.recordSession('jim', 'sess-j', file('sess-j'));
+  const { privateRoot } = loadTs('src/shared/agentPrivatePaths.ts');
+  const record = path.join(privateRoot(home), MEMBER_SESSIONS_FILE);
+  fs.appendFileSync(record, JSON.stringify({ agentId: 'jim', sessionId: 'sess-p', at: 'x', transcript: file('sess-p') }) + '\n');
+  const lines = () => fs.readFileSync(record, 'utf8').trim().split('\n').length;
+  assert.equal(lines(), 3);
+
+  const after = new HiveManager(() => home);
+  after.recordSession('jim', 'sess-j', file('sess-j'));
+  assert.equal(lines(), 3, 'Jim\'s own session with its file is already his last');
 });
 
 test('members\' notes and the tidy up\'s copies leave the hive\'s history; the files stay', async (t) => {
