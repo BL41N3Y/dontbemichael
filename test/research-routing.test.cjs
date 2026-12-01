@@ -903,6 +903,33 @@ test('a teammate\'s row stays a teammate\'s when it is saved again after the tea
   assert.deepEqual(pending.map((r) => [r.from, r.checked, r.teammate]), [['pam', true, true]]);
 });
 
+test('a teammate\'s row stays a teammate\'s when it is checked again after the teammate is removed', async (t) => {
+  // Value: protects=a question checked again under new privacy settings is still told at the next start though its sender left the team meanwhile; fails_when=a recheck works out the teammate mark from the registry again; why_new=owner review of #741; seam=fake layer with a policy key, registry
+  let policy = 'loose';
+  let release;
+  const layer = fakeLayer({ inbound: (m) => new Promise((r) => { release = () => r({ decision: 'pass', subject: String(m.subject), body: String(m.body) }); }) });
+  layer.policyKey = () => policy;
+  const { hive } = await office(t, { layer });
+  const home = path.dirname(hive.root());
+  const realRegistry = hive.registry.bind(hive);
+  let removed = false;
+  hive.registry = () => {
+    const reg = realRegistry();
+    if (!removed) return reg;
+    const { pam: _pam, ...agents } = reg.agents;
+    return { ...reg, agents };
+  };
+  hive.send({ to: 'research', act: 'query', subject: 'Flour', body: 'Flour prices' }, 'pam');
+  await tick();
+  assert.equal(layer.calls.inbound.length, 1);
+  policy = 'strict';
+  removed = true;
+  release(); await tick(); await tick();
+  assert.equal(layer.calls.inbound.length, 2, 'checked again');
+  const pending = JSON.parse(fs.readFileSync(path.join(home, 'private', 'research-pending.json'), 'utf8'));
+  assert.deepEqual(pending.map((r) => [r.from, r.teammate]), [['pam', true]]);
+});
+
 test('a thread id that is not a plain token is not kept on the row', async (t) => {
   // Value: protects=only a safe conversation id is saved with a pending row; fails_when=any conversation value is kept; why_new=owner review of #741; seam=fake layer
   const layer = fakeLayer({ inbound: () => new Promise(() => {}) });
