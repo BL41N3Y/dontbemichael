@@ -54,6 +54,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
       <ViewTabs />
       <div style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
         <ClockPill />
+        <CloseOfficeButton />
         <span className="cth-titlebar-nodrag" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <UpdateBadge />
           <ReportProblemButton />
@@ -216,14 +217,13 @@ const countBubble: CSSProperties = {
 
 /**
  * The time, and whether the office is open. Office hours are not a setting in
- * this app, so the pill never claims a closing time; its menu opens Michael's
- * Office schedule or starts Closing time (the same flow as quitting).
+ * this app, so the pill never claims a closing time; it opens Michael's Office
+ * schedule. Close office sits beside it as its own button: a business owner
+ * could not find it inside the pill's menu (owner, 2026-12-01).
  */
 export function ClockPill() {
   const { t } = useTranslation();
   const [now, setNow] = useState(() => new Date());
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
   // While the office opens, the pill says so and counts who is in, on every
   // view (DESIGN.md 7.3, design review 1A); "Office open" once all are in or
   // at the cap.
@@ -235,82 +235,57 @@ export function ClockPill() {
     const timer = setInterval(() => setNow(new Date()), 15_000);
     return () => clearInterval(timer);
   }, []);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey); };
-  }, [open]);
 
   const openSchedule = () => {
-    setOpen(false);
     const god = useStore.getState().agents.find((a) => a.isGod);
     if (god) useStore.getState().select(god.id);
     useStore.getState().requestCommandCenterTab('triggers');
   };
-  const closingTime = () => {
-    setOpen(false);
-    // Same path as Cmd-Q: closing time when terminals are running, a plain
-    // quit when none are (window.close() left the app windowless in the Dock).
-    void window.cth.requestQuit();
-  };
 
   return (
-    <div ref={ref} className="cth-titlebar-nodrag" style={{ position: 'relative' }}>
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        style={{
-          display: 'inline-flex', alignItems: 'center', gap: 8, height: 32, padding: '0 10px 0 12px',
-          border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: 'pointer',
-          background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line)',
-          fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, color: 'var(--cth-ink-2)'
-        }}
-      >
-        <span style={opening
-          ? { width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-indigo)', boxShadow: '0 0 0 3px var(--cth-indigo-soft)', animation: 'cth-pulse 1.6s ease-in-out infinite' }
-          : { width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-green)', boxShadow: '0 0 0 3px var(--cth-green-soft)' }} />
-        <span style={{ fontFamily: 'var(--cth-font-mono)', fontWeight: 600, color: 'var(--cth-ink)' }}>
-          {now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-        </span>
-        <span>{opening ? t('shell.opening') : t('shell.officeOpen')}</span>
-        {opening && total > 0 && <span style={{ fontFamily: 'var(--cth-font-mono)' }}>{t('shell.openingCount', { count: total - out, total })}</span>}
-        <ChevronGlyph />
-      </button>
-      {open && (
-        <div role="menu" style={menu}>
-          <MenuItem onClick={openSchedule}>{t('shell.officeSchedule')}</MenuItem>
-          <MenuItem onClick={closingTime}>{t('shell.closingTime')}</MenuItem>
-        </div>
-      )}
-    </div>
+    <button
+      className="cth-titlebar-nodrag cth-tip"
+      onClick={openSchedule}
+      data-tip={t('shell.officeSchedule')}
+      aria-label={t('shell.officeSchedule')}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 8, height: 32, padding: '0 12px',
+        border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: 'pointer',
+        background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line)',
+        fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, color: 'var(--cth-ink-2)'
+      }}
+    >
+      <span style={opening
+        ? { width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-indigo)', boxShadow: '0 0 0 3px var(--cth-indigo-soft)', animation: 'cth-pulse 1.6s ease-in-out infinite' }
+        : { width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-green)', boxShadow: '0 0 0 3px var(--cth-green-soft)' }} />
+      <span style={{ fontFamily: 'var(--cth-font-mono)', fontWeight: 600, color: 'var(--cth-ink)' }}>
+        {now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+      </span>
+      <span>{opening ? t('shell.opening') : t('shell.officeOpen')}</span>
+      {opening && total > 0 && <span style={{ fontFamily: 'var(--cth-font-mono)' }}>{t('shell.openingCount', { count: total - out, total })}</span>}
+    </button>
   );
 }
 
-const menu: CSSProperties = {
-  position: 'absolute', top: 'calc(100% + 6px)', insetInlineEnd: 0, zIndex: 200, minWidth: 190,
-  padding: 6, display: 'flex', flexDirection: 'column',
-  background: 'var(--cth-card)', borderRadius: 'var(--cth-r-lg)',
-  boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-lg)'
-};
-
-function MenuItem({ children, onClick }: { children: ReactNode; onClick: () => void }) {
-  const [hover, setHover] = useState(false);
+/** Close office, in plain sight beside the clock: the same path as Cmd-Q and
+ *  the app menu's Close Office (closing time while terminals run, a plain quit
+ *  when none do; window.close() left the app windowless in the Dock). */
+export function CloseOfficeButton() {
+  const { t } = useTranslation();
   return (
     <button
-      role="menuitem"
-      onClick={onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      className="cth-titlebar-nodrag"
+      onClick={() => { void window.cth.requestQuit(); }}
       style={{
-        height: 32, padding: '0 10px', border: 'none', borderRadius: 'var(--cth-r-md)', cursor: 'pointer',
-        textAlign: 'start', fontFamily: 'var(--cth-font-ui)', fontSize: 13, color: 'var(--cth-ink)',
-        background: hover ? 'var(--cth-neutral-soft)' : 'transparent'
+        display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 12px 0 10px',
+        border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: 'pointer',
+        background: 'transparent', boxShadow: 'inset 0 0 0 1px var(--cth-line)',
+        fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, color: 'var(--cth-ink-2)'
       }}
-    >{children}</button>
+    >
+      <PowerGlyph />
+      <span>{t('shell.closeOffice')}</span>
+    </button>
   );
 }
 
@@ -533,6 +508,7 @@ function GearGlyph() {
     </Glyph>
   );
 }
+function PowerGlyph() { return <Glyph size={15}><path d="M12 3v8" /><path d="M6.3 6.6a8 8 0 1 0 11.4 0" /></Glyph>; }
 export function ChevronGlyph({ rotate = 0 }: { rotate?: number }) {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}

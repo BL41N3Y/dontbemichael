@@ -1717,7 +1717,7 @@
     "opening": "Opening",
     "openingCount": "{{count}} of {{total}}",
     "officeSchedule": "Office schedule",
-    "closingTime": "Closing time",
+    "closeOffice": "Close office",
     "themeLight": "Light theme",
     "themeDark": "Dark theme",
     "settings": "Settings",
