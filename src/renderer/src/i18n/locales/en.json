@@ -65,6 +65,10 @@
   "askMe": {
     "lockedClosing": "Closing time: answers open again when the office does.",
     "lockedOpening": "The office is opening: answers open once the team is in.",
+    "restWait_one": "1 more card waits until this is fixed.",
+    "restWait_other": "{{count}} more cards wait until this is fixed.",
+    "restShow_one": "Show it",
+    "restShow_other": "Show them",
     "sources": "Sources",
     "lookedIn": "Looked in: {{places}}",
     "sourceOpens": "{{label}}, opens {{site}}",

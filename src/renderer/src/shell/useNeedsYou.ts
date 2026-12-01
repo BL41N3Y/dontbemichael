@@ -285,6 +285,14 @@ export function setupCardShown(f: Pick<NeedsYouFeed, 'engineSetup' | 'stop'>): b
   return !!(f.engineSetup?.applies && f.engineSetup.needed) && f.stop?.reason !== 'signin';
 }
 
+/** The cards that hold the whole office until the owner acts: a stop only the
+ *  owner can fix (sign in, credit) and Claude missing. While one is up, Needs
+ *  you shows it alone (owner, 2026-12-01: a business user could not find the
+ *  sign in card among 19 others), and how many cards wait behind it. */
+export function officeBlockers(f: Pick<NeedsYouFeed, 'engineSetup' | 'stop'>): number {
+  return (stopNeedsOwner(f.stop) ? 1 : 0) + (setupCardShown(f) ? 1 : 0);
+}
+
 let offStop: (() => void) | null = null;
 let offSilent: (() => void) | null = null;
 let offDegraded: (() => void) | null = null;

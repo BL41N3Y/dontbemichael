@@ -108,7 +108,8 @@ test('a member kept working unchecked gets its mail by its terminal, or Michael 
 test('the card, the tag and the panel line are placed where the design says (SD1, SD14)', () => {
   // Value: protects=placement on the board, the pods, the panel header and above the tabs; fails_when=a piece is dropped or All clear shows beside a card; why_new=new UI; seam=source pin; no_claim=the look (live check against silent-engine-v2.html)
   const ask = read('src/renderer/src/components/AskMeTab.tsx');
-  assert.match(ask, /<OfficeBreakCard \/>\s*<SilentEngineCards \/>/);
+  // First after the cards that hold the office (the break and Get Michael ready, owner 2026-12-01).
+  assert.match(ask, /<OfficeBreakCard \/>\s*<EngineSetupCard status=\{engineCard \? engineSetup : null\} \/>\s*\{restFolded \? \([\s\S]*?\) : \(<>\s*<SilentEngineCards \/>/);
   // All clear reads the whole board, whatever department is picked.
   assert.match(ask, /const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown &&/);
   assert.match(ask, /\{boardEmpty && !onBreak && !researchNotice && !knowledgeNotice && !setupNotice && degraded\.length === 0 && \(/);

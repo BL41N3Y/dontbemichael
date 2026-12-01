@@ -226,7 +226,8 @@ test('during a break nothing types into a Claude terminal, and schedules still r
   assert.match(read('src/renderer/src/components/OfficeBreakNotice.tsx'), /return known \? view : \{ until: null, checking: false, reason: 'limit', again: false \};/);
   // Shown at the top of Needs you and in the top bar. The plan limit never
   // counts; a stop only the owner can fix does (office-stopped-account.md, D2).
-  assert.match(read('src/renderer/src/components/AskMeTab.tsx'), /<OfficeBreakCard \/>\s*<SilentEngineCards \/>\s*<EngineSetupCard status=\{engineCard \? engineSetup : null\} \/>/);
+  // The two cards that hold the office come first, together (owner, 2026-12-01).
+  assert.match(read('src/renderer/src/components/AskMeTab.tsx'), /<OfficeBreakCard \/>\s*<EngineSetupCard status=\{engineCard \? engineSetup : null\} \/>\s*\{restFolded \? \(/);
   // The team upgrade chip is gone (docs/designs/team-upgrade-card.md): the break chip follows Report a problem.
   assert.match(read('src/renderer/src/shell/TopBar.tsx'), /<ReportProblemButton \/>\s*<OfficeBreakChip \/>/);
   assert.match(read('src/renderer/src/shell/useNeedsYou.ts'), /if \(stopNeedsOwner\(merged\.stop\)\) feed = \{ \.\.\.feed, count: feed\.count \+ 1 \};/);
@@ -433,4 +434,38 @@ test('Get Michael ready shows unless a sign in stop already asks the same thing'
   assert.equal(setupCardShown({ engineSetup: need, stop: stop('signin') }), false);
   assert.equal(setupCardShown({ engineSetup: need, stop: stop('credit') }), true);
   assert.equal(setupCardShown({ engineSetup: { applies: true, needed: false }, stop: null }), false);
+});
+
+test('a stop only the owner can fix shows alone on Needs you, with the rest behind one line', () => {
+  // Value: protects=the owner finds the card that holds the whole office at once; fails_when=a sign in, credit or missing Claude stop shares the column with every other card, a plan limit folds the column, or the header still says answers wait for the team; why_new=a business user could not find the sign in card among 19 others (owner, 2026-12-01); seam=source pins for the layout
+  const { officeBlockers } = loadTs('src/renderer/src/shell/useNeedsYou.ts');
+  const need = { applies: true, needed: true };
+  const fine = { applies: true, needed: false };
+  const stop = (reason) => ({ until: null, checking: false, reason, again: false });
+  assert.equal(officeBlockers({ engineSetup: fine, stop: null }), 0, 'nothing holds the office');
+  assert.equal(officeBlockers({ engineSetup: fine, stop: stop('limit') }), 0, 'a plan limit ends on its own: the column stays as it is');
+  assert.equal(officeBlockers({ engineSetup: fine, stop: stop('signin') }), 1);
+  assert.equal(officeBlockers({ engineSetup: fine, stop: stop('credit') }), 1);
+  assert.equal(officeBlockers({ engineSetup: need, stop: null }), 1, 'Claude missing');
+  assert.equal(officeBlockers({ engineSetup: need, stop: stop('signin') }), 1, 'one card for a sign in, never two');
+  assert.equal(officeBlockers({ engineSetup: need, stop: stop('credit') }), 2);
+
+  const ask = read('src/renderer/src/components/AskMeTab.tsx');
+  assert.match(ask, /const restFolded = blockers > 0 && !showRest;/);
+  assert.match(ask, /const restCount = Math\.max\(0, needsCount - blockers\);/, 'the line counts only the cards behind the blocker');
+  assert.match(ask, /\{!restFolded && showDepartmentRow\(cards, picked\) && \(/, 'no department row over a lone blocker');
+  // The blockers come first, then either the one line or everything else.
+  const at = (s) => { const i = ask.indexOf(s); assert.ok(i > 0, s); return i; };
+  assert.ok(at('<OfficeBreakCard />') < at('<EngineSetupCard status=') && at('<EngineSetupCard status=') < at('{restFolded ? ('));
+  assert.ok(at('{restFolded ? (') < at('<SilentEngineCards />') && at('<SilentEngineCards />') < at('<ScheduleRequestCards'), 'every other card sits behind the line');
+  assert.match(ask, /onClick=\{\(\) => setShowRest\(true\)\}/, 'Show them brings the rest back');
+  assert.match(ask, /useEffect\(\(\) => \{ if \(!blockers\) setShowRest\(false\); \}, \[blockers\]\);/, 'the next stop folds again');
+
+  const board = read('src/renderer/src/shell/NeedsYouBoard.tsx');
+  assert.match(board, /\{michaelStopped && !blocked && \(/);
+  assert.match(board, /\{opening && !michaelStopped && !blocked && \(/, 'no "answers open when everyone is in" over a stop the owner must fix');
+
+  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
+  assert.equal(en.askMe.restWait_other, '{{count}} more cards wait until this is fixed.');
+  assert.equal(en.askMe.restShow_other, 'Show them');
 });

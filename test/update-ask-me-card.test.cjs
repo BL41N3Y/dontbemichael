@@ -121,7 +121,8 @@ test('a status main already had when the window opened makes the card', () => {
 test('Ask me shows the card from Michael, and no popup offers Later or Restart over the office', () => {
   // Value: protects=the card is on the board under Michael's name, and the corner popup is gone; fails_when=the card is unmounted, loses Michael's chip, or a corner popup offers the restart again; why_new=new behavior; seam=source pin; no_claim=the look (live check in the dev app)
   const ask = read('src/renderer/src/components/AskMeTab.tsx');
-  assert.match(ask, /<EngineSetupCard status=\{engineCard \? engineSetup : null\} \/>\s*<UpdateCard update=\{update\} later=\{updateLater\} \/>/);
+  // Below the cards that hold the office, which come first (owner, 2026-12-01).
+  assert.match(ask, /<SilentEngineCards \/>\s*<UpdateCard update=\{update\} later=\{updateLater\} \/>/);
   const card = read('src/renderer/src/components/UpdateCard.tsx');
   assert.match(card, /<AgentAvatar id=\{godId\} name=\{godName\} size=\{16\} \/>\{godName\}/, 'sent by Michael');
   assert.match(card, /onClick=\{\(\) => putOffUpdate\(update\.version\)\}>\{t\('updateToast\.later'\)\}/);

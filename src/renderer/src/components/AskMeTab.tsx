@@ -25,7 +25,7 @@ import { SilentEngineCards } from './SilentEngine';
 import { silentCards } from '@shared/silentEngine';
 import { FileText } from './FileChip';
 import { ChoiceRows, PartLines } from './AskAnswerFields';
-import { refreshNeedsYou, setupCardShown, updateNeedsYouTasks, useNeedsYou } from '@/shell/useNeedsYou';
+import { officeBlockers, refreshNeedsYou, setupCardShown, updateNeedsYouTasks, useNeedsYou } from '@/shell/useNeedsYou';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { useResearchName } from '@/shell/research';
 import { FoundationCard } from './FoundationCard';
@@ -106,6 +106,14 @@ export function AskMeTab() {
   const silentShown = silentCards(silent).length > 0;
   // A sign in stop already asks the owner to sign in: one card (eng R3).
   const engineCard = setupCardShown({ engineSetup, stop });
+  // A stop only the owner can fix holds the whole office: its card shows
+  // alone, and the rest wait behind one line until it is fixed or the owner
+  // asks to see them (owner, 2026-12-01).
+  const blockers = officeBlockers({ engineSetup, stop });
+  const [showRest, setShowRest] = useState(false);
+  useEffect(() => { if (!blockers) setShowRest(false); }, [blockers]);
+  const restFolded = blockers > 0 && !showRest;
+  const restCount = Math.max(0, needsCount - blockers);
   const onBreak = !!useOfficeBreak();
   // The office opening (the team clocking in) or closing (closing time): the
   // asks are read only until it is open (askLock below).
@@ -395,7 +403,7 @@ export function AskMeTab() {
     // a one row answer, and what is stuck behind it. Scrolls on its own so the
     // board heading stays put.
     <div ref={rootRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, padding: '2px 2px 10px', margin: '-2px -2px 0', scrollPaddingTop: rowHeight ? rowHeight + 12 : undefined }}>
-      {showDepartmentRow(cards, picked) && (
+      {!restFolded && showDepartmentRow(cards, picked) && (
         <AskMeDepartmentRow
           departments={departmentsOnBoard(cards)} counts={deptCounts} picked={picked} fresh={filter?.fresh ?? new Set()}
           shown={shownCount} total={needsCount} dark={dark}
@@ -404,8 +412,19 @@ export function AskMeTab() {
       )}
       <div role="status" className="cth-sr-only">{filterStatus}</div>
       <OfficeBreakCard />
-      <SilentEngineCards />
       <EngineSetupCard status={engineCard ? engineSetup : null} />
+      {restFolded ? (
+        restCount > 0 && (
+          <div role="status" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink-3)', padding: '0 2px' }}>
+            {translate('askMe.restWait', { count: restCount })}
+            <button type="button" className="cth-link" onClick={() => setShowRest(true)}
+              style={{ border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', font: 'inherit', color: 'var(--cth-ink-2)', textDecoration: 'underline' }}>
+              {translate('askMe.restShow', { count: restCount })}
+            </button>
+          </div>
+        )
+      ) : (<>
+      <SilentEngineCards />
       <UpdateCard update={update} later={updateLater} />
       <CaseStudyCard waiting={caseStudyWaiting} />
       <CliUpdateCard status={cliUpdate} later={cliUpdateLater} />
@@ -747,6 +766,7 @@ export function AskMeTab() {
         <DegradedNoticeCard key={n.agentId} notice={n} name={agents.find((a) => a.id === n.agentId)?.name ?? n.name} />
       ))}
       </div>
+      </>)}
     </div>
   );
 }
