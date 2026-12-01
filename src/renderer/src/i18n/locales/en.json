@@ -1479,7 +1479,7 @@
         "Answers small things right away: a quick fact, a short reply",
         "Keeps the task board up to date, so it is right whenever you look",
         "Checks on the team at each standup and gets anything stalled moving",
-        "Puts every question for you on Ask me, short, with options"
+        "Puts every question for you on Needs you, short, with options"
       ],
       "asksFirst": [
         "Decisions and approvals only you can give",
@@ -1589,7 +1589,7 @@
     "canSend": "Can send",
     "canSendDesc": "Replies go out straight away.",
     "sendOnApproval": "Send on approval",
-    "sendOnApprovalDesc": "You approve each email in Ask me, then it goes out.",
+    "sendOnApprovalDesc": "You approve each email in Needs you, then it goes out.",
     "standingTitle": "Sends without asking",
     "recentSends": "Sent from here lately",
     "recentSend": "{{subject}}, to {{to}}, {{date}}",

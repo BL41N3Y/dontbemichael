@@ -213,7 +213,7 @@ test('the install script really runs in a plain shell: a failed download stops b
   }
   const missing = spawnSync(shells[0], ['-c', setup.claudeMissingScript('darwin')], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } });
   assert.equal(missing.status, 0);
-  assert.match(missing.stdout, /Claude Code is not set up on this computer[\s\S]*Open Ask me and choose Get Michael ready/);
+  assert.match(missing.stdout, /Claude Code is not set up on this computer[\s\S]*Open Needs you and choose Get Michael ready[\s\S]*even with the whole team stopped/);
 });
 
 test('main, the bridge and the step agree on the setup channels, terminal names and key errors', () => {
@@ -337,6 +337,13 @@ test('the missing Claude message names the manager safely, and the install runs 
   const evil = setup.claudeMissingScript('darwin', "Bob'; rm -rf ~ #");
   assert.doesNotMatch(evil, /rm -rf|'; |#/);
   assert.match(setup.claudeMissingScript('darwin', '!!!'), /Get Michael ready/, 'nothing usable falls back to Michael');
+  // The panel is named as the app labels it, not by an older name.
+  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
+  for (const platform of ['darwin', 'win32']) {
+    const s = setup.claudeMissingScript(platform);
+    assert.ok(s.includes(`Open ${en.shell.needsYou} and choose Get Michael ready`), `${platform}: names the panel "${en.shell.needsYou}"`);
+    assert.doesNotMatch(s, /Ask me/);
+  }
   const main = read('src/main/index.ts');
   assert.match(main, /command: '\/bin\/sh', args: \['-c', script\]/);
 });

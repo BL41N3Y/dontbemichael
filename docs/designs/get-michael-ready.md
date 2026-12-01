@@ -118,7 +118,8 @@ includes it.
   Michael can't start, every 10 minutes once he can.
 
 **At start.** A missing Claude no longer runs an installer in the agent's
-terminal: it prints where to go (Ask me, Get Michael ready). Other engines keep
+terminal: it prints where to go (Needs you, Get Michael ready) and that the app
+sets Claude up itself, with every member stopped. Other engines keep
 the install ladder unchanged.
 
 ## Not in scope
