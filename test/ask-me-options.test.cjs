@@ -129,8 +129,8 @@ test('the card: rows to pick, a line per question, Reply on its own row saying w
   // A1: with options or questions, Reply is its own row under the box.
   // Reply on its own row, with the paperclip beside it (ask-me-answer-box.md).
   assert.match(tab, /\{shape\.kind !== 'plain' \? <>[\s\S]*?<GrowingTextarea[\s\S]*?<div style=\{\{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 6, marginTop: 8 \}\}>\s*<AddFileButton[\s\S]*?\/>\s*<PixelButton/);
-  assert.match(tab, /translate\(draft\.trim\(\) \? 'askMe\.replyOptionNote' : 'askMe\.replyOption', \{ n: pk\.pick \+ 1 \}\)/);
-  assert.match(tab, /translate\('askMe\.replyPartial', \{ n: partsAnswered, total: shape\.parts\.length \}\)/);
+  assert.match(tab, /translate\(draft\.trim\(\) \? 'askMe\.replyOptionNote' : 'askMe\.replyOption', \{ n: pk\.pick \+ 1, name: sendTo \}\)/);
+  assert.match(tab, /translate\('askMe\.replyPartial', \{ n: partsAnswered, total: shape\.parts\.length, name: sendTo \}\)/);
   // The plain card keeps today's one row.
   assert.match(tab, /\/\* One row: the answer, and Reply\. \*\/\s*<div style=\{\{ display: 'flex', alignItems: 'flex-end', gap: 6 \}\}>/);
   // A pick is a draft too (3A), and goes with the answer to main.
@@ -253,3 +253,18 @@ test("each question's own answer grows with what is typed", () => {
   assert.match(src, /const lineStyle: CSSProperties = \{[^}]*minHeight: 30/);
 });
 
+
+test('the send button names the team member the answer goes to, never sounding like an email', () => {
+  // Value: protects=the owner knows an answer stays inside the office; fails_when=the button goes back to Reply, or names no one; why_new=a business owner feared "Reply with option 1" would email the customer the card named (2026-12-01); seam=source pins and the English text
+  const tab = read('src/renderer/src/components/AskMeTab.tsx');
+  assert.match(tab, /const sendTo = who \?\? godName;/, 'the member on the chip, or Michael when nobody else is on it');
+  assert.match(tab, /translate\('askMe\.respond', \{ name: sendTo \}\)\}/, 'the plain card names them too');
+  assert.match(tab, /translate\('askMe\.replyOptionAria', \{ n: pk\.pick \+ 1, label: shape\.options\[pk\.pick\]\?\.label \?\? '', name: sendTo \}\)/);
+  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).askMe;
+  assert.equal(en.respond, 'Send to {{name}}');
+  assert.equal(en.replyOption, 'Send option {{n}} to {{name}}');
+  assert.equal(en.replyOptionNote, 'Send option {{n}} and note to {{name}}');
+  assert.equal(en.replyOptionAria, 'Send option {{n}} to {{name}}: {{label}}');
+  assert.equal(en.replyPartial, 'Send {{n}} of {{total}} to {{name}}');
+  for (const k of ['respond', 'replyOption', 'replyOptionNote', 'replyOptionAria', 'replyPartial']) assert.doesNotMatch(en[k], /Reply/, k);
+});

@@ -514,12 +514,15 @@ export function AskMeTab() {
         // A file is an answer too, also for an option that asks for words.
         const toSend = pickedNote && !draft.trim() && !files.length ? '' : answerFor(row, shape);
         const partsAnswered = shape.kind === 'parts' ? shape.parts.filter((p, i) => partAnswerText(p, pk.parts?.[i])).length : 0;
-        // Reply says what it will send (D3): the option, or how many questions.
+        // The button says what it sends (D3), the option or how many questions,
+        // and to whom: the member on the card's chip, inside the office. "Reply"
+        // read like an email to the customer the card names (owner, 2026-12-01).
+        const sendTo = who ?? godName;
         const replyLabel = shape.kind === 'choice' && pk.pick !== undefined
-          ? translate(draft.trim() ? 'askMe.replyOptionNote' : 'askMe.replyOption', { n: pk.pick + 1 })
+          ? translate(draft.trim() ? 'askMe.replyOptionNote' : 'askMe.replyOption', { n: pk.pick + 1, name: sendTo })
           : shape.kind === 'parts' && partsAnswered > 0 && partsAnswered < shape.parts.length
-            ? translate('askMe.replyPartial', { n: partsAnswered, total: shape.parts.length })
-            : translate('askMe.respond');
+            ? translate('askMe.replyPartial', { n: partsAnswered, total: shape.parts.length, name: sendTo })
+            : translate('askMe.respond', { name: sendTo });
         const hasDraft = !!draft.trim() || pk.pick !== undefined || partsAnswered > 0 || files.length > 0;
         const showStuck = openStuck[row.key] ?? false;
         // One card open at a time; the newest is open until the owner picks another.
@@ -652,7 +655,7 @@ export function AskMeTab() {
                 variant="primary" size="sm"
                 disabled={(!toSend && !files.length) || sending === row.key}
                 onClick={() => void sendAnswer(row)}
-                ariaLabel={shape.kind === 'choice' && pk.pick !== undefined ? translate('askMe.replyOptionAria', { n: pk.pick + 1, label: shape.options[pk.pick]?.label ?? '' }) : undefined}
+                ariaLabel={shape.kind === 'choice' && pk.pick !== undefined ? translate('askMe.replyOptionAria', { n: pk.pick + 1, label: shape.options[pk.pick]?.label ?? '', name: sendTo }) : undefined}
                 style={{ height: 34, flexShrink: 0 }}
               >
                 {sending === row.key ? translate('askMe.sending') : replyLabel}
@@ -691,7 +694,7 @@ export function AskMeTab() {
                 onClick={() => void sendAnswer(row)}
                 style={{ height: 34, flexShrink: 0 }}
               >
-                {sending === row.key ? translate('askMe.sending') : translate('askMe.respond')}
+                {sending === row.key ? translate('askMe.sending') : translate('askMe.respond', { name: sendTo })}
               </PixelButton>
             </div>
             )}
