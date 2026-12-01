@@ -1364,7 +1364,7 @@ export class HookServer {
       // Michael's own restart note already told him to carry on.
       if (this.isGod(agentId)) return;
       const name = this.displayName(agentId);
-      this.tellMichael(agentId, `${name} was restarted`, `${name}'s session stopped on a prompt only a person could answer${ep.text ? ` ("${ep.text}")` : ''}, so the app restarted ${name} and told them to carry on with their current work. Check that ${name} picks their work back up. This is not for the owner's Ask me board: if you asked the owner whether ${name} is stuck, withdraw that question.`);
+      this.tellMichael(agentId, `${name} was restarted`, `${name}'s session stopped on a prompt only a person could answer${ep.text ? ` ("${ep.text}")` : ''}, so the app restarted ${name} and told them to carry on with their current work. Check that ${name} picks their work back up. This is not for the owner's Needs you panel: if you asked the owner whether ${name} is stuck, withdraw that question.`);
     } else if (event === 'SessionStart' && ep.timedOut) {
       // Michael heard the restart never took, but it did: tell him once, and a
       // prompt that comes back after this is news for him again.
@@ -1387,7 +1387,7 @@ export class HookServer {
       this.relayedPrompts.delete(agentId);
       if (this.isGod(agentId)) { this.notify(agentId, MICHAEL_WORKING_AGAIN); return; }
       const name = this.displayName(agentId);
-      this.tellMichael(agentId, `${name} is working again`, `${name} got past what stopped them and is working again, so ${name} is not stuck. If you put a question on the owner's Ask me board saying ${name} is stuck, withdraw it; if you have not raised it yet, don't. ${name} can take work again.`);
+      this.tellMichael(agentId, `${name} is working again`, `${name} got past what stopped them and is working again, so ${name} is not stuck. If you put a question on the owner's Needs you panel saying ${name} is stuck, withdraw it; if you have not raised it yet, don't. ${name} can take work again.`);
     }
   }
 
@@ -1405,7 +1405,7 @@ export class HookServer {
     }
     const name = this.displayName(agentId);
     const sent = this.tellMichael(agentId, `${name} is stuck`,
-      `${name}'s session stopped on a prompt only a person could answer${text ? ` ("${text}")` : ''}, and ${restarted ? `restarting ${name} did not clear it` : `the app could not restart ${name}`}. The owner can't answer it either: never ask them to, and never mention terminals, prompts, sessions or a 1:1 chat. Move ${name}'s open work to a teammate who fits. Then put one plain question on the owner's Ask me board (a card for ${agentId}, status "blocked", one humanQA ask with "raisedBy": "${agentId}") saying ${name} is stuck and can't work until it is looked into, with options that fit, such as "Leave ${name} for now".`);
+      `${name}'s session stopped on a prompt only a person could answer${text ? ` ("${text}")` : ''}, and ${restarted ? `restarting ${name} did not clear it` : `the app could not restart ${name}`}. The owner can't answer it either: never ask them to, and never mention terminals, prompts, sessions or a 1:1 chat. Move ${name}'s open work to a teammate who fits. Then put one plain question on the owner's Needs you panel (a card for ${agentId}, status "blocked", one humanQA ask with "raisedBy": "${agentId}") saying ${name} is stuck and can't work until it is looked into, with options that fit, such as "Leave ${name} for now".`);
     // Stamped only once it went out, so a failed send is retried on the next
     // prompt event (adversarial review, 2026-09-25).
     if (sent) this.relayedPrompts.set(agentId, { text, at: this.now() });

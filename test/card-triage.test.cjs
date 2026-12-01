@@ -188,7 +188,7 @@ test('the put back is status only: an ask added on the reopened card stays, and 
   assert.deepEqual([d1.status, d2.status], ['done', 'done'], 'both put back in one pass');
   assert.equal(d1.humanQA[0].dismissedAt, undefined, 'the ask is not withdrawn');
   const note = inboxOf(hive, 'god').find((m) => m.subject === 'DONE CARD PUT BACK: card d1');
-  assert.match(note.body, /It has a question open on Ask me\. Withdraw it on this card \("dismissedAt" and a short "dismissedReason"\), and when the work still needs the answer, ask it on the new card\./);
+  assert.match(note.body, /It has a question open on Needs you\. Withdraw it on this card \("dismissedAt" and a short "dismissedReason"\), and when the work still needs the answer, ask it on the new card\./);
   assert.doesNotMatch(inboxOf(hive, 'god').find((m) => m.subject === 'DONE CARD PUT BACK: card d2').body, /question open/);
 });
 

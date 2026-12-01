@@ -32,7 +32,7 @@ export type { ScheduledMission } from '../shared/missions';
  *  section 6): what Michael concentrates on in each standup run. */
 export const OPS_STANDUP_FOCUS =
   'First close your open requests from the owner: route each answer and reply done to it. ' +
-  'Fix each blocked card with nothing asked: ask its question on Ask me, ' +
+  'Fix each blocked card with nothing asked: ask it on Needs you, ' +
   'move it to waiting naming who in waitingOn, or to done. ' +
   'Check the floor in fleet.json: who does what, whether each member still runs, ' +
   'whether in-flight cards are on track, and whether any card has nobody on it. ' +
@@ -43,6 +43,15 @@ export const OPS_STANDUP_FOCUS =
 /** Standup focus texts the app shipped before. An office still carrying one
  *  word for word gets the current one at launch; the owner's own text stays. */
 export const OPS_STANDUP_BUILT_IN_FOCUSES: readonly string[] = [
+  // 2026-10-17 to 2026-12-01: named the owner's panel Ask me, its old name.
+  'First close your open requests from the owner: route each answer and reply done to it. ' +
+  'Fix each blocked card with nothing asked: ask its question on Ask me, ' +
+  'move it to waiting naming who in waitingOn, or to done. ' +
+  'Check the floor in fleet.json: who does what, whether each member still runs, ' +
+  'whether in-flight cards are on track, and whether any card has nobody on it. ' +
+  'A doing card held on someone outside the office or a teammate goes to waiting, naming who in waitingOn; ' +
+  'a waiting card returns to doing when they answer; else work the gone quiet list. ' +
+  'Re-engage anyone stalled; keep the board right.',
   // 2026-10-10 to 2026-10-17: "else chase them", with no check back time,
   // so a Waiting card whose customer never answered could wait forever.
   'First close your open requests from the owner: route each answer and reply done to it. ' +
@@ -97,7 +106,7 @@ export const OPS_STANDUP_MISSION: ScheduledMission = {
  *  instructions ("Company foundations"); the focus says this run. */
 export const FOUNDATIONS_CHECK_FOCUS =
   'For each open question in the company foundations that the work hit, and each list past its shelf life (your foundations context lists both): ' +
-  'if its foundation card is open, set its ask\'s askedAt to now so it comes back to the top of Ask me; if none is open, raise one. ' +
+  'if its foundation card is open, set its ask\'s askedAt to now so it comes back to the top of Needs you; if none is open, raise one. ' +
   'Raise nothing for a question no work has hit, and nothing when every hit question is answered. ' +
   'Then send each team member with an empty or partly known question in its job\'s part one message, "act": "inform", naming those questions ' +
   'and asking it to check what it holds in its memory and files and send each whole answer to "foundations", and for a list each item it holds that is not on it. No reply is needed. ' +
@@ -107,6 +116,13 @@ export const FOUNDATIONS_CHECK_FOCUS =
  *  carrying one word for word gets the current one at launch; the owner's own
  *  text stays. */
 export const FOUNDATIONS_CHECK_BUILT_IN_FOCUSES: readonly string[] = [
+  // 2026-11-03 to 2026-12-01: named the owner's panel Ask me, its old name.
+  'For each open question in the company foundations that the work hit, and each list past its shelf life (your foundations context lists both): ' +
+  'if its foundation card is open, set its ask\'s askedAt to now so it comes back to the top of Ask me; if none is open, raise one. ' +
+  'Raise nothing for a question no work has hit, and nothing when every hit question is answered. ' +
+  'Then send each team member with an empty or partly known question in its job\'s part one message, "act": "inform", naming those questions ' +
+  'and asking it to check what it holds in its memory and files and send each whole answer to "foundations", and for a list each item it holds that is not on it. No reply is needed. ' +
+  'Send none when no question is empty or partly known.',
   // 2026-10-20 to 2026-11-02: cards only, so an answer a member held stayed unsent.
   'For each empty question in the company foundations that the work hit: if its foundation card is open, ' +
   'set its ask\'s askedAt to now so it comes back to the top of Ask me; if none is open, raise one. ' +

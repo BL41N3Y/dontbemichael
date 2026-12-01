@@ -255,7 +255,7 @@ test('list_mailboxes shows the grant with its own sending, standing approvals an
   assert.equal(g.address, 'ceo@x.com');
   assert.equal(g.sending, 'send on approval');
   assert.match(g.how, /You send only from this mailbox/);
-  assert.match(g.how, /propose puts the email on Ask me/);
+  assert.match(g.how, /propose puts the email on Needs you/);
   assert.deepEqual(g.your_recent_sends.map((x) => x.message_id), ['<s1@x.com>']);
   assert.equal(g.paused, undefined);
   pamHere = false;
@@ -267,10 +267,10 @@ test('list_mailboxes shows the grant with its own sending, standing approvals an
   assert.equal(b.body.sending, 'can send');
   // Value: protects=a Can send member is told propose is refused where it learns how it sends (owner, 2026-10-09); fails_when=the Can send how or the propose tool text goes back to inviting a proposal, so the member proposes and is refused every time; why_new=only the refusal itself was tested; seam=none
   for (const how of [b.body.how, b.body.mailboxes[1].how]) {
-    assert.match(how, /propose is refused: nothing goes on Ask me/);
+    assert.match(how, /propose is refused: nothing goes on Needs you/);
     assert.doesNotMatch(how, /may still propose/);
   }
-  assert.match(read('resources/md-mail-mcp.cjs'), /name: 'propose',\n\s+description: 'Put an email on Ask me for the owner to approve \(Send on approval only; Can send and Draft only refuse it\)\./);
+  assert.match(read('resources/md-mail-mcp.cjs'), /name: 'propose',\n\s+description: 'Put an email on Needs you for the owner to approve \(Send on approval only; Can send and Draft only refuse it\)\./);
 });
 
 test('send on approval under a grant: the thread is kept on the card and the approved email threads', async (t) => {
@@ -454,7 +454,7 @@ test('ending a grant withdraws its emails and revokes its standing approvals in 
   assert.deepEqual(setSendOnly(admin, 'dwight', null), { ok: true, restartNeeded: false });
   assert.equal(cfg.agentCapabilities.dwight.sendOnly, undefined);
   for (const id of [waiting, p2, p3]) assert.equal(approvals.get(id).state, 'cancelled', id);
-  assert.equal(approvals.waiting().length, 0, 'the cards leave Ask me');
+  assert.equal(approvals.waiting().length, 0, 'the cards leave Needs you');
   assert.equal(approvals.standing('dwight').filter((r) => !r.revokedAt).length, 0);
   const told = out.messages.filter((m) => m.to === 'dwight');
   assert.equal(told.length, 2, 'one message for the emails, one for the standing approvals');
@@ -786,13 +786,13 @@ test('Can send puts nothing on Ask me: switching to it hands back waiting cards,
   out.messages.length = 0; out.memory.length = 0;
 
   assert.equal(setSendOnly(admin, 'dwight', { mailbox: 'ceo', sending: 'send' }).ok, true);
-  assert.equal(approvals.waiting().length, 0, 'off Ask me');
+  assert.equal(approvals.waiting().length, 0, 'off Needs you');
   assert.equal(approvals.get(waiting).state, 'cancelled');
   assert.match(approvals.get(waiting).cancelReason, /Can send from ceo@x\.com, so it is yours to send/);
   assert.equal(approvals.get(sent).state, 'approved', 'an approved card can still go by its id');
   const msg = out.messages.find((m) => m.to === 'dwight');
   assert.equal(msg.subject, 'Sending changed');
-  assert.match(msg.body, /to Can send\. Send each email yourself with send; propose is refused and nothing goes on Ask me\./);
+  assert.match(msg.body, /to Can send\. Send each email yourself with send; propose is refused and nothing goes on Needs you\./);
   assert.match(msg.body, /replaces any memory note about how you send from there/);
   assert.match(msg.body, /"Batch 2" to lead@client\.com \(mp_/);
   assert.equal(out.messages.filter((m) => m.to === 'dwight').length, 1, 'one message');
@@ -802,7 +802,7 @@ test('Can send puts nothing on Ask me: switching to it hands back waiting cards,
   // An old note to propose no longer reaches Ask me, and neither does an old standing id.
   const ask = await call('dwight', 'propose', { mailbox: 'ceo', to: 'x@y.com', subject: 'Batch 3', body: 'b' });
   assert.equal(ask.status, 403);
-  assert.match(ask.body.error, /Send the email yourself with send; nothing goes on Ask me/);
+  assert.match(ask.body.error, /Send the email yourself with send; nothing goes on Needs you/);
   // A fit check that says no would have filed a card under Send on approval.
   const brokerCall = (op, body) => handleMailRequest(svc, { getConfig: () => cfg, proposals: approvals, fitCheck: async () => ({ fits: false, reason: 'no' }) }, 'dwight', op, body);
   const viaStanding = await brokerCall('send', { mailbox: 'ceo', to: 'x@y.com', subject: 'Batch 3', body: 'b', standing: rule.id });
@@ -817,7 +817,7 @@ test('Can send puts nothing on Ask me: switching to it hands back waiting cards,
   setSendOnly(admin, 'dwight', { mailbox: 'ceo', sending: 'approval' });
   assert.equal(approvals.get(sent).state, 'approved');
   assert.match(out.messages.find((m) => m.to === 'dwight').body, /to Send on approval\. Propose each email/);
-  assert.doesNotMatch(out.messages.find((m) => m.to === 'dwight').body, /were waiting on Ask me/);
+  assert.doesNotMatch(out.messages.find((m) => m.to === 'dwight').body, /were waiting on Needs you/);
   assert.match(out.memory[0][1], /is Send on approval\./);
   assert.match(out.memory[0][1], /still goes with its standing id/, 'the note keeps standing approvals in force');
   // The same Sending again is no change: nothing is said.
@@ -880,7 +880,7 @@ test('a switch to Draft only withdraws, then tells the member its new Sending an
   assert.equal(told.length, 2, 'the withdraw notice, then the Sending notice');
   assert.equal(told[1].subject, 'Sending changed');
   assert.match(told[1].body, /to Draft only\. Save each email as a draft for the owner to send; send and propose are refused\./);
-  assert.doesNotMatch(told[1].body, /were waiting on Ask me/, 'nothing handed back to send');
+  assert.doesNotMatch(told[1].body, /were waiting on Needs you/, 'nothing handed back to send');
   assert.equal(out.memory.length, 1);
   assert.match(out.memory[0][1], /your Sending from ceo@x\.com is Draft only\. Save each email as a draft/);
 
@@ -923,7 +923,7 @@ test('a standing send whose check is still running when the owner picks Can send
   const res = await pending;
   assert.equal(res.status, 200);
   assert.equal(res.body.proposal, undefined, 'no card was filed');
-  assert.equal(approvals.waiting().filter((x) => x.agentId === 'dwight').length, 0, 'nothing on Ask me');
+  assert.equal(approvals.waiting().filter((x) => x.agentId === 'dwight').length, 0, 'nothing on Needs you');
   assert.equal(state.sends.length, sends + 1, 'it went out');
   assert.equal(approvals.getStanding(rule.id).sends.length, 0, 'not counted as a standing send');
   assert.ok(out.audit.some((e) => e.kind === 'mail-sent' && e.grant === true), 'logged as a grant send');
@@ -946,10 +946,10 @@ test('a paused grant moved to Can send keeps its waiting emails on Ask me, at th
   cfg.agentCapabilities.pam.email = { enabled: false, mailboxes: [], send: false, sending: 'draft' };
   out.messages.length = 0;
   setSendOnly(admin, 'dwight', { mailbox: 'ceo', sending: 'send' });
-  assert.equal(approvals.get(w).state, 'waiting', 'still on Ask me');
+  assert.equal(approvals.get(w).state, 'waiting', 'still on Needs you');
   const told = out.messages.find((m) => m.to === 'dwight');
   assert.equal(told.subject, 'Sending changed', 'still told about the change');
-  assert.doesNotMatch(told.body, /were waiting on Ask me/, 'nothing handed back');
+  assert.doesNotMatch(told.body, /were waiting on Needs you/, 'nothing handed back');
   const canSendNow = (a, m) => (sendingFor(cfg, a, m) === 'send' && mailAccess(cfg, a, m, 'send').ok ? mailboxAddress(cfg, m) : null);
   assert.equal(approvals.handBackCanSend(canSendNow), 0, 'launch keeps it too');
   assert.equal(approvals.get(w).state, 'waiting');
@@ -986,7 +986,7 @@ test('a grant whose mailbox reader left the team counts as paused: moving it to 
   const w = (await call('dwight', 'propose', { mailbox: 'ceo', to: 'lead@client.com', subject: 'Held', body: 'b' })).body.proposal;
   pamHere = false; // Pam, who reads ceo@, was archived
   setSendOnly(admin, 'dwight', { mailbox: 'ceo', sending: 'send' });
-  assert.equal(approvals.get(w).state, 'waiting', 'still on Ask me');
+  assert.equal(approvals.get(w).state, 'waiting', 'still on Needs you');
   const present = (id) => id !== 'pam' || pamHere;
   const canSendNow = (a, m) => (present(a) && sendingFor(cfg, a, m) === 'send' && mailAccess(cfg, a, m, 'send', undefined, { present }).ok ? mailboxAddress(cfg, m) : null);
   assert.equal(approvals.handBackCanSend(canSendNow), 0, 'launch keeps it too');

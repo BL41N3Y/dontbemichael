@@ -56,7 +56,7 @@ test('the answer is kept as the owner\'s note for the raiser, outside its inbox,
   const notes = hive.ownerNoteStore().pending('oscar');
   assert.equal(notes.length, 1, 'one note, even for a multi-line answer');
   assert.match(notes[0].text, /^From the owner \(\d{4}-\d{2}-\d{2}\), answering a question on "Pay the supplier": Q: Pay now\? Or wait\? A: Yes\. - Always pay on time\.$/);
-  assert.match(notes[0].why, /^you answered on Ask me on card t_42, \d{4}-\d{2}-\d{2}$/);
+  assert.match(notes[0].why, /^you answered on Needs you on card t_42, \d{4}-\d{2}-\d{2}$/);
   assert.doesNotMatch(notes[0].why, /supplier/i, 'never the card title');
   assert.equal(hive.rememberOwnerAnswer('../etc', 'x', 'q', 'a'), false);
   assert.equal(hive.rememberOwnerAnswer('ghost', 'x', 'q', 'a'), false);

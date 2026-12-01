@@ -69,7 +69,7 @@ test('a team member stuck on a prompt is restarted by the app, told to carry on,
   let inbox = hive.inbox('god');
   assert.equal(inbox.length, 1);
   assert.match(inbox[0].subject, /Pam was restarted/);
-  assert.match(inbox[0].body, /Check that Pam picks their work back up\. This is not for the owner's Ask me board: if you asked the owner whether Pam is stuck, withdraw that question\./);
+  assert.match(inbox[0].body, /Check that Pam picks their work back up\. This is not for the owner's Needs you panel: if you asked the owner whether Pam is stuck, withdraw that question\./);
   // Back again before Pam moved on: stuck for real, one plain ask through Michael, no second restart.
   clock += 10 * 60_000;
   await server.handle(prompt);
@@ -138,7 +138,7 @@ test('a member who gets going after Michael heard they are stuck is reported wor
   await server.handle({ agent_id: 'pam', session_id: 's2', hook_event_name: 'Stop' });
   assert.deepEqual(subjects(), ['Pam was restarted', 'Pam is stuck', 'Pam is working again'], 'told once');
   const back = hive.inbox('god')[2];
-  assert.match(back.body, /If you put a question on the owner's Ask me board saying Pam is stuck, withdraw it; if you have not raised it yet, don't\./);
+  assert.match(back.body, /If you put a question on the owner's Needs you panel saying Pam is stuck, withdraw it; if you have not raised it yet, don't\./);
   assert.doesNotMatch(back.body, /[\u2013\u2014]|terminal|session|1:1/i);
   // Stuck again soon after: news for Michael again, still no second restart.
   clock += 60_000;

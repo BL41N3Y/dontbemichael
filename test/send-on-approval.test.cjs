@@ -61,13 +61,13 @@ test('the Sending choice: three modes, and an older record reads its send flag',
   assert.equal(mailAccess(cfg, 'nick', 'it', 'draft').ok, true);
   const bare = mailAccess(cfg, 'pam', 'ceo', 'send');
   assert.equal(bare.ok, false);
-  assert.match(bare.reason, /Use propose to put the email on Ask me/);
+  assert.match(bare.reason, /Use propose to put the email on Needs you/);
   assert.equal(mailAccess(cfg, 'pam', 'ceo', 'propose').ok, true);
   assert.equal(mailAccess(cfg, 'pam', 'ceo', 'send', 'mp_1').ok, true, 'the broker then checks the proposal');
   assert.equal(mailAccess(cfg, 'kelly', 'support', 'send').ok, true);
   const ask = mailAccess(cfg, 'kelly', 'support', 'propose');
-  assert.equal(ask.ok, false, 'Can send puts nothing on Ask me (owner, 2026-10-09)');
-  assert.match(ask.reason, /Send the email yourself with send; nothing goes on Ask me/);
+  assert.equal(ask.ok, false, 'Can send puts nothing on Needs you (owner, 2026-10-09)');
+  assert.match(ask.reason, /Send the email yourself with send; nothing goes on Needs you/);
 });
 
 test('propose, approve with edits, then send: the approved version goes out exactly', async (t) => {
@@ -246,7 +246,7 @@ test('a send under a standing approval goes out only when the separate check say
   assert.equal(held.body.sent, false);
   assert.match(held.body.why, /also offers a gift/);
   assert.equal(out.sends.length, 1, 'not sent');
-  assert.equal(approvals.waiting().length, 1, 'on Ask me instead');
+  assert.equal(approvals.waiting().length, 1, 'on Needs you instead');
   assert.equal(approvals.waiting()[0].body, 'It ships Monday, and here is a free gift.');
 
   verdict = null;
@@ -339,8 +339,8 @@ test('each memory note from the owner\'s mail decisions carries a Why with the c
   const day = '\\d{4}-\\d{2}-\\d{2}';
   const esc = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   assert.deepEqual(out.memory.map(([who]) => who), ['pam', 'pam', 'pam']);
-  assert.match(out.memory[0][2], new RegExp(`^you decided proposal ${esc(id)} on Ask me, ${day}$`));
-  assert.match(out.memory[1][2], new RegExp(`^you granted standing approval ${esc(rule.id)} on Ask me, ${day}$`));
+  assert.match(out.memory[0][2], new RegExp(`^you decided proposal ${esc(id)} on Needs you, ${day}$`));
+  assert.match(out.memory[1][2], new RegExp(`^you granted standing approval ${esc(rule.id)} on Needs you, ${day}$`));
   assert.match(out.memory[2][2], new RegExp(`^you revoked standing approval ${esc(rule.id)} on the Access tab, ${day}$`));
   for (const [, , why] of out.memory) assert.doesNotMatch(why, /Order 112|gopi|shop\.com|Shipped/i, 'never the email');
   assert.match(read('src/main/index.ts'), /remember: \(agentId, line, why\) => \{ hive\.rememberOwnerNote\(agentId, line, why\); \}/);

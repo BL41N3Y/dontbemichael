@@ -45,7 +45,7 @@ test('Michael is told who he is, about the business, and how to route, ask and k
   const { god } = await office(t);
   assert.match(god, /^## Who you are\nYou are Michael, the office manager for Pho Saigon Kitchen, a restaurant & food business in Austin, TX\./);
   assert.match(god, /## The business\nPho Saigon Kitchen in Austin, TX earns from dine in, takeout and catering\./);
-  for (const h of ['## Routing work', '## Doing it yourself', '## When no one fits', '## The Ask me board', '## Keeping the task board accurate', '## Scheduled runs', '## Staying cheap', '## Files']) {
+  for (const h of ['## Routing work', '## Doing it yourself', '## When no one fits', '## Needs you', '## Keeping the task board accurate', '## Scheduled runs', '## Staying cheap', '## Files']) {
     assert.ok(god.includes(h), h);
   }
   assert.match(god, /"raisedBy": "<id or god>"/);
@@ -83,7 +83,7 @@ test('Michael\'s prompt never teaches a numbered list of choices; asks use optio
   // Value: protects=new Ask me cards show choices as rows to pick; fails_when=any section of the prompt Michael runs with offers choices as a numbered or bulleted list; why_new=owner 2026-10-15, an old copy of the nothing-fits rule kept asks as text lists; seam=ensureAgent prompt
   const { god } = await office(t);
   const own = god.replace(HOUSE_RULES, '');
-  const fit = own.slice(own.indexOf('## When no one fits'), own.indexOf('## The Ask me board'));
+  const fit = own.slice(own.indexOf('## When no one fits'), own.indexOf('## Needs you'));
   assert.match(fit, /put these choices in the ask's "options", with "recommended": true on the one you recommend: give it to an existing team member/);
   assert.match(fit, /add a team member for it/);
   assert.doesNotMatch(fit, /this once/, 'Michael never offers to do the work himself (CEO review D5)');
