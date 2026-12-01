@@ -33,7 +33,7 @@ export function engineSetupNeeded(installed: boolean, signedIn: boolean | null):
   return !installed || signedIn === false;
 }
 
-export type EngineSetupPhase = 'checking' | 'checkFailed' | 'installing' | 'installFailed' | 'signin' | 'browser' | 'unknown' | 'ready';
+export type EngineSetupPhase = 'checking' | 'checkFailed' | 'missing' | 'installing' | 'installFailed' | 'signin' | 'browser' | 'unknown' | 'ready';
 
 /** What the rows show, from what main reports and what the step started. */
 export function engineSetupPhase(
@@ -42,7 +42,10 @@ export function engineSetupPhase(
 ): EngineSetupPhase {
   if (!status && s.statusFailed) return 'checkFailed';
   if (!status) return 'checking';
-  if (!status.installed) return s.installFailed ? 'installFailed' : 'installing';
+  // Installing only while an install runs: a missing Claude with none started
+  // says so and offers Install (a business user waited minutes on an
+  // Installing that never started, 2026-12-01).
+  if (!status.installed) return s.installFailed ? 'installFailed' : s.installing ? 'installing' : 'missing';
   if (status.signedIn === false) return s.browser ? 'browser' : 'signin';
   // Installed, but sign in could not be read (an old Claude without `auth
   // status`): never blocks, never a green check either.
