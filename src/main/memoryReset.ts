@@ -57,20 +57,61 @@ export function idsFromCostRows(rows: Array<{ agent_id: unknown; s: unknown }>, 
 
 /** Session ids by member from the private record's lines; a bad line is skipped. */
 export function idsFromRecord(text: string, into: Ids = new Map()): Ids {
+  const owners = sessionOwners(text);
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     try {
       const row = JSON.parse(line) as { agentId?: unknown; sessionId?: unknown };
+      if (typeof row.sessionId === 'string' && owners.get(row.sessionId) !== row.agentId) continue;
       add(into, row.agentId, row.sessionId);
     } catch { /* a torn line */ }
   }
   return into;
 }
 
+/** Who first recorded each session id in the private record. A session is
+ *  one member's: a later line naming it for another member came from that
+ *  member's own hook secret speaking for a session it never ran (a shell can
+ *  send its own frames), so readers skip it. First claim wins: a member's own
+ *  first hook records its id before the registry or log shows it to anyone. */
+export function sessionOwners(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const { agentId, sessionId } = JSON.parse(line) as { agentId?: unknown; sessionId?: unknown };
+      if (typeof agentId !== 'string' || !MEMBER_ID.test(agentId)) continue;
+      if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId) || out.has(sessionId)) continue;
+      out.set(sessionId, agentId);
+    } catch { /* a torn line */ }
+  }
+  return out;
+}
+
+/** Each member's session on its last valid line of the private record, not
+ *  its last new id: a record can read A, B, then A again. A line naming a
+ *  session another member recorded first is skipped (sessionOwners). */
+export function lastIdsFromRecord(text: string): Map<string, string> {
+  const owners = sessionOwners(text);
+  const out = new Map<string, string>();
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const { agentId, sessionId } = JSON.parse(line) as { agentId?: unknown; sessionId?: unknown };
+      if (typeof agentId !== 'string' || !MEMBER_ID.test(agentId)) continue;
+      if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) continue;
+      if (owners.get(sessionId) !== agentId) continue;
+      out.set(agentId, sessionId);
+    } catch { /* a torn line */ }
+  }
+  return out;
+}
+
 /** Each member's recorded transcript files, by session id, from the private
  *  record's lines. Only a file named for its own session is kept. */
 export function transcriptsFromRecord(text: string): Map<string, Map<string, string>> {
   const out = new Map<string, Map<string, string>>();
+  const owners = sessionOwners(text);
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     try {
@@ -78,6 +119,8 @@ export function transcriptsFromRecord(text: string): Map<string, Map<string, str
       const { agentId, sessionId, transcript } = row;
       if (typeof agentId !== 'string' || !MEMBER_ID.test(agentId)) continue;
       if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) continue;
+      // Only the member that first recorded the session (sessionOwners).
+      if (owners.get(sessionId) !== agentId) continue;
       if (typeof transcript !== 'string' || basename(transcript) !== `${sessionId}.jsonl`) continue;
       let files = out.get(agentId);
       if (!files) out.set(agentId, (files = new Map()));

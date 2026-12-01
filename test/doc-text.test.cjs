@@ -334,6 +334,21 @@ test('Excel: a workbook whose tags carry a namespace prefix (Open XML SDK, Close
   assert.equal(r.text, 'Sheet: Clients\nClient\t\tPhone\nNorthside Bakery\t\t5550142');
 });
 
+test('Excel: a line break or tab inside a cell stays in its cell, so the row and its columns hold', async () => {
+  // Value: protects=a CRM's multi line notes keep their row; fails_when=a raw break starts a new row and shifts later cells a column; why_new=pre-landing review 2026-12-01; seam=none
+  const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const r = await extractDocumentText(zip('crm.xlsx', {
+    'xl/workbook.xml': `<workbook ${S} xmlns:r="r"><sheets><sheet name="CRM" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/sharedStrings.xml': `<sst ${S}><si><t>Client</t></si><si><t>Notes</t></si><si><t>Stage</t></si><si><t xml:space="preserve">Called Monday\nFollow up&#13;&#10;Friday</t></si></sst>`,
+    'xl/worksheets/sheet1.xml': `<worksheet ${S}><sheetData>
+      <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>
+      <row r="2"><c r="A2" t="inlineStr"><is><t>Rosie	Wheeler</t></is></c><c r="B2" t="s"><v>3</v></c><c r="C2" t="inlineStr"><is><t>Client</t></is></c></row>
+      </sheetData></worksheet>`
+  }));
+  assert.equal(r.text, 'Sheet: CRM\nClient\tNotes\tStage\nRosie Wheeler\tCalled Monday\u2028Follow up\u2028Friday\tClient');
+});
+
 // ─── PDF ─────────────────────────────────────────────────────────────────────
 
 test('PDF: text is read with the bundled reader — no pdftotext needed', async () => {

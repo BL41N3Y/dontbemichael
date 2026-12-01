@@ -106,16 +106,16 @@ export function GetMichaelReady({ provider, onReadyChange, fix, manage }: {
   }, [keyDraft, keyBusy, read, t]);
 
   // First look, then install at once when Claude is missing: the owner already
-  // pressed Next to get here, so there is nothing to ask. Settings (manage)
-  // never installs on its own.
+  // pressed Next, or a stop card's fix, to get here, so there is nothing to
+  // ask. Settings alone (manage, no fix) never installs on its own.
   useEffect(() => {
     void read().then((s) => {
-      if (s && s.applies && !s.installed && !autoInstalled.current && !manage) {
+      if (s && s.applies && !s.installed && !autoInstalled.current && (!manage || fix)) {
         autoInstalled.current = true;
         void install();
       }
     });
-  }, [read, install, manage]);
+  }, [read, install, manage, fix]);
 
   // A setup terminal ended: read again. An install that ended without Claude
   // found failed; a sign in that ended still signed out did not finish.
@@ -186,6 +186,13 @@ export function GetMichaelReady({ provider, onReadyChange, fix, manage }: {
           </div>
         </Row>
       );
+      case 'missing': return (
+        <Row icon="arrow-right" tone="idle" label={t('engineSetup.claude')} status={t('engineSetup.notFound')}>
+          <div style={actions}>
+            <PixelButton variant="primary" size="sm" onClick={() => { setDetails(false); void install(); }}>{t('engineSetup.install')}</PixelButton>
+          </div>
+        </Row>
+      );
       case 'installing': return (
         <Row glyph={<Spinner />} tone="wait" label={t('engineSetup.claude')} status={t('engineSetup.installing')}>
           <div className="cth-engine-bar" aria-hidden><i /></div>
@@ -240,6 +247,7 @@ export function GetMichaelReady({ provider, onReadyChange, fix, manage }: {
     switch (phase) {
       case 'checking':
       case 'checkFailed':
+      case 'missing':
       case 'installing':
       case 'installFailed':
         return <Row icon="clock" tone="idle" label={t('engineSetup.account')} status={t('engineSetup.waitingInstall')} dim />;

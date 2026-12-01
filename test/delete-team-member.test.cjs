@@ -133,7 +133,7 @@ test('deleting a member withdraws their open asks and tells Michael their open c
 
   assert.deepEqual(hive.memberDeleted('meredith-x1'), { withdrawn: 3, cards: 4 });
   const cards = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(home, 'hive', 'tasks.json'), 'utf8')).tasks.map((c) => [c.id, c]));
-  assert.deepEqual(openAskIndexes(cards['first-meredith'].humanQA), [], 'her own ask leaves Ask me');
+  assert.deepEqual(openAskIndexes(cards['first-meredith'].humanQA), [], 'her own ask leaves Needs you');
   assert.equal(cards['first-meredith'].humanQA[0].dismissedBy, 'member-deleted');
   assert.equal(cards['first-meredith'].status, 'blocked', 'the card is Michael\'s to move');
   assert.equal(cards['first-meredith'].assignee, 'meredith-x1');
@@ -153,7 +153,7 @@ test('deleting a member withdraws their open asks and tells Michael their open c
   assert.match(note.body, /Never route work to them again\./);
   for (const id of ['first-meredith', 'unrecorded', 'pams', 'doing']) assert.match(note.body, new RegExp(`- card ${id}:`));
   assert.doesNotMatch(note.body, /card old:/, 'a Done card is not listed');
-  assert.match(note.body, /withdrew their 3 open questions on Ask me/);
+  assert.match(note.body, /withdrew their 3 open questions on Needs you/);
   assert.match(note.body, /set aside a filing they made that you had not worked yet/);
   assert.doesNotMatch(`${note.subject}\n${note.body}`, /[–—]| - [a-z]/, 'no dashes');
 

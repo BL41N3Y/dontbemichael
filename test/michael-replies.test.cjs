@@ -199,7 +199,7 @@ test('Michael is told how to answer in the conversation and where reports go', (
   assert.match(hive, /or "human" for the owner: answers in their conversation, and closing time\), "act" \(request, inform, query, done or refuse;/);
   assert.match(hive, /The owner reads your answer only in that conversation, never in your terminal, so always answer with a message "to": "human" and "in_reply_to" the question\\'s id\./);
   assert.match(hive, /withdraw that ask \("dismissedAt" and "dismissedReason": "Answered in your conversation with the owner"\), never write an answer into it/);
-  assert.match(hive, /put it on Ask me as a report: a card with "status": "done"/);
+  assert.match(hive, /put it on Needs you as a report: a card with "status": "done"/);
   assert.match(read('src/shared/michaelWorkStyle.ts'), /You answer every question the owner asks you in their conversation, in that conversation/);
   // Value (extension): protects=the reply readability rules ship in the prompts (owner D5, D6, D8, D11, 2026-10-17); fails_when=a rule is dropped or reworded away; why_new=new prompt text; seam=none; no_claim=that agents follow it (no eval, TODOS.md)
   assert.match(hive, /When an answer runs longer than a couple of sentences, keep the answer itself in the first sentence, then lay out the rest in the shape that reads best in a narrow panel: a short list with one item or figure per line, a small table of 2 or 3 columns when you compare several things on the same points/);

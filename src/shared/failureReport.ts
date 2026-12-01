@@ -102,6 +102,8 @@ export const DROP_REASON_CLASS: Readonly<Record<string, FailureClass>> = {
   'hop-cap': 'repo',
   'malformed-json': 'repo',
   'outbox-not-a-file': 'repo',
+  // A folder under agents/ that is no team member's: an agent made it.
+  'outbox-not-a-member': 'repo',
   'owner-outbox-not-routed': 'repo',
   'unstamped-research-inbox': 'repo',
   'research-unchecked': 'repo',
@@ -162,7 +164,7 @@ const DETAIL: Readonly<Record<FailureKind, (d: string) => boolean>> = {
   'agent-exit': (d) => /^(SIG[A-Z0-9]{2,8}|code-([1-9]\d?|1\d\d|2[0-4]\d|25[0-5])|other)(:(unknown-option|signed-out|not-found|other))?$/.test(d),
   'loop-messages': (d) => d === 'hop-cap',
   'loop-agent': (d) => /^(repeat|error-storm|velocity|no-progress):(constrained|stopped)$/.test(d),
-  'outbox-bad': (d) => d === 'malformed-json' || d === 'outbox-not-a-file',
+  'outbox-bad': (d) => d === 'malformed-json' || d === 'outbox-not-a-file' || d === 'outbox-not-a-member',
   'owner-outbox-unrouted': (d) => d === 'owner-outbox-not-routed',
   'research-inbox': (d) => d === 'unstamped-research-inbox' || d === 'research-unchecked',
   'proxy-degraded': (d) => d === 'proxy-bind',
@@ -197,7 +199,7 @@ export function classifyLogEvent(
     const reason = typeof e.reason === 'string' ? e.reason : '';
     if (DROP_REASON_CLASS[reason] !== 'repo') return null;
     if (reason === 'hop-cap') return { kind: 'loop-messages', detail: reason };
-    if (reason === 'malformed-json' || reason === 'outbox-not-a-file') return { kind: 'outbox-bad', detail: reason };
+    if (reason === 'malformed-json' || reason === 'outbox-not-a-file' || reason === 'outbox-not-a-member') return { kind: 'outbox-bad', detail: reason };
     if (reason === 'owner-outbox-not-routed') return { kind: 'owner-outbox-unrouted', detail: reason };
     return { kind: 'research-inbox', detail: reason };
   }

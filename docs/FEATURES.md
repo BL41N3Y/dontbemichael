@@ -352,6 +352,23 @@ moving, and brings you only the decisions that need you.
 
 ## Part 2: Every change, release by release
 
+### 0.4.8 (2026-12-01)
+- Close office is a button in the top bar (closing time, or a plain quit when nobody works). The
+  Office open pill is gone; the top bar says Opening while the team clocks in, and the bottom bar's
+  Next chip opens the Office schedule.
+- A stop only the owner can fix (sign in, credit, Claude missing) shows alone on Needs you, with a
+  line for the cards waiting behind it.
+- Excel workbooks open as a table per sheet; long cells wrap and keep their row.
+- Send buttons name the team member. Agents call the panel Needs you.
+- Links open a member's Access tab or one of its sections; Michael links Settings first for a
+  connector not yet connected to Claude.
+- An owner only job gets three fixed choices, and no two options mean the same.
+- Get Michael ready finds Claude under nvm, asdf, bun, pnpm or fnm, never spins on an install that
+  never started, and offers Install.
+- Only a member's own folder sends; a session belongs to the member that first recorded it.
+- Contributor fixes: Tasks done after a quit (#737), run comparison transcripts (#739, #752),
+  Research teammate questions across a quit and rechecks (#741, #754).
+
 ### 0.4.7 (2026-11-28)
 - Keep mail in the inbox: a switch on each mailbox in Settings, Connections, Mailboxes, off by
   default. Archive labels (Gmail) and marks read instead of moving mail out; the app records what

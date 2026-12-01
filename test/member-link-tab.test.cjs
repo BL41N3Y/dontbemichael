@@ -23,12 +23,13 @@ test('the person panel shows the tab sidebarTab names', () => {
 });
 
 test('each opener sets the panel\'s tab, Access with Email unfolded', () => {
-  const opener = (name) => store.slice(store.indexOf(`  ${name}: (agentId) =>`), store.indexOf('})); },', store.indexOf(`  ${name}: (agentId) =>`)));
-  for (const [name, tab] of [['openAgentEmail', 'capabilities'], ['openAgentProfile', 'profile'], ['openAgentWork', 'terminal'], ['openAgentMemory', 'memory']]) {
+  const start = (name) => store.search(new RegExp(`  ${name}: \\(agentId(, section)?\\) =>`));
+  const opener = (name) => store.slice(start(name), store.indexOf('})); },', start(name)));
+  for (const [name, tab] of [['openAgentAccess', 'capabilities'], ['openAgentProfile', 'profile'], ['openAgentWork', 'terminal'], ['openAgentMemory', 'memory']]) {
     const body = opener(name);
     assert.ok(body.length > 0, name);
     assert.match(body, new RegExp(`\\.\\.\\.personTab\\('${tab}'\\)`), name);
   }
-  assert.match(opener('openAgentEmail'), /emailRequest: \{ agentId, seq:/);
+  assert.match(opener('openAgentAccess'), /accessRequest: \{ agentId, \.\.\.\(section \? \{ section \} : \{\}\), seq:/);
   assert.match(store, /function personTab\(tab: SidebarTab\): \{ sidebarTab: SidebarTab \} \{\s*try \{ window\.localStorage\.setItem\(LS_SIDEBAR_TAB, tab\); \}/);
 });

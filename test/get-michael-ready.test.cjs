@@ -75,6 +75,7 @@ test('the rows follow what main reports and what the step started', () => {
   assert.equal(engineSetupPhase(undefined, { ...f, statusFailed: true }), 'checkFailed', 'a rejected first status read is actionable');
   assert.equal(engineSetupPhase({ applies: true, installed: false, signedIn: false, needed: true }, { ...f, installing: true }), 'installing');
   assert.equal(engineSetupPhase({ applies: true, installed: false, signedIn: false, needed: true }, { ...f, installFailed: true }), 'installFailed');
+  assert.equal(engineSetupPhase({ applies: true, installed: false, signedIn: false, needed: true }, f), 'missing', 'never Installing while no install runs');
   assert.equal(engineSetupPhase({ applies: true, installed: true, signedIn: false, needed: true }, f), 'signin');
   assert.equal(engineSetupPhase({ applies: true, installed: true, signedIn: false, needed: true }, { ...f, browser: true }), 'browser');
   assert.equal(engineSetupPhase({ applies: true, installed: true, signedIn: true, needed: false }, f), 'ready');
@@ -213,7 +214,7 @@ test('the install script really runs in a plain shell: a failed download stops b
   }
   const missing = spawnSync(shells[0], ['-c', setup.claudeMissingScript('darwin')], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } });
   assert.equal(missing.status, 0);
-  assert.match(missing.stdout, /Claude Code is not set up on this computer[\s\S]*Open Ask me and choose Get Michael ready/);
+  assert.match(missing.stdout, /Claude Code is not set up on this computer[\s\S]*Open Needs you and choose Get Michael ready[\s\S]*even with the whole team stopped/);
 });
 
 test('main, the bridge and the step agree on the setup channels, terminal names and key errors', () => {
@@ -337,6 +338,13 @@ test('the missing Claude message names the manager safely, and the install runs 
   const evil = setup.claudeMissingScript('darwin', "Bob'; rm -rf ~ #");
   assert.doesNotMatch(evil, /rm -rf|'; |#/);
   assert.match(setup.claudeMissingScript('darwin', '!!!'), /Get Michael ready/, 'nothing usable falls back to Michael');
+  // The panel is named as the app labels it, not by an older name.
+  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
+  for (const platform of ['darwin', 'win32']) {
+    const s = setup.claudeMissingScript(platform);
+    assert.ok(s.includes(`Open ${en.shell.needsYou} and choose Get Michael ready`), `${platform}: names the panel "${en.shell.needsYou}"`);
+    assert.doesNotMatch(s, /Ask me/);
+  }
   const main = read('src/main/index.ts');
   assert.match(main, /command: '\/bin\/sh', args: \['-c', script\]/);
 });
@@ -345,7 +353,36 @@ test('the step marks an install that ended without Claude as failed, and install
   // Value: protects=a failed install shows Try again instead of spinning forever, and opening the step never starts two installs; fails_when=the install exit no longer sets installFailed, or the first look loses its once guard; why_new=review testing specialist; seam=none (source pin, no DOM harness)
   const ready = read('src/renderer/src/components/GetMichaelReady.tsx');
   assert.match(ready, /if \(e\.id === ENGINE_INSTALL_PTY\) \{\s*setInstalling\(false\);\s*setInstallFailed\(!s\.installed\);/);
-  assert.match(ready, /if \(s && s\.applies && !s\.installed && !autoInstalled\.current && !manage\) \{\s*autoInstalled\.current = true;/);
+  assert.match(ready, /if \(s && s\.applies && !s\.installed && !autoInstalled\.current && \(!manage \|\| fix\)\) \{\s*autoInstalled\.current = true;/);
   assert.match(ready, /if \(inFlight\.current\) return;/, 'the 2 s sign in poll never stacks claude auth status');
   assert.match(ready, /case 'unknown': return keyForm \? keyFormRow : \(\s*<Row icon="help" tone="idle" label=\{t\('engineSetup\.account'\)\} status=\{t\('engineSetup\.signInUnknown'\)\}>/, 'unknown sign in: no green check');
+});
+
+test('a missing Claude with no install running says so and offers Install, and a stop card installs as setup does', () => {
+  // Value: protects=Get Michael ready never spins on Installing with nothing running; fails_when=the missing phase is dropped, its row has no Install, or a stop card's fix (manage) never installs; why_new=a business user waited minutes on an Installing that never started (2026-12-01); seam=source pins for the row and the start rule
+  const ui = read('src/renderer/src/components/GetMichaelReady.tsx');
+  assert.match(ui, /case 'missing': return \(\n\s+<Row icon="arrow-right" tone="idle" label=\{t\('engineSetup\.claude'\)\} status=\{t\('engineSetup\.notFound'\)\}>/);
+  assert.match(ui, /onClick=\{\(\) => \{ setDetails\(false\); void install\(\); \}\}>\{t\('engineSetup\.install'\)\}/);
+  assert.match(ui, /!autoInstalled\.current && \(!manage \|\| fix\)\)/, 'a stop card (fix) installs; Settings alone (manage) waits for Install');
+  assert.match(ui, /case 'checkFailed':\n\s+case 'missing':\n\s+case 'installing':/, 'the account row waits for Claude Code');
+  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
+  assert.equal(en.engineSetup.notFound, "Claude Code isn't found on this computer.");
+  assert.equal(en.engineSetup.install, 'Install');
+});
+
+test('Claude installed with npm under a version manager is found even when the shell answers too late', () => {
+  // Value: protects=a working Claude never reads as missing because the owner's shell is slow; fails_when=nvm, asdf, bun, pnpm or fnm folders are dropped, nvm's newest version is not tried first, or the path the team last ran is not reused; why_new=a business user's team stopped with Claude Code reported missing (2026-12-01); seam=exists and listDir injected
+  const find = (have, dirs = {}) => setup.findClaudeFast({ platform: 'darwin', pathEnv: '/usr/bin:/bin', home: '/Users/o',
+    exists: (p) => have.includes(p), listDir: (p) => dirs[p] ?? [] });
+  const nvm = '/Users/o/.nvm/versions/node';
+  assert.equal(find([`${nvm}/v18.2.0/bin/claude`, `${nvm}/v22.11.0/bin/claude`], { [nvm]: ['v18.2.0', 'v22.11.0', 'v9.0.0', '.cache'] }), `${nvm}/v22.11.0/bin/claude`, 'nvm, newest first');
+  assert.equal(find(['/Users/o/.asdf/shims/claude']), '/Users/o/.asdf/shims/claude', 'asdf');
+  assert.equal(find(['/Users/o/.bun/bin/claude']), '/Users/o/.bun/bin/claude', 'bun');
+  assert.equal(find(['/Users/o/Library/pnpm/claude']), '/Users/o/Library/pnpm/claude', 'pnpm');
+  assert.equal(find(['/Users/o/.npm-global/bin/claude']), '/Users/o/.npm-global/bin/claude', 'an npm prefix in home');
+  assert.equal(find(['/Users/o/.local/bin/claude', `${nvm}/v22.11.0/bin/claude`], { [nvm]: ['v22.11.0'] }), '/Users/o/.local/bin/claude', 'the standalone install still wins');
+  assert.equal(find([]), null);
+  const main = read('src/main/index.ts');
+  assert.match(main, /function claudePathFast\(\): string \| null \{\n[\s\S]{0,200}const known = ptyManager\.knownCommandPath\('claude'\);\n\s+if \(known\) return known;/, 'the path the team ran is used first');
+  assert.match(read('src/main/pty.ts'), /knownCommandPath\(command: string\): string \| null \{\n\s+const cached = this\.resolvedCommands\.get\(command\);\n\s+return cached\?\.found && existsSync\(cached\.path\) \? cached\.path : null;/);
 });

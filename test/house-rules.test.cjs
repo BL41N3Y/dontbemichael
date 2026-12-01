@@ -44,7 +44,7 @@ test('the rules cover sources, not knowing, estimates, honest reports and real p
 test('every agent reports what its tools cannot do instead of skipping it, and the mail tools say their limits', () => {
   // Value: protects=an instruction the tools cannot carry out reaches Michael or the owner instead of vanishing; fails_when=rule 6 is dropped or the mail tools stop naming what they cannot do; why_new=no rule covered a missing tool; seam=none
   assert.match(HOUSE_RULES, /6\. When your instructions or a request ask for something your tools cannot do/);
-  assert.match(HOUSE_RULES, /A team member tells Michael; Michael tells the owner on the Ask me board\./);
+  assert.match(HOUSE_RULES, /A team member tells Michael; Michael tells the owner on Needs you\./);
   assert.match(HOUSE_RULES, /Do not work around a missing or refused tool\./);
   const mail = fs.readFileSync(path.resolve(__dirname, '..', 'resources/md-mail-mcp.cjs'), 'utf8');
   assert.match(mail, /They never delete mail: if you are asked to delete, report it \(house rule 6\)\./);
@@ -76,7 +76,7 @@ test('a card never waits on its own person; its own step at a set time is todo',
   // 2026-10-11: Erin read rule 8 as covering her scheduled inbox checks and
   // reopened her done card; routines live in Schedules and done stays done.
   assert.match(HOUSE_RULES, /When a card's one off next step is its own person's at a set time/);
-  assert.match(HOUSE_RULES, /A routine that repeats on a schedule needs no card to track it: its runs live in Schedules\. What a run produces for the owner still goes on Ask me as a report card\. A done card stays done: only the owner reopens one, to correct a card marked done by mistake\./);
+  assert.match(HOUSE_RULES, /A routine that repeats on a schedule needs no card to track it: its runs live in Schedules\. What a run produces for the owner still goes on Needs you as a report card\. A done card stays done: only the owner reopens one, to correct a card marked done by mistake\./);
   assert.equal((fs.readFileSync(path.resolve(__dirname, '..', 'src/main/hive.ts'), 'utf8').match(/scheduled routines get no card/g) || []).length, 3, 'Michael\'s two board texts and the protocol');
   const hive = fs.readFileSync(path.resolve(__dirname, '..', 'src/main/hive.ts'), 'utf8');
   assert.equal((hive.match(/never the card\\'s own person/g) || []).length, 4, 'rule 8, Michael\'s two board texts and the protocol');
@@ -207,4 +207,24 @@ test('Michael files only the messages he read, by name, never the whole inbox', 
   assert.match(text, /Never move the inbox with a wildcard or all at once/);
   assert.match(text, /Before you end your turn, look at the inbox once more\./);
   assert.doesNotMatch(text, /[–—]/);
+});
+
+test('what agents are told names the owner\'s panel Needs you, as the app labels it', () => {
+  // Value: protects=agents tell the owner where to look by the name on screen; fails_when=an agent facing string goes back to Ask me, the panel's old name; why_new=a business user could not find Ask me (2026-12-01); seam=source text
+  const en = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'src', 'i18n', 'locales', 'en.json'), 'utf8'));
+  assert.equal(en.shell.needsYou, 'Needs you');
+  const files = ['src/main/hive.ts', 'src/main/hooks.ts', 'src/main/mail.ts', 'src/main/mailApprovals.ts', 'src/main/foundations.ts', 'src/main/engineSetup.ts',
+    'src/shared/mailProposals.ts', 'src/shared/mailboxes.ts', 'src/shared/noticeCards.ts', 'src/shared/ownerRequests.ts', 'resources/md-mail-mcp.cjs'];
+  for (const f of files) {
+    const lines = fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split('\n')
+      .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l) && /Ask me/.test(l))
+      .filter((l) => !l.includes('may call it Ask me, the same panel'));
+    assert.deepEqual(lines, [], `${f} still says Ask me`);
+  }
+  const cfg = loadTs('src/main/config.ts');
+  assert.match(cfg.OPS_STANDUP_FOCUS, /on Needs you/);
+  assert.match(cfg.FOUNDATIONS_CHECK_FOCUS, /top of Needs you/);
+  // An office still on the Ask me wording gets the new one at launch.
+  assert.ok(cfg.OPS_STANDUP_BUILT_IN_FOCUSES.some((t) => t === cfg.OPS_STANDUP_FOCUS.replace('ask it on Needs you', 'ask its question on Ask me')));
+  assert.ok(cfg.FOUNDATIONS_CHECK_BUILT_IN_FOCUSES.some((t) => t === cfg.FOUNDATIONS_CHECK_FOCUS.replace('top of Needs you', 'top of Ask me')));
 });

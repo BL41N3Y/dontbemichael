@@ -432,8 +432,8 @@ export class MailApprovals implements ProposalStore {
     try { this.deps.send({ to: p.agentId, ...msg }); } catch (e) { console.error('[mail] approval message:', e); }
     try { this.deps.onDecision?.(p.agentId, decision === 'approve' ? (edits ? 'approve-edited' : 'approve') : decision === 'changes' ? 'changes' : 'decline'); } catch { /* best-effort */ }
     const line = memoryLine(p, decision, edits, note, this.today());
-    if (line) { try { this.deps.remember(p.agentId, line, `you decided proposal ${p.id} on Ask me, ${this.today()}`); } catch { /* the decision stands */ } }
-    if (standing) { try { this.deps.remember(p.agentId, standingMemoryLine(standing, true, this.today()), `you granted standing approval ${standing.id} on Ask me, ${this.today()}`); } catch { /* the approval stands */ } }
+    if (line) { try { this.deps.remember(p.agentId, line, `you decided proposal ${p.id} on Needs you, ${this.today()}`); } catch { /* the decision stands */ } }
+    if (standing) { try { this.deps.remember(p.agentId, standingMemoryLine(standing, true, this.today()), `you granted standing approval ${standing.id} on Needs you, ${this.today()}`); } catch { /* the approval stands */ } }
     return { ok: true };
   }
 

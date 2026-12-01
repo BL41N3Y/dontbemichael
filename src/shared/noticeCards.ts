@@ -68,7 +68,7 @@ export function gotItStreak(cards: readonly Card[], raiser: string, kind: string
 export function keepShowingNote(kind: string, raiser: string, raiserName: string): { subject: string; body: string } {
   return {
     subject: `Notices cleared: ${kind}`,
-    body: `The owner has cleared the last ${GOT_IT_STREAK} "${kind}" notices from ${raiserName} with Got it. Ask on Ask me whether to keep showing them: a card assigned to ${raiserName} with "raisedBy": "${raiser}" and the options "Keep showing them" and "Stop showing them". The owner's answer reaches ${raiserName}'s memory with the card.`
+    body: `The owner has cleared the last ${GOT_IT_STREAK} "${kind}" notices from ${raiserName} with Got it. Ask on Needs you whether to keep showing them: a card assigned to ${raiserName} with "raisedBy": "${raiser}" and the options "Keep showing them" and "Stop showing them". The owner's answer reaches ${raiserName}'s memory with the card.`
   };
 }
 

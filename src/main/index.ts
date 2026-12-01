@@ -5864,6 +5864,10 @@ ipcMain.handle('folders:ensure', (_evt, paths: unknown) => {
 /** `claude` without a login shell: the user's captured PATH plus the places
  *  Claude's installers use (engineSetup.findClaudeFast). */
 function claudePathFast(): string | null {
+  // The team's terminals already ran Claude from here this session: a slow
+  // shell answer later never makes it read as missing.
+  const known = ptyManager.knownCommandPath('claude');
+  if (known) return known;
   return findClaudeFast({
     platform: process.platform,
     pathEnv: process.platform === 'win32' ? (process.env.PATH || '') : userShellPath(),

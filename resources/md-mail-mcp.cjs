@@ -104,12 +104,12 @@ const TOOLS = [
   },
   {
     name: 'propose',
-    description: 'Put an email on Ask me for the owner to approve (Send on approval only; Can send and Draft only refuse it). Nothing is sent. The owner approves it (maybe after editing it), asks for changes, or chooses not to send it, and you get a message either way. When it is approved, call send with its proposal id. Learn from their edits and notes for next time.',
+    description: 'Put an email on Needs you for the owner to approve (Send on approval only; Can send and Draft only refuse it). Nothing is sent. The owner approves it (maybe after editing it), asks for changes, or chooses not to send it, and you get a message either way. When it is approved, call send with its proposal id. Learn from their edits and notes for next time.',
     inputSchema: { type: 'object', properties: { ...compose, offer_standing: { type: 'string', description: 'Optional. Only when your memory notes show the owner approving this kind of email unchanged again and again: one narrow plain line naming the kind, for example "order status replies to existing customers, no prices or dates". The owner may tick it to let you send that kind without approval from now on.' }, promises }, required: ['mailbox', 'to', 'subject', 'body'] }
   },
   {
     name: 'send',
-    description: 'Send a message from your mailbox. Can send: give the message and it goes out. Send on approval: give only mailbox and proposal, the id of an email the owner approved; the approved version goes out exactly as the owner left it. Or, for a kind the owner let you send without approval, give the full email and its standing id: the app checks it fits, and one that does not goes to the owner on Ask me instead. Draft only: refused, use draft.',
+    description: 'Send a message from your mailbox. Can send: give the message and it goes out. Send on approval: give only mailbox and proposal, the id of an email the owner approved; the approved version goes out exactly as the owner left it. Or, for a kind the owner let you send without approval, give the full email and its standing id: the app checks it fits, and one that does not goes to the owner on Needs you instead. Draft only: refused, use draft.',
     inputSchema: { type: 'object', properties: { ...compose, proposal: { type: 'string', description: 'The id propose gave, once the owner approved it.' }, standing: { type: 'string', description: 'A standing approval id from list_mailboxes, for an email of that kind.' }, promises: { ...promises, description: `${promises.description} With a proposal id, the promises given to propose are used, and any you give here are added to them.` } }, required: ['mailbox'] }
   }
 ];

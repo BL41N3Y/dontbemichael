@@ -27,7 +27,8 @@ test('Settings > Agents shows how the team signs in to Claude, and never install
   assert.match(group, /if \(!engineSetup\?\.applies \|\| !engineSetup\.installed\) return null;/, 'a missing Claude keeps its own Needs you card');
   assert.match(group, /<GetMichaelReady manage \/>/);
   const ready = read('src/renderer/src/components/GetMichaelReady.tsx');
-  assert.match(ready, /!autoInstalled\.current && !manage\) \{/);
+  // Settings passes manage and no fix, so it never installs on its own; a stop card's fix does.
+  assert.match(ready, /!autoInstalled\.current && \(!manage \|\| fix\)\) \{/);
 });
 
 test('a ready sign in offers the other way in: a new key, a Claude account, or a key in place of an account', () => {

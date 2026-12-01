@@ -92,7 +92,7 @@ test('Michael\'s notes and gone quiet list say who it waits on, for how long, an
   assert.match(due.body, /Card refund "Refund for order" has waited on customer Gopi for 6 days, and its check back time has come\. This is follow up 1 of 2\. Have pam follow up with them, then set a new "nextAt"/);
   const ask = O.waitingDueNote(card('refund', { title: 'Refund for order' }), { ...clock, followUps: 2 }, true, now);
   assert.equal(ask.subject, 'No reply after 2 follow ups: card refund');
-  assert.match(ask.body, /Ask the owner on Ask me whether to keep waiting or close it: add the question to the card's humanQA and move the card to "blocked"\./);
+  assert.match(ask.body, /Ask the owner on Needs you whether to keep waiting or close it: add the question to the card's humanQA and move the card to "blocked"\./);
   const list = O.stuckCardsContext([{ id: 'refund', title: 'Refund for order', assignee: 'pam', issue: 'gone-quiet', quiet: { waitingOn: 'customer Gopi', since: new Date(Date.now() - 3 * DAY).toISOString(), followUps: 1 } }]);
   assert.match(list, /^WAITING CARDS GONE QUIET, oldest first\./);
   assert.match(list, /- card refund: Refund for order \(with pam\), waiting on customer Gopi for 3 days, 1 follow up done/);
@@ -231,7 +231,7 @@ test('the rules: team members name a check back time, Michael keeps it on the ca
   const hive = read('src/main/hive.ts');
   assert.match(hive, /When it waits on someone, also tell him when to check back: the date they named \(for "next week", the first working morning after it\), else your own judgement of when a reply is due\./);
   assert.match(hive, /and "nextAt" set to when to check back: the date the team member gave you/);
-  assert.match(hive, /after two follow ups with no reply, ask the owner on Ask me whether to keep waiting or close it\./);
+  assert.match(hive, /after two follow ups with no reply, ask the owner on Needs you whether to keep waiting or close it\./);
   const config = loadTs('src/main/config.ts');
   assert.match(config.OPS_STANDUP_FOCUS, /else work the gone quiet list\./, 'the list itself says what to do (WAITING CARDS GONE QUIET)');
   assert.ok(config.OPS_STANDUP_BUILT_IN_FOCUSES.some((f) => f.endsWith('a waiting card returns to doing when they answer; else chase them. Re-engage anyone stalled and keep the board right.')), 'the old text is upgraded');

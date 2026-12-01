@@ -389,6 +389,13 @@ export class PtyManager {
     return this.resolveCommand(command).found;
   }
 
+  /** The path a command last resolved to in this session, while it still
+   *  exists, without asking the shell again; null when there is none. */
+  knownCommandPath(command: string): string | null {
+    const cached = this.resolvedCommands.get(command);
+    return cached?.found && existsSync(cached.path) ? cached.path : null;
+  }
+
   /** The absolute path a bare command resolves to for THIS user, or null when it
    *  isn't installed. Same resolution + cache as spawn(), so a caller that probes
    *  a binary (e.g. `node --version`, to decide whether it is too old to keep)

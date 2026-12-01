@@ -177,7 +177,7 @@ test('a Blocked card with no open ask and no open owner request is listed as not
   assert.deepEqual(stuck.map((c) => c.id), ['answered', 'dismissed', 'bare']);
   const ctx = stuckCardsContext(stuck);
   assert.match(ctx, /^BLOCKED CARDS WITH NOTHING ASKED\./);
-  assert.match(ctx, /add the question to its humanQA so it shows on Ask me; if it waits on someone outside the office or on a team member, move it to "waiting" and name who in "waitingOn"/);
+  assert.match(ctx, /add the question to its humanQA so it shows on Needs you; if it waits on someone outside the office or on a team member, move it to "waiting" and name who in "waitingOn"/);
   assert.match(ctx, /- card answered: Pipeline \(with dwight\)/);
   assert.equal(stuckCardsContext([]), null);
 });
@@ -202,7 +202,7 @@ test('Michael sees the nothing asked list every turn, the owner sees it on the T
   assert.match(await ctx(), /^CARDS TO TIDY \(new filings, Blocked with nothing asked, or open questions held the wrong way\): none now\.$/m);
   assert.doesNotMatch(await ctx(), /BLOCKED CARDS|CARDS TO TIDY/);
   const hiveSrc = fs.readFileSync(path.resolve(__dirname, '../src/main/hive.ts'), 'utf8');
-  assert.match(hiveSrc, /A card is "blocked" only while its question for the owner is open on Ask me/);
+  assert.match(hiveSrc, /A card is "blocked" only while its question for the owner is open on Needs you/);
   assert.match(hiveSrc, /this\.stuckCardsCache = \[\.\.\.blockedWithNothingAsked\(/);
   const kanban = fs.readFileSync(path.resolve(__dirname, '../src/renderer/src/components/TasksKanban.tsx'), 'utf8');
   assert.match(kanban, /blockedWithNothingAsked\(tasks, ownerRequests\)/);

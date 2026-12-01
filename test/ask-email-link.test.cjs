@@ -288,6 +288,6 @@ test('members link the email in messages too, and Michael asks for a missing lin
   const hive = read('src/main/hive.ts');
   assert.ok(hive.includes('When a filing or a message to ${michael} is about an email you read (a reply to approve, what a sender asked), put that email\'s link from your mail read'));
   assert.ok(hive.includes('even when a teammate does the rest of the work'));
-  assert.ok(hive.includes("when the report or filing you have lacks one, ask the team member who read it for it before the card goes on Ask me"), 'now through sources (ask-me-source-links.md)');
+  assert.ok(hive.includes("when the report or filing you have lacks one, ask the team member who read it for it before the card goes on Needs you"), 'now through sources (ask-me-source-links.md)');
   assert.match(hive, /asksToTidy\(tasks, this\.askListSince\(\), this\.leftoversSince\(\)\)/);
 });

@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.4.8] (2026-12-01)
+
+### Added
+- **Close office in the top bar.** A Close office button sits in the top bar and does what Cmd Q does: closing time while the team works, a plain quit when nobody does. The Office open clock pill is gone; while the team clocks in, the top bar says Opening and how many are in. The Office schedule opens from the bottom bar's Next chip.
+- **Links to a member's Access tab and its sections.** Michael can link a member's Access tab, or its Email, Claude connectors, Integrations or On a schedule section, which opens unfolded and in view. A connector not yet connected to Claude still gets the Settings link first.
+- **Excel workbooks open as a table per sheet,** each under its name, long cells wrapping in their column and a line break in a cell staying in its row. Copy gives every sheet's rows.
+
+### Changed
+- **A stop only the owner can fix shows alone on Needs you.** A sign in, credit or Claude missing card shows by itself, with one line saying how many cards wait behind it and a link to show them.
+- **Send buttons name the team member,** such as Send option 1 to Nick, in place of Reply.
+- **Agents call the owner's panel Needs you,** as the app labels it, in their instructions, tools and messages. Offices still on the shipped standup or foundations check text get the new wording at launch.
+- **An owner only job gets three fixed choices** from Michael, and no two options on a card mean the same thing.
+- A team member that cannot start because Claude Code is missing points to Needs you and says the app sets Claude up itself, even with the whole team stopped.
+
+### Fixed
+- **Get Michael ready never spins on an install that never started.** Claude missing with nothing installing says so and offers Install; Claude installed through nvm, asdf, bun, pnpm or fnm, or already run by the team this session, is found even when the owner's shell is slow to start.
+- Only a team member's own folder sends messages; a folder made under the team's folder by anything else is skipped and logged.
+- A session belongs to the member that first recorded it, so another member's session is never taken as its own or read for run comparison.
+- A card finished just before a quit still counts in Tasks done, and a failed board write goes back to the last board saved (PR #737, thanks @Sanketmis208).
+- Run comparison reads only the transcript the app recorded for each session (PRs #739 and #752, thanks @Sanketmis208).
+- A teammate's question waiting for Research's check survives a quit, and a recheck keeps the teammate mark decided at send time (PRs #741 and #754, thanks @Sanketmis208).
+
 ## [0.4.7] (2026-11-28)
 
 ### Added

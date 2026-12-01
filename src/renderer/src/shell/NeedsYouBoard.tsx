@@ -7,7 +7,7 @@ import { InfoTip } from '@/components/InfoTip';
 import { PixelButton } from '@/components/PixelButton';
 import { useRestoreTeam } from '@/hooks/useRestoreTeam';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
-import { useNeedsYouCount } from './useNeedsYou';
+import { officeBlockers, useNeedsYou, useNeedsYouCount } from './useNeedsYou';
 import { focusNeedsYouPill } from './rightColumn';
 import { MinimizeColumnButton } from './NeedsYouRail';
 
@@ -37,6 +37,10 @@ export function NeedsYouBoard() {
   const michaelStopped = useStore((s) => Object.values(s.stopped).some((m) => m.isMichael) && s.godStatus !== 'booting');
   // The board waits while the office opens at launch (App.tsx): say why.
   const opening = useStore((s) => s.launchLock);
+  // A stop only the owner can fix keeps the team out until it is fixed: its
+  // card says what to do, so no line here says answers wait for the team.
+  const { engineSetup, stop } = useNeedsYou();
+  const blocked = officeBlockers({ engineSetup, stop }) > 0;
   return (
     <div style={{
       height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12,
@@ -72,7 +76,7 @@ export function NeedsYouBoard() {
           }}
         >✕</button>}
       </div>
-      {michaelStopped && (
+      {michaelStopped && !blocked && (
         <div role="note" style={{
           flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 'var(--cth-r-md)',
           background: 'var(--cth-amber-soft)', boxShadow: 'inset 0 0 0 1px var(--cth-amber)'
@@ -81,7 +85,7 @@ export function NeedsYouBoard() {
           <PixelButton variant="secondary" size="sm" onClick={() => useStore.getState().requestMichaelStart()}>{t('office.stopped.startAgain')}</PixelButton>
         </div>
       )}
-      {opening && !michaelStopped && (
+      {opening && !michaelStopped && !blocked && (
         <div role="note" style={{
           flexShrink: 0, padding: '8px 10px', borderRadius: 'var(--cth-r-md)', fontSize: 13, lineHeight: '18px',
           color: 'var(--cth-ink)', background: 'var(--cth-indigo-soft)', boxShadow: 'inset 0 0 0 1px var(--cth-indigo)'

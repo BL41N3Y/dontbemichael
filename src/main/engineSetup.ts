@@ -11,7 +11,7 @@
  * Electron free, so the decisions and the scripts are testable without an app.
  */
 import { providerPreset } from '../shared/agentProvider';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { engineSetupNeeded, ENGINE_INSTALL_PTY, ENGINE_SIGNIN_PTY, isEngineSetupPty, type EngineSetupStatus } from '../shared/engineSetup';
 export { engineSetupNeeded, ENGINE_INSTALL_PTY, ENGINE_SIGNIN_PTY, isEngineSetupPty, type EngineSetupStatus };
 
@@ -27,8 +27,11 @@ export function findClaudeFast(e: {
   appData?: string;
   localAppData?: string;
   exists?: (p: string) => boolean;
+  /** A folder's entries, or [] when it cannot be read (nvm's versions). */
+  listDir?: (p: string) => string[];
 }): string | null {
   const exists = e.exists ?? existsSync;
+  const listDir = e.listDir ?? ((p: string) => { try { return readdirSync(p); } catch { return []; } });
   const win = e.platform === 'win32';
   const sep = win ? '\\' : '/';
   const names = win ? ['claude.exe', 'claude.cmd'] : ['claude'];
@@ -36,7 +39,15 @@ export function findClaudeFast(e: {
   const known = win
     // Never build a folder from an unset variable: '\\npm' would be the drive root.
     ? [`${e.home}\\.local\\bin`, ...(e.localAppData ? [`${e.localAppData}\\Programs\\claude`] : []), ...(e.appData ? [`${e.appData}\\npm`] : []), `${e.home}\\.claude\\local`]
-    : [`${e.home}/.local/bin`, `${e.home}/.claude/local`, '/opt/homebrew/bin', '/usr/local/bin', `${e.home}/.volta/bin`];
+    : [`${e.home}/.local/bin`, `${e.home}/.claude/local`, '/opt/homebrew/bin', '/usr/local/bin', `${e.home}/.volta/bin`,
+      // Where version managers and package managers put an npm installed
+      // Claude. The PATH above comes from the owner's shell, and a shell that
+      // takes over 3 s to start (nvm, conda) gives none: Claude then read as
+      // missing on a Mac where the team ran on it (a business user, 2026-12-01).
+      ...nodeVersionBins(`${e.home}/.nvm/versions/node`, listDir),
+      `${e.home}/.asdf/shims`, `${e.home}/.bun/bin`, `${e.home}/.npm-global/bin`,
+      `${e.home}/Library/pnpm`, `${e.home}/.local/share/pnpm`,
+      `${e.home}/Library/Application Support/fnm/aliases/default/bin`, `${e.home}/.local/share/fnm/aliases/default/bin`];
   for (const dir of [...dirs, ...known]) {
     for (const n of names) {
       const p = dir.endsWith(sep) ? dir + n : dir + sep + n;
@@ -44,6 +55,13 @@ export function findClaudeFast(e: {
     }
   }
   return null;
+}
+
+/** Each Node version's bin folder under nvm, newest first. */
+function nodeVersionBins(root: string, listDir: (p: string) => string[]): string[] {
+  const num = (v: string): number[] => v.replace(/^v/, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const newer = (a: string, b: string): number => { const x = num(a), y = num(b); for (let i = 0; i < 3; i++) if ((y[i] ?? 0) !== (x[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0); return 0; };
+  return listDir(root).filter((v) => /^v\d/.test(v)).sort(newer).map((v) => `${root}/${v}/bin`);
 }
 
 /** `claude auth status --json`: `{ loggedIn, email, ... }`. null when it is not that. */
@@ -87,13 +105,17 @@ export function claudeInstallScript(platform: string = process.platform): string
 }
 
 /** What Michael's (or a team member's) terminal says when Claude is missing at
- *  start. It installs nothing: setup and the Ask me card do that, visibly. */
+ *  start. It installs nothing: setup and the card on Needs you do that,
+ *  visibly. The card is the app's own, so it works with every member stopped,
+ *  Michael included; the message says so, since its name sounds like Michael's
+ *  job. The panel is named as the app labels it (shell.needsYou). */
 export function claudeMissingScript(platform: string = process.platform, godName = 'Michael'): string {
   // The name lands inside a quoted echo: letters, digits, spaces and . _ only.
   const name = godName.replace(/[^A-Za-z0-9 ._]/g, '').trim().slice(0, 40) || 'Michael';
   const lines = [
     'Claude Code is not set up on this computer, so this team member cannot start.',
-    `Open Ask me and choose Get ${name} ready. Everyone starts once it is done.`
+    `Open Needs you and choose Get ${name} ready. The app sets up Claude Code itself,`,
+    'even with the whole team stopped, and everyone starts once it is done.'
   ];
   if (platform === 'win32') return ['echo.', ...lines.map((l) => `echo   ${l}`), 'echo.'].join(' & ');
   return [`echo ''`, ...lines.map((l) => `echo '  ${l}'`), `echo ''`].join(String.fromCharCode(10));

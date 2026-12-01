@@ -434,7 +434,7 @@ export class Foundations {
     this.publishSoon();
     for (const id of done) {
       const a = rec.answers[id]!;
-      this.toMichael('Foundation list past its shelf life', `"${FOUNDATION_QUESTIONS[id].text}" (${id}) was saved as the whole list on ${day(a.completeAt)}, more than ${questionOf(id).shelfDays} days ago, so it counts as partly known again. Raise one foundation card for it on Ask me unless one is open: assign it to a team member whose job uses it, and make its "q" one bold sentence asking the owner whether it is still the whole list.`);
+      this.toMichael('Foundation list past its shelf life', `"${FOUNDATION_QUESTIONS[id].text}" (${id}) was saved as the whole list on ${day(a.completeAt)}, more than ${questionOf(id).shelfDays} days ago, so it counts as partly known again. Raise one foundation card for it on Needs you unless one is open: assign it to a team member whose job uses it, and make its "q" one bold sentence asking the owner whether it is still the whole list.`);
       this.reportsNote(id, 'passed its shelf life and is partly known again');
     }
     return done.length;
@@ -497,7 +497,7 @@ export class Foundations {
     for (const id of gone) {
       const a = rec.answers[id]!;
       const system = a.ref!.slice(SYSTEM_REF.length);
-      this.toMichael('Foundation system no longer reached', `"${FOUNDATION_QUESTIONS[id].text}" (${id}) says: ${a.text}. That came from ${system}, which ${this.nameOf(a.by)} can no longer reach. Raise one card on Ask me asking the owner whether ${system} is still where the office keeps this. If yes, the answer stays and nobody keeps a copy. If no, hand the record back to the member whose role keeps it, starting from its file as of when it moved to ${system}, and send the new answer to "foundations".`);
+      this.toMichael('Foundation system no longer reached', `"${FOUNDATION_QUESTIONS[id].text}" (${id}) says: ${a.text}. That came from ${system}, which ${this.nameOf(a.by)} can no longer reach. Raise one card on Needs you asking the owner whether ${system} is still where the office keeps this. If yes, the answer stays and nobody keeps a copy. If no, hand the record back to the member whose role keeps it, starting from its file as of when it moved to ${system}, and send the new answer to "foundations".`);
     }
   }
 
@@ -886,7 +886,7 @@ export class Foundations {
     this.save({ ...rec, hits: { ...rec.hits, [id]: hit } });
     this.event(from, id, 'hit');
     if (!was?.told) {
-      this.toMichael('Foundation gap', `${this.nameOf(from)}'s work needed "${FOUNDATION_QUESTIONS[id].text}" (${id}) and it is empty in the company foundations.${line ? ` What the work did without it: ${line}` : ''}\n\nRaise one foundation card for it on Ask me, unless one is open (see "Company foundations" in your instructions).`);
+      this.toMichael('Foundation gap', `${this.nameOf(from)}'s work needed "${FOUNDATION_QUESTIONS[id].text}" (${id}) and it is empty in the company foundations.${line ? ` What the work did without it: ${line}` : ''}\n\nRaise one foundation card for it on Needs you, unless one is open (see "Company foundations" in your instructions).`);
     }
     return null;
   }
@@ -929,7 +929,7 @@ export class Foundations {
     if (wasWhole) this.event(from, id, 'cleared', { reason: 'seen' });
     this.publishSoon();
     if (!told || wasWhole) {
-      this.toMichael('Foundation gap', `${this.nameOf(from)}'s work saw "${name}" for "${q}" (${id}), and it is not on the list${wasWhole ? ' the owner saved as the whole list' : ''}.${line ? ` What the work saw: ${line}` : ''}\n\nRaise one foundation card for it on Ask me, unless one is open (see "Company foundations" in your instructions).`);
+      this.toMichael('Foundation gap', `${this.nameOf(from)}'s work saw "${name}" for "${q}" (${id}), and it is not on the list${wasWhole ? ' the owner saved as the whole list' : ''}.${line ? ` What the work saw: ${line}` : ''}\n\nRaise one foundation card for it on Needs you, unless one is open (see "Company foundations" in your instructions).`);
     }
     if (wasWhole) this.reportsNote(id, `was reopened: ${this.nameOf(from)}'s work saw "${name}", which is not on it`);
     return `Saved for the owner to check: "${name}" on "${q}".`;

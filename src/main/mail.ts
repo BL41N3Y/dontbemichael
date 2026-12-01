@@ -1633,8 +1633,8 @@ export type StandingFitCheck = (kind: string, email: StandingCheckEmail) => Prom
 /** What each Sending choice lets the agent do, for list_mailboxes. The Sending
  *  changed notice says the same in shared/mailProposals.ts SENDING_CHANGE; change both. */
 const SENDING_HOW: Record<SendingMode, string> = {
-  send: 'send goes out at once. propose is refused: nothing goes on Ask me, so you decide, and you ask Michael when you are unsure about an email.',
-  approval: 'propose puts the email on Ask me for the owner; when they approve it you get a message, then call send with its proposal id. For a kind listed in standing_approvals, call send with the full email and that standing id instead. When your memory notes show the owner approving one kind of email unchanged again and again, offer it with offer_standing on your next proposal.',
+  send: 'send goes out at once. propose is refused: nothing goes on Needs you, so you decide, and you ask Michael when you are unsure about an email.',
+  approval: 'propose puts the email on Needs you for the owner; when they approve it you get a message, then call send with its proposal id. For a kind listed in standing_approvals, call send with the full email and that standing id instead. When your memory notes show the owner approving one kind of email unchanged again and again, offer it with offer_standing on your next proposal.',
   draft: 'draft saves the email in the mailbox\'s Drafts for the owner to send; send and propose are refused.'
 };
 
@@ -2063,7 +2063,7 @@ async function runMailRequest(
           }
           const p = deps.proposals.file({ agentId, mailbox: mailbox!, to: input.to, cc: input.cc, subject: input.subject, body: input.body, replyTo: input.replyTo, forward: input.forward, attachFrom: input.attachFrom, ...(thread ? { thread } : {}), ...(promises.length ? { promises } : {}) });
           try { deps.audit?.({ kind: 'mail-standing-refused', agentId, mailbox, standing: rule!.id, proposal: p.id }); } catch { /* the filing stands */ }
-          return { status: 200, body: { sent: false, proposal: p.id, state: 'waiting for the owner on Ask me', why: `Not sent under your standing approval: ${why}`, next: 'It is on Ask me now. You will get a message when the owner decides; then send it with this proposal id.' } };
+          return { status: 200, body: { sent: false, proposal: p.id, state: 'waiting for the owner on Needs you', why: `Not sent under your standing approval: ${why}`, next: 'It is on Needs you now. You will get a message when the owner decides; then send it with this proposal id.' } };
         }
         const out = await svc.send(agentId, mailbox!, input, () => {
           const problemNow = standingProblem(deps.proposals!.getStanding(standingId), agentId, mailbox!, input);
@@ -2208,7 +2208,7 @@ async function runMailRequest(
         if (files) deps.outgoing!.drop(files.key);
         throw e;
       } finally { if (files) deps.outgoing!.settled(files.key); }
-      return { status: 200, body: { proposal: p.id, state: 'waiting for the owner on Ask me', ...(p.replaces ? { replaced: p.replaces, note: `This replaces your earlier proposal ${p.replaces} for the same email; that id no longer works.` } : {}), next: 'Nothing is sent yet. You will get a message when the owner decides: approved (then call send with this proposal id), changes asked, or not sent. Do not send it another way.' } };
+      return { status: 200, body: { proposal: p.id, state: 'waiting for the owner on Needs you', ...(p.replaces ? { replaced: p.replaces, note: `This replaces your earlier proposal ${p.replaces} for the same email; that id no longer works.` } : {}), next: 'Nothing is sent yet. You will get a message when the owner decides: approved (then call send with this proposal id), changes asked, or not sent. Do not send it another way.' } };
     }
     const out = await svc.send(agentId, mailbox!, read.length ? { ...input, files: attachments(read) } : input, () => {
       const a = mailAccess(deps.getConfig(), agentId, mailbox, 'send', undefined, { present: deps.present });

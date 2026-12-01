@@ -300,7 +300,7 @@ export function recipientDomains(to: string): string {
 
 /** Why a send with this proposal id can't go out, or null when it can. */
 export function proposalSendProblem(p: MailProposal | undefined, agentId: string, mailbox: string): string | null {
-  if (!p || p.agentId !== agentId || p.mailbox !== mailbox) return 'No proposal of yours from this mailbox has that id. Use propose to put the email on Ask me.';
+  if (!p || p.agentId !== agentId || p.mailbox !== mailbox) return 'No proposal of yours from this mailbox has that id. Use propose to put the email on Needs you.';
   // Only an approved email (or one already sent, which repeats) goes; any
   // other state is refused, so a new state can never fall through (EV2).
   if (p.state === 'sent') return null;
@@ -316,8 +316,8 @@ export function proposalSendProblem(p: MailProposal | undefined, agentId: string
 /** What each Sending choice means, in the words the agent is told and keeps.
  *  list_mailboxes says the same per mode in mail.ts SENDING_HOW; change both. */
 const SENDING_CHANGE: Record<SendingMode, string> = {
-  send: 'Send each email yourself with send; propose is refused and nothing goes on Ask me.',
-  approval: 'Propose each email; it goes out only after the owner approves it on Ask me, then you send it with its proposal id. A kind the owner let you send without approval still goes with its standing id (list_mailboxes lists them).',
+  send: 'Send each email yourself with send; propose is refused and nothing goes on Needs you.',
+  approval: 'Propose each email; it goes out only after the owner approves it on Needs you, then you send it with its proposal id. A kind the owner let you send without approval still goes with its standing id (list_mailboxes lists them).',
   draft: 'Save each email as a draft for the owner to send; send and propose are refused.'
 };
 const SENDING_NAME: Record<SendingMode, string> = { send: 'Can send', approval: 'Send on approval', draft: 'Draft only' };
@@ -339,7 +339,7 @@ export function sendingChangeMessage(address: string, sending: SendingMode, hand
     subject: 'Sending changed',
     body: [
       `The owner set your Sending from ${address} to ${SENDING_NAME[sending]}. ${SENDING_CHANGE[sending]} This replaces any memory note about how you send from there, and it is in your memory notes.`,
-      ...(handedBack.length ? [`These emails were waiting on Ask me. They are off it now and were not sent. If one is still right, write it again and send it yourself:\n${lines}`] : [])
+      ...(handedBack.length ? [`These emails were waiting on Needs you. They are off it now and were not sent. If one is still right, write it again and send it yourself:\n${lines}`] : [])
     ].join('\n')
   };
 }
@@ -465,7 +465,7 @@ export function promiseMessage(e: { member: string; memberId: string; to: string
     body: [
       `${e.member} sent an email to ${e.to.slice(0, 200)}, ${quote(e.subject)}${e.link ? ` (${e.link})` : ''}, telling them the office will do ${one ? 'this' : 'these'} later:`,
       ...e.promises.map((p) => `- ${p}`),
-      `Track ${one ? 'it' : 'each one'} on the board so it is done and never only remembered: fold it into an open card that already covers it, or make a card with "${e.memberId}" as assignee and the email's link in "sources". Write in its "description" what was promised, to whom, and by when if the email says. When it can only start after a date (a statement that closes later in the month), make it "waiting" with "waitingOn" naming what it waits for and "nextAt" that date. When only the owner can provide what it needs (a statement to download, a document to sign), it is an "action" for the owner on Ask me, with the member as raiser. Otherwise it is "todo" for ${e.member}. It stays open until ${e.member} tells you the follow up went out.`,
+      `Track ${one ? 'it' : 'each one'} on the board so it is done and never only remembered: fold it into an open card that already covers it, or make a card with "${e.memberId}" as assignee and the email's link in "sources". Write in its "description" what was promised, to whom, and by when if the email says. When it can only start after a date (a statement that closes later in the month), make it "waiting" with "waitingOn" naming what it waits for and "nextAt" that date. When only the owner can provide what it needs (a statement to download, a document to sign), it is an "action" for the owner on Needs you, with the member as raiser. Otherwise it is "todo" for ${e.member}. It stays open until ${e.member} tells you the follow up went out.`,
       `The owner may have edited the email before it went: drop any line above that the sent text below no longer promises.`,
       '--- SENT TEXT ---',
       e.body.slice(0, 4000)

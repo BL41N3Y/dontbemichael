@@ -29,7 +29,7 @@ export function openPlace(place: Place): void {
   }
   if (place.kind === 'hire') { useStore.getState().openHire(place.card); return; }
   if (place.card === 'job') { useStore.getState().requestEditAgent(place.agentId); return; }
-  useStore.getState().openAgentEmail(place.agentId);
+  useStore.getState().openAgentAccess(place.agentId, place.card === 'access' ? undefined : place.card);
 }
 
 export function PlaceChip({ place, children, words }: { place: Place; children: ReactNode; words: string }) {

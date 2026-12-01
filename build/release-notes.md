@@ -1,4 +1,5 @@
-- **Keep mail in the inbox: a switch on each mailbox.**
-- The team labels each email and leaves it there.
-- Nobody answers an email twice.
-- Quitting no longer logs database errors.
+- **Close office: a button in the top bar.**
+- Needs you shows a sign in or setup stop alone.
+- Excel files open as a table per sheet.
+- Send buttons name who gets your answer.
+- Get Michael ready finds Claude and never hangs.

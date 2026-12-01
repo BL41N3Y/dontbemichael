@@ -402,7 +402,7 @@ test('instructions: members report gaps and teach the foundations; Michael raise
   assert.match(hive, /"foundation": \{"question": "<id>", "gap": /);
   assert.match(hive, /"source": \{"outside": "<where it came from>"\}/);
   assert.match(hive, /Fill only empty answers/);
-  assert.match(hive, /Raise one card for it on Ask me unless one is open for that question, never one per task or per member/);
+  assert.match(hive, /Raise one card for it on Needs you unless one is open for that question, never one per task or per member/);
   assert.match(hive, /\{"kind": "foundation", "foundation": "<question id>"/);
   assert.match(hive, /Never raise a card for a question no work has hit/);
   const config = read('src/main/config.ts');

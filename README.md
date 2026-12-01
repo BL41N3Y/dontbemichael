@@ -41,8 +41,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.4.7: keep mail in the inbox.** Turn it on for a mailbox and the team labels each email
-> it deals with and leaves it in your inbox, instead of moving it out.
+> **New in 0.4.8: Close office in the top bar.** A stop only you can fix, such as signing in again,
+> now shows alone on Needs you, and Excel files open as a table per sheet.
 
 ## Contents
 

@@ -34,3 +34,28 @@ export function parseDelimited(text: string, sep: string): string[][] | null {
   if (recordStarted) { row.push(cell); rows.push(row); }
   return rows;
 }
+
+/** A workbook as the document reader gives it (docText.ts readSheets): each
+ *  sheet a "Sheet: <name>" line and its rows as tab-separated cells, sheets
+ *  apart by a blank line, a line break inside a cell written as U+2028. Each row is padded to the sheet's widest, so the
+ *  columns line up. Null when the text is not in that shape: the view then
+ *  shows it as it is. */
+export function parseSheets(text: string): Array<{ name: string; rows: string[][] }> | null {
+  const sheets: Array<{ name: string; rows: string[][] }> = [];
+  let current: { name: string; rows: string[][] } | null = null;
+  let blank = true;
+  for (const line of text.split('\n')) {
+    const head = blank ? /^Sheet: (.*)$/.exec(line) : null;
+    blank = line === '';
+    if (head) { current = { name: head[1], rows: [] }; sheets.push(current); continue; }
+    if (!current) return null;
+    // U+2028 is a line break inside a cell (docText.ts cellText).
+    if (line !== '') current.rows.push(line.split('\t').map((c) => c.replace(/\u2028/g, '\n')));
+  }
+  if (!sheets.length) return null;
+  for (const s of sheets) {
+    const width = Math.max(0, ...s.rows.map((r) => r.length));
+    for (const r of s.rows) while (r.length < width) r.push('');
+  }
+  return sheets;
+}
