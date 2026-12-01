@@ -18,10 +18,11 @@ import { integrationsClient, type IntegrationRecordView } from '@/integrations/r
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { InfoTip } from './InfoTip';
 import { SHOW_MAILBOXES } from '@shared/buildFeatures';
+import type { AccessSection } from '@shared/settingsPlaces';
 import { useResearchName } from '@/shell/research';
 import { fieldLabel } from './fieldText';
 
-type SectionKey = 'email' | 'connectors' | 'integrations' | 'schedules';
+type SectionKey = AccessSection;
 
 /**
  * What a team member may do without asking, and the jobs it runs on a clock
@@ -78,25 +79,32 @@ export function CapabilitiesTab({ agent }: { agent: Agent }) {
   const clearSchedulesRequest = useStore((s) => s.clearSchedulesRequest);
   const schedulesRef = useRef<HTMLDivElement>(null);
   const [scrollToSchedules, setScrollToSchedules] = useState(false);
-  // A member link in agent text opens Email the same way
-  // (settings-links-in-replies.md).
-  const emailRequest = useStore((s) => s.emailRequest);
-  const clearEmailRequest = useStore((s) => s.clearEmailRequest);
+  // A member link in agent text opens its section the same way: Email,
+  // Claude connectors, Integrations or On a schedule (settings-links-in-replies.md;
+  // owner, 2026-12-01). A link to the tab alone opens it as it is.
+  const accessRequest = useStore((s) => s.accessRequest);
+  const clearAccessRequest = useStore((s) => s.clearAccessRequest);
   const emailRef = useRef<HTMLDivElement>(null);
-  const [scrollToEmail, setScrollToEmail] = useState(false);
+  const connectorsRef = useRef<HTMLDivElement>(null);
+  const integrationsRef = useRef<HTMLDivElement>(null);
+  const [scrollToSection, setScrollToSection] = useState<AccessSection | null>(null);
   useEffect(() => {
-    if (!emailRequest || emailRequest.agentId !== agent.id) return;
-    clearEmailRequest();
-    setCollapsed((c) => ({ ...c, email: false }));
-    setScrollToEmail(true);
+    if (!accessRequest || accessRequest.agentId !== agent.id) return;
+    clearAccessRequest();
+    const section = accessRequest.section;
+    if (!section) return;
+    setCollapsed((c) => ({ ...c, [section]: false }));
+    setScrollToSection(section);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [emailRequest?.seq, agent.id]);
+  }, [accessRequest?.seq, agent.id]);
   useEffect(() => {
-    if (!scrollToEmail || !emailRef.current) return;
-    setScrollToEmail(false);
+    if (!scrollToSection) return;
+    const ref = { email: emailRef, connectors: connectorsRef, integrations: integrationsRef, schedules: schedulesRef }[scrollToSection];
+    if (!ref.current) return;
+    setScrollToSection(null);
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    emailRef.current.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
-    emailRef.current.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
+    ref.current.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+    ref.current.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
   });
   useEffect(() => {
     if (!schedulesRequest || schedulesRequest.agentId !== agent.id) return;
@@ -449,6 +457,7 @@ export function CapabilitiesTab({ agent }: { agent: Agent }) {
           )}
         </TriggerCard></div>}
 
+        <div ref={connectorsRef} data-connectors-group style={{ scrollMarginTop: 8 }}>
         <TriggerCard
           title={t('capabilities.connectors')}
           blurb={t('capabilities.connectorsBlurb', { name })}
@@ -496,6 +505,9 @@ export function CapabilitiesTab({ agent }: { agent: Agent }) {
           )}
         </TriggerCard>
 
+        </div>
+
+        <div ref={integrationsRef} data-integrations-group style={{ scrollMarginTop: 8 }}>
         <TriggerCard
           title={t('capabilities.integrations')}
           blurb={t('capabilities.integrationsBlurb', { name })}
@@ -541,6 +553,8 @@ export function CapabilitiesTab({ agent }: { agent: Agent }) {
             </div>
           </>)}
         </TriggerCard>
+
+        </div>
 
         <div ref={schedulesRef} data-schedules-group style={{ scrollMarginTop: 8 }}>
         <TriggerCard

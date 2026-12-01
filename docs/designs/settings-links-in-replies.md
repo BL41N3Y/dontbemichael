@@ -133,7 +133,8 @@ Michael says the mailbox is connected and who to give it to, with the button, bu
                     v           only our section and group names; not after another app's name
                  a settings chip (button) ──click──> openPlace(target)
                     settings/<section>[/<group>[/add]] ──> cth:open-settings { section, group, add }
-                    member/<agentId>/access/email      ──> close Settings, store.openAgentAccess(agentId, 'email')
+                    member/<agentId>/access[/<section>] ──> close Settings, store.openAgentAccess(agentId, section)
+                       section: email | connectors | integrations | schedules (unfolded, scrolled into view)
   Settings: section, then scroll to group anchor, unfold, highlight 2 s; "add" opens the dialog
 
   main: mail:save (new mailbox, not a fix) ──> tell Michael "mailbox added" + open dock questions
@@ -144,7 +145,9 @@ Michael says the mailbox is connected and who to give it to, with the button, bu
 
 - **One link form**, `dbm:` plus a place: `dbm:settings/<section>`,
   `dbm:settings/<section>/<group>`, `dbm:settings/connections/mailboxes/add`,
-  `dbm:member/<agentId>/access/email`. The shared table: sections General,
+  `dbm:member/<agentId>/access`, `dbm:member/<agentId>/access/<section>`
+  (email, connectors, integrations, schedules; owner 2026-12-01: "her Access
+  tab" for a connector had opened Settings, Agents). The shared table: sections General,
   Company profile, Prerequisites, Agents, Skills, Connections, Research &
   privacy, Memory & Knowledge (Voice is hidden in this build, SHOW_VOICE, so
   it is left out and its words stay words); groups with anchors: Connections,

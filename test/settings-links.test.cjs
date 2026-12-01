@@ -39,10 +39,14 @@ test('a dbm: link names only our own places; anything else is words', () => {
   assert.deepEqual(parsePlace('dbm:settings/connections/mailboxes/add'), { kind: 'settings', section: 'Connections', group: 'mailboxes', add: true });
   assert.deepEqual(parsePlace('DBM:settings/agents'), { kind: 'settings', section: 'Agents' });
   assert.deepEqual(parsePlace('dbm:member/nick/access/email'), { kind: 'member', agentId: 'nick', card: 'email' });
+  // The Access tab alone and each of its sections (owner, 2026-12-01: "her Access tab" for a connector opened Settings).
+  assert.deepEqual(parsePlace('dbm:member/pam/access'), { kind: 'member', agentId: 'pam', card: 'access' });
+  for (const section of ['connectors', 'integrations', 'schedules'])
+    assert.deepEqual(parsePlace(`dbm:member/pam/access/${section}`), { kind: 'member', agentId: 'pam', card: section }, section);
   for (const bad of ['dbm:settings/voice', 'dbm:settings/skills', 'dbm:settings/connections/slack', 'dbm:settings/agents/mailboxes', 'dbm:settings/connections/claude-connectors/add',
-    'dbm:settings/nope', 'dbm:member/../x/access/email', 'dbm:member/nick/access', 'dbm:elsewhere', 'https://example.com', '', null])
+    'dbm:settings/nope', 'dbm:member/../x/access/email', 'dbm:member/nick/access/billing', 'dbm:member/nick/access/connectors/x', 'dbm:elsewhere', 'https://example.com', '', null])
     assert.equal(parsePlace(bad), null, String(bad));
-  for (const href of ['dbm:settings/research-privacy', 'dbm:settings/connections/claude-connectors', 'dbm:settings/connections/mailboxes/add', 'dbm:member/oscar/access/email'])
+  for (const href of ['dbm:settings/research-privacy', 'dbm:settings/connections/claude-connectors', 'dbm:settings/connections/mailboxes/add', 'dbm:member/oscar/access/email', 'dbm:member/oscar/access', 'dbm:member/oscar/access/connectors'])
     assert.equal(placeHref(parsePlace(href)), href, 'round trip');
   assert.ok(!Object.values(PLACE_SECTIONS).includes('Voice'), 'there is no Voice section');
   assert.ok(!Object.values(PLACE_SECTIONS).includes('Skills'), 'Skills is hidden in this build');
@@ -225,11 +229,13 @@ test('wiring: a button opens Settings at the group or a member\'s Access tab at 
   assert.match(modal, /classList\.add\('cth-place-highlight'\)/);
   const mail = read('src/renderer/src/components/MailboxesSettings.tsx');
   assert.match(mail, /setOpen\(true\);\s+if \(focus\.add\) setDialog\(\{\}\);/);
-  assert.match(read('src/renderer/src/store/store.ts'), /ccTabRequest: \{ tab: 'capabilities', seq \},\s+\.\.\.personTab\('capabilities'\),\s+emailRequest:/);
+  assert.match(read('src/renderer/src/store/store.ts'), /ccTabRequest: \{ tab: 'capabilities', seq \},\s+\.\.\.personTab\('capabilities'\),\s+accessRequest: \{ agentId, \.\.\.\(section \? \{ section \} : \{\}\), seq:/);
   const caps = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  assert.match(caps, /setCollapsed\(\(c\) => \(\{ \.\.\.c, email: false \}\)\);/);
-  assert.match(caps, /<div ref=\{emailRef\} data-email-group/);
-  assert.match(read('src/renderer/src/markdown/PlaceChip.tsx'), /useStore\.getState\(\)\.openAgentEmail\(place\.agentId\)/);
+  assert.match(caps, /setCollapsed\(\(c\) => \(\{ \.\.\.c, \[section\]: false \}\)\);/, 'the linked section unfolds');
+  assert.match(caps, /const ref = \{ email: emailRef, connectors: connectorsRef, integrations: integrationsRef, schedules: schedulesRef \}\[scrollToSection\];/, 'and comes into view');
+  for (const g of ['email', 'connectors', 'integrations', 'schedules']) assert.match(caps, new RegExp(`<div ref=\\{${g}Ref\\} data-${g}-group`), g);
+  assert.match(read('src/renderer/src/markdown/PlaceChip.tsx'), /useStore\.getState\(\)\.openAgentAccess\(place\.agentId, place\.card === 'access' \? undefined : place\.card\)/);
+  assert.match(placeLinkRule(), /A member's Access tab is dbm:member\/<their id>\/access, and one section of it dbm:member\/<their id>\/access\/<section>, the sections email, connectors, integrations, schedules/, 'Michael is told every Access tab link');
   assert.match(read('src/renderer/src/components/FileChip.tsx'), /fileChip=\{paths\.length \? fileChip : undefined\} placeLinks folderTeam=\{team\} \/>/, 'agent text spots words; documents do not');
   for (const loc of ['en']) assert.ok(JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).markdown.openPlace.includes('{{place}}'), loc);
 });

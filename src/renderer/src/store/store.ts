@@ -3,6 +3,7 @@ import type { OfficeOpening } from '@/shell/clockingIn';
 import type { AccentColorName } from '@/design/tokens';
 import type { OfficeCharacterName } from '@/scene/office/cast';
 import type { StatusKind } from '@/components/PixelBadge';
+import type { AccessSection } from '@shared/settingsPlaces';
 import { moveOffRetiredEngine, type AgentProvider } from '@shared/agentProvider';
 import type { HireManifest } from '@shared/hire';
 import { ownValue } from '@shared/ownValue';
@@ -373,10 +374,10 @@ interface State {
   /** A person's Work tab: what their terminal shows. */
   openAgentWork: (agentId: string) => void;
   /** A member link in agent text (settings-links-in-replies.md): the member's
-   *  Access tab opens with Email unfolded and in view, once. */
-  openAgentEmail: (agentId: string) => void;
-  emailRequest: { agentId: string; seq: number } | null;
-  clearEmailRequest: () => void;
+   *  Access tab opens, with the linked section unfolded and in view, once. */
+  openAgentAccess: (agentId: string, section?: AccessSection) => void;
+  accessRequest: { agentId: string; section?: AccessSection; seq: number } | null;
+  clearAccessRequest: () => void;
   /** The task whose detail overlay is open (rendered app-wide over the office
    *  floor — the card content grows: contracts, deps, the human Q&A trail). */
   taskDetailId: string | null;
@@ -955,19 +956,19 @@ export const useStore = create<State>((set, get) => ({
     persistAgents(s.agents, agentId);
     return { selectedId: agentId, ccTabRequest: { tab: 'terminal', seq }, ...personTab('terminal'), rightColumn: 'person' as const, centerClaim: 'column' as const, columnMinimized: false, ...officeView(s.floorView) };
   })); },
-  openAgentEmail: (agentId) => { attemptLeave({ selectedId: agentId, rightColumn: 'person' }, () => set((s) => {
+  openAgentAccess: (agentId, section) => { attemptLeave({ selectedId: agentId, rightColumn: 'person' }, () => set((s) => {
     const seq = (s.ccTabRequest?.seq ?? 0) + 1;
     persistAgents(s.agents, agentId);
     return {
       selectedId: agentId,
       ccTabRequest: { tab: 'capabilities', seq },
       ...personTab('capabilities'),
-      emailRequest: { agentId, seq: (s.emailRequest?.seq ?? 0) + 1 },
+      accessRequest: { agentId, ...(section ? { section } : {}), seq: (s.accessRequest?.seq ?? 0) + 1 },
       rightColumn: 'person' as const, centerClaim: 'column' as const, columnMinimized: false, ...officeView(s.floorView)
     };
   })); },
-  emailRequest: null,
-  clearEmailRequest: () => set({ emailRequest: null }),
+  accessRequest: null,
+  clearAccessRequest: () => set({ accessRequest: null }),
   openAgentMemory: (agentId) => { attemptLeave({ selectedId: get().agents.find((a) => a.isGod)?.id ?? get().selectedId, rightColumn: 'person' }, () => set((s) => {
     const god = s.agents.find((a) => a.isGod);
     const seq = (s.ccTabRequest?.seq ?? 0) + 1;
