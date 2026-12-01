@@ -3051,9 +3051,11 @@ export class HiveManager {
 
   /** A message the app itself or the owner sends Research (a card reminder,
    *  an owner answer, a house rule note): it passes the same trust layer, in
-   *  the background, before Research sees it (ship review D2.1). */
-  private queueForResearch(msg: HiveMessage, upkeep = false): void {
-    const fromAgent = msg.from !== RESEARCH_ID && !!this.registry().agents[msg.from];
+   *  the background, before Research sees it (ship review D2.1). Whether a
+   *  teammate sent it is decided when it was sent: a recheck passes that on,
+   *  so it holds if the teammate is removed meanwhile. */
+  private queueForResearch(msg: HiveMessage, upkeep = false, sentByTeammate?: boolean): void {
+    const fromAgent = sentByTeammate ?? (msg.from !== RESEARCH_ID && !!this.registry().agents[msg.from]);
     // A teammate hears why its own message was refused, and Michael hears of
     // every refusal, the owner's and the app's too, so nothing sent to
     // Research vanishes and he can tell the owner what was stopped (owner,
@@ -3154,7 +3156,7 @@ export class HiveManager {
         }
         if (outcome === 'keep') return;
         this.researchPending(msg, false);
-        if (outcome === 'recheck') this.queueForResearch(msg, upkeep);
+        if (outcome === 'recheck') this.queueForResearch(msg, upkeep, fromAgent);
       };
       settle();
     }, () => {
@@ -3168,7 +3170,7 @@ export class HiveManager {
       try {
         // The owner changed what stays private meanwhile: checked again under
         // the new settings, as a check that answered is (ship review 2026-10-17).
-        if (this.researchOn() && this.policyOf(layer) !== policy) { this.queueForResearch(msg, upkeep); return; }
+        if (this.researchOn() && this.policyOf(layer) !== policy) { this.queueForResearch(msg, upkeep, fromAgent); return; }
         if (!this.researchOn()) refuse(REFUSAL_OFF, 'research-off');
         else { refuse(REFUSAL_CHECK_FAILED, 'failed'); held('failed'); }
       } catch { /* logged above */ }
