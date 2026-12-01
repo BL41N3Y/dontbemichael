@@ -53,7 +53,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
       <BusinessMenu />
       <ViewTabs />
       <div style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-        <ClockPill />
+        <OpeningStatus />
         <CloseOfficeButton />
         <span className="cth-titlebar-nodrag" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <UpdateBadge />
@@ -213,61 +213,37 @@ const countBubble: CSSProperties = {
   fontFamily: 'var(--cth-font-mono)', fontSize: 10.5, fontWeight: 600, lineHeight: 1
 };
 
-/* ── Clock pill (DESIGN.md 7.3) ────────────────────────────────────────────── */
+/* ── Opening status (DESIGN.md 7.3) ───────────────────────────────────────── */
 
 /**
- * The time, and whether the office is open. Office hours are not a setting in
- * this app, so the pill never claims a closing time; it opens Michael's Office
- * schedule. Close office sits beside it as its own button: a business owner
- * could not find it inside the pill's menu (owner, 2026-12-01).
+ * While the office opens, the top bar says so and counts who is in, on every
+ * view (design review 1A). Once everyone is in it is gone: a clock saying
+ * "Office open" told the owner nothing, and its Office schedule was hard to
+ * find there (owner, 2026-12-01); the bottom bar's Next chip opens it.
  */
-export function ClockPill() {
+export function OpeningStatus() {
   const { t } = useTranslation();
-  const [now, setNow] = useState(() => new Date());
-  // While the office opens, the pill says so and counts who is in, on every
-  // view (DESIGN.md 7.3, design review 1A); "Office open" once all are in or
-  // at the cap.
   const opening = useStore((s) => s.opening.kind === 'opening');
   const total = useStore((s) => s.agents.length);
   const out = useStore((s) => stillOut(s.agents, ACTION_CLOCKING_IN).length);
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const openSchedule = () => {
-    const god = useStore.getState().agents.find((a) => a.isGod);
-    if (god) useStore.getState().select(god.id);
-    useStore.getState().requestCommandCenterTab('triggers');
-  };
-
+  if (!opening) return null;
   return (
-    <button
-      className="cth-titlebar-nodrag cth-tip"
-      onClick={openSchedule}
-      data-tip={t('shell.officeSchedule')}
-      aria-label={t('shell.officeSchedule')}
+    <span
+      role="status"
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 8, height: 32, padding: '0 12px',
-        border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: 'pointer',
-        background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line)',
+        borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line)',
         fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, color: 'var(--cth-ink-2)'
       }}
     >
-      <span style={opening
-        ? { width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-indigo)', boxShadow: '0 0 0 3px var(--cth-indigo-soft)', animation: 'cth-pulse 1.6s ease-in-out infinite' }
-        : { width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-green)', boxShadow: '0 0 0 3px var(--cth-green-soft)' }} />
-      <span style={{ fontFamily: 'var(--cth-font-mono)', fontWeight: 600, color: 'var(--cth-ink)' }}>
-        {now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-      </span>
-      <span>{opening ? t('shell.opening') : t('shell.officeOpen')}</span>
-      {opening && total > 0 && <span style={{ fontFamily: 'var(--cth-font-mono)' }}>{t('shell.openingCount', { count: total - out, total })}</span>}
-    </button>
+      <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-indigo)', boxShadow: '0 0 0 3px var(--cth-indigo-soft)', animation: 'cth-pulse 1.6s ease-in-out infinite' }} />
+      <span>{t('shell.opening')}</span>
+      {total > 0 && <span style={{ fontFamily: 'var(--cth-font-mono)' }}>{t('shell.openingCount', { count: total - out, total })}</span>}
+    </span>
   );
 }
 
-/** Close office, in plain sight beside the clock: the same path as Cmd-Q and
+/** Close office, in plain sight in the top bar: the same path as Cmd-Q and
  *  the app menu's Close Office (closing time while terminals run, a plain quit
  *  when none do; window.close() left the app windowless in the Dock). */
 export function CloseOfficeButton() {

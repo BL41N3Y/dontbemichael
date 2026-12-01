@@ -135,13 +135,15 @@ test('the card: one shared look for the opening and Michael\'s start, colored, c
   assert.match(read('src/renderer/src/design/global.css'), /@keyframes cth-opening-out \{ to \{ opacity: 0; \} \}/);
 });
 
-test('the clock pill says Opening and the count while the office opens', () => {
-  // Value: protects=design review 1A, the top bar agrees with the floor on every view; fails_when=the pill keeps saying Office open, or counts differently from the card; why_new=new pill state; seam=source pins
+test('the top bar says Opening and the count while the office opens, and nothing once it is open', () => {
+  // Value: protects=design review 1A, the top bar agrees with the floor on every view; fails_when=the status stays after opening, or counts differently from the card; why_new=new pill state, then the clock pill went (owner, 2026-12-01); seam=source pins
   const bar = read('src/renderer/src/shell/TopBar.tsx');
   assert.match(bar, /const opening = useStore\(\(s\) => s\.opening\.kind === 'opening'\);/);
   assert.match(bar, /const out = useStore\(\(s\) => stillOut\(s\.agents, ACTION_CLOCKING_IN\)\.length\);/);
-  assert.match(bar, /\{opening \? t\('shell\.opening'\) : t\('shell\.officeOpen'\)\}/);
+  assert.match(bar, /if \(!opening\) return null;/);
+  assert.match(bar, /<span>\{t\('shell\.opening'\)\}<\/span>/);
   assert.match(bar, /t\('shell\.openingCount', \{ count: total - out, total \}\)/);
+  assert.doesNotMatch(bar, /shell\.officeOpen/);
 });
 
 test('Michael\'s start line comes from the language files', () => {
