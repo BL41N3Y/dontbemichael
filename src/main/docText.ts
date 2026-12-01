@@ -439,7 +439,7 @@ function sheetRows(xml: string, shared: string[]): string[] {
     // `<c\b` does not match `<col` or `<cols`: the letter after `c` breaks the boundary.
     for (const c of row[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const col = columnIndex(attr(c[1], 'r'));
-      const value = cellValue(attr(c[1], 't'), c[2] ?? '', shared);
+      const value = cellText(cellValue(attr(c[1], 't'), c[2] ?? '', shared));
       if (col === null) cells.push(value);
       else cells[col] = value;
     }
@@ -447,6 +447,15 @@ function sheetRows(xml: string, shared: string[]): string[] {
     if (line.trim()) rows.push(line.replace(/\t+$/, ''));
   }
   return rows;
+}
+
+/** A cell's text on one line of its row: a line break in the cell (Alt Enter,
+ *  common in a CRM's notes) becomes U+2028, the Unicode line separator, and a
+ *  tab a space. A raw break would start a new row and shift every later cell
+ *  a column (pre-landing review, 2026-12-01); the file tab turns U+2028 back
+ *  into a break inside the cell (delimited.ts parseSheets). */
+function cellText(v: string): string {
+  return v.replace(/\r\n|\r|\n/g, '\u2028').replace(/\t/g, ' ');
 }
 
 function cellValue(type: string | null, inner: string, shared: string[]): string {

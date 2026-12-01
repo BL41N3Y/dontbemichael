@@ -37,7 +37,7 @@ export function parseDelimited(text: string, sep: string): string[][] | null {
 
 /** A workbook as the document reader gives it (docText.ts readSheets): each
  *  sheet a "Sheet: <name>" line and its rows as tab-separated cells, sheets
- *  apart by a blank line. Each row is padded to the sheet's widest, so the
+ *  apart by a blank line, a line break inside a cell written as U+2028. Each row is padded to the sheet's widest, so the
  *  columns line up. Null when the text is not in that shape: the view then
  *  shows it as it is. */
 export function parseSheets(text: string): Array<{ name: string; rows: string[][] }> | null {
@@ -49,7 +49,8 @@ export function parseSheets(text: string): Array<{ name: string; rows: string[][
     blank = line === '';
     if (head) { current = { name: head[1], rows: [] }; sheets.push(current); continue; }
     if (!current) return null;
-    if (line !== '') current.rows.push(line.split('\t'));
+    // U+2028 is a line break inside a cell (docText.ts cellText).
+    if (line !== '') current.rows.push(line.split('\t').map((c) => c.replace(/\u2028/g, '\n')));
   }
   if (!sheets.length) return null;
   for (const s of sheets) {

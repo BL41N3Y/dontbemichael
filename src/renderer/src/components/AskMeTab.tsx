@@ -92,7 +92,7 @@ export function AskMeTab() {
   const agents = useStore((s) => s.agents);
   const restorable = useStore((s) => s.restorableAgents);
   // One shared read with the pill, the strip and the chips (D3, eng R4).
-  const { tasks, requests: scheduleRequests, researchKept, offers, proposals, githubHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, update, updateLater, cliUpdate, cliUpdateLater, caseStudyWaiting, count: needsCount } = useNeedsYou();
+  const { tasks, requests: scheduleRequests, researchKept, offers, proposals, githubHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, update, updateLater, cliUpdate, cliUpdateLater, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
   // Michael's team upgrade card (docs/designs/team-upgrade-card.md) keeps All clear away too.
   const cliShown = cliUpdateToastVisible(cliUpdate, cliUpdateLater);
   // Michael's card for a new version (UpdateCard) keeps All clear away too.
@@ -113,7 +113,9 @@ export function AskMeTab() {
   const [showRest, setShowRest] = useState(false);
   useEffect(() => { if (!blockers) setShowRest(false); }, [blockers]);
   const restFolded = blockers > 0 && !showRest;
-  const restCount = Math.max(0, needsCount - blockers);
+  // Notices fold with the asks, so the line counts them too: otherwise a
+  // notice alone behind a blocker had no line and no way to show it.
+  const restCount = Math.max(0, needsCount - blockers) + noticeCount;
   const onBreak = !!useOfficeBreak();
   // The office opening (the team clocking in) or closing (closing time): the
   // asks are read only until it is open (askLock below).

@@ -296,6 +296,9 @@ test('an Excel workbook shows as a table per sheet, long cells wrapping, and cop
   assert.deepEqual(parseSheets('Sheet: Prices\nItem\tPrice\nSheet: not a heading\t1'), [
     { name: 'Prices', rows: [['Item', 'Price'], ['Sheet: not a heading', '1']] }
   ], 'a cell that starts like a heading, inside a sheet, stays a row');
+  assert.deepEqual(parseSheets('Sheet: CRM\nClient\tNotes\tStage\nRosie\tCalled Monday\u2028Follow up Friday\tClient'), [
+    { name: 'CRM', rows: [['Client', 'Notes', 'Stage'], ['Rosie', 'Called Monday\nFollow up Friday', 'Client']] }
+  ], 'a line break inside a cell (U+2028 from the reader) stays in its cell');
 
   const view = read('src/renderer/src/components/FileTabView.tsx');
   assert.match(view, /\} else if \(read\.kind === 'sheet'\) \{[\s\S]*?<CsvTable rows=\{x\.rows\} wrap \/>/);
