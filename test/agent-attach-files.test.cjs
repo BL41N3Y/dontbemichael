@@ -205,7 +205,8 @@ test('the approvals store: copies live while an email may still go, the owner ma
   s.cancel({ id: q.id }, 'grant ended');
   assert.deepEqual(live.at(-1), [], 'cancelled: freed');
   const r = s.file({ agentId: 'pam', mailbox: 'ceo', to: 'a@b.com', subject: 'Three', body: 'x', files: { ...PFILES, key: 'cccccccccccccccccc' } });
-  s.decide(r.id, 'changes', {}, 'Add March');
+  s.decide(r.id, 'changes', { files: [1] }, 'Add March');
+  assert.match(msgs.at(-1).body, /took this file off the email: "a\.pdf"\. Leave it off unless the note says otherwise\./, 'a file taken off before Ask for changes stays off');
   assert.deepEqual(liveFileKeys([s.get(r.id)]), [], 'changes asked: freed');
   assert.equal(heldFileBytes([s.get(r.id)], 'pam'), 0);
   assert.equal(approvedFiles({ files: PFILES, approved: { subject: 's', body: 'b' } }).length, 2, 'none taken off: all go');
