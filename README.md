@@ -41,8 +41,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.4.8: Close office in the top bar.** A stop only you can fix, such as signing in again,
-> now shows alone on Needs you, and Excel files open as a table per sheet.
+> **New in 0.4.9: Ask for changes keeps your edits.** Wording you change on an email card now goes
+> back to the team member with your note, and the new draft keeps it.
 
 ## Contents
 

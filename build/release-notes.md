@@ -1,5 +1,3 @@
-- **Close office: a button in the top bar.**
-- Needs you shows a sign in or setup stop alone.
-- Excel files open as a table per sheet.
-- Send buttons name who gets your answer.
-- Get Michael ready finds Claude and never hangs.
+- **Ask for changes keeps your edits on an email.**
+- Your wording goes back word for word with the note.
+- Files you took off stay off.

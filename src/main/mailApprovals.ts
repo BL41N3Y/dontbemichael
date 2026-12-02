@@ -400,12 +400,19 @@ export class MailApprovals implements ProposalStore {
     }
     const subject = typeof edit.subject === 'string' && edit.subject.trim() ? edit.subject.slice(0, SUBJECT_MAX) : p.subject;
     const body = typeof edit.body === 'string' && edit.body.trim() ? edit.body.slice(0, BODY_MAX) : p.body;
-    const edits = decision === 'approve' ? describeEdits({ subject: p.subject, body: p.body }, { subject, body }) : '';
+    // Approve and Ask for changes both keep what the owner edited on the
+    // card: with changes, the member starts its new version from it.
+    const edits = decision !== 'decline' ? describeEdits({ subject: p.subject, body: p.body }, { subject, body }) : '';
+    // A field the owner cleared before Ask for changes is said so, never
+    // passed off as the draft kept word for word (pre-landing review).
+    const cleared = decision === 'changes'
+      ? (['subject', 'body'] as const).filter((k) => typeof edit[k] === 'string' && !(edit[k] as string).trim())
+      : [];
     // The files the owner left on the card, by position; any other list is
     // refused rather than read generously.
     const items = p.files?.items ?? [];
     let keptFiles: number[] | undefined;
-    if (decision === 'approve' && edit.files !== undefined && items.length) {
+    if (decision !== 'decline' && edit.files !== undefined && items.length) {
       const raw = edit.files;
       if (!Array.isArray(raw) || raw.some((n) => !Number.isInteger(n) || n < 0 || n >= items.length) || new Set(raw).size !== raw.length) {
         return { ok: false, error: 'files not understood' };
@@ -428,10 +435,10 @@ export class MailApprovals implements ProposalStore {
       ...(standing ? { standingId: standing.id } : {})
     };
     this.save({ proposals: list.map((x) => (x.id === id ? next : x)), ...(standing ? { standing: [...this.load().standing, standing] } : {}) });
-    const msg = decisionMessage(p, decision, edits, note, standing, removed);
+    const msg = decisionMessage(p, decision, edits, note, standing, removed, edits || cleared.length ? { subject, body, cleared } : undefined);
     try { this.deps.send({ to: p.agentId, ...msg }); } catch (e) { console.error('[mail] approval message:', e); }
     try { this.deps.onDecision?.(p.agentId, decision === 'approve' ? (edits ? 'approve-edited' : 'approve') : decision === 'changes' ? 'changes' : 'decline'); } catch { /* best-effort */ }
-    const line = memoryLine(p, decision, edits, note, this.today());
+    const line = memoryLine(p, decision, edits, note, this.today(), cleared);
     if (line) { try { this.deps.remember(p.agentId, line, `you decided proposal ${p.id} on Needs you, ${this.today()}`); } catch { /* the decision stands */ } }
     if (standing) { try { this.deps.remember(p.agentId, standingMemoryLine(standing, true, this.today()), `you granted standing approval ${standing.id} on Needs you, ${this.today()}`); } catch { /* the approval stands */ } }
     return { ok: true };

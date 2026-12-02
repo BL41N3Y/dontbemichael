@@ -127,6 +127,33 @@ test('ask for changes needs a note, and don\'t send stops it; both reach the age
   assert.equal(out.sends.length, 0);
 });
 
+test('ask for changes carries the wording the owner edited on the card, word for word, with the note', async (t) => {
+  // Value: protects=the owner's edits on the card survive Ask for changes; fails_when=only the note reaches the member and the new draft comes back without the owner's wording; why_new=a business owner edited an email and asked for a different attachment, and the edits were lost (2026-12-01); seam=none
+  const { approvals, call, out, cleanup } = setup();
+  t.after(cleanup);
+  const a = (await call('pam', 'propose', { mailbox: 'ceo', to: 'rupesh@client.com', subject: 'Your policy', body: 'Hi Rupesh,\nHere is the summary.\nThanks' })).body.proposal;
+  assert.deepEqual(approvals.decide(a, 'changes', { subject: 'Your policy options', body: 'Hi Rupesh,\nHere is the summary, with the critical illness rider.\nThanks' }, 'Attach the IUL illustration instead'), { ok: true });
+  const msg = out.messages.at(-1).body;
+  assert.match(msg, /Attach the IUL illustration instead/);
+  assert.match(msg, /keep it word for word, and change only what the note asks/);
+  assert.match(msg, /Subject: Your policy options\nBody:\nHi Rupesh,\nHere is the summary, with the critical illness rider\.\nThanks/, 'the whole edited email');
+  assert.match(out.memory.at(-1)[1], /asking for changes to .*Attach the IUL illustration instead\. They had edited it first: Subject: "Your policy" became "Your policy options"/);
+  assert.equal(approvals.get(a).approved, undefined, 'nothing is approved by asking for changes');
+
+  const b = (await call('pam', 'propose', { mailbox: 'ceo', to: 'a@b.com', subject: 'Plain', body: 'x' })).body.proposal;
+  approvals.decide(b, 'changes', { subject: 'Plain', body: 'x' }, 'Shorter');
+  assert.doesNotMatch(out.messages.at(-1).body, /word for word/, 'no edits: the note alone, as before');
+
+  // A body the owner cleared is said so, never passed off as the draft to keep.
+  const c = (await call('pam', 'propose', { mailbox: 'ceo', to: 'a@b.com', subject: 'Old', body: 'Old wording' })).body.proposal;
+  assert.deepEqual(approvals.decide(c, 'changes', { subject: 'New subject', body: '  ' }, 'Start over, much shorter'), { ok: true });
+  const cleared = out.messages.at(-1).body;
+  assert.match(cleared, /Subject: New subject\nBody:\n\(the owner cleared this on the card: write it anew as the note asks\)/);
+  assert.doesNotMatch(cleared, /Old wording/, 'the cleared draft is not handed back to keep');
+  assert.match(out.memory.at(-1)[1], /They cleared the body\n$/);
+  assert.match(read('src/renderer/src/components/MailProposalCards.tsx'), /decideMailProposal\(p\.id, decision, decision !== 'decline' \? \{ subject, body, \.\.\.left \} : \{\}/, 'the card sends its text with Ask for changes');
+});
+
 test('one card per email, old decisions are dropped after a week, and Michael hears of an approved email left unsent', async (t) => {
   // Value: protects=a re-proposal replaces its waiting card, storage stays bounded, an approval never strands; fails_when=duplicates pile up, decided proposals live forever, or Michael is told twice; why_new=new store; seam=clock
   let now = 1_000_000;

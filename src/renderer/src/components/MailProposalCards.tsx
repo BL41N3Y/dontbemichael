@@ -99,7 +99,10 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
       const standing = decision === 'approve' && standOn && kind.trim() ? kind : undefined;
       // The files left on it go only when the owner took some off.
       const left = files.length && kept.length < files.length ? { files: kept } : {};
-      const res = await window.cth.decideMailProposal(p.id, decision, decision === 'approve' ? { subject, body, ...left } : {}, decision === 'changes' ? note : undefined, standing);
+      // Ask for changes carries the card as the owner left it too: wording
+      // edited on the card was lost when only the note went (a business
+      // owner, 2026-12-01).
+      const res = await window.cth.decideMailProposal(p.id, decision, decision !== 'decline' ? { subject, body, ...left } : {}, decision === 'changes' ? note : undefined, standing);
       if (!res.ok) setFailed(true);
     } catch {
       setFailed(true);

@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.4.9] (2026-12-02)
+
+### Fixed
+- **Ask for changes keeps the wording you edited on an email card.** Only the note reached the team member before, so a new draft came back with the right attachment but without your edits. Now the email as you left it goes with the note, and the team member starts from your wording, word for word, changing only what the note asks; your edits also go into its memory notes. A file you took off stays off unless the note says otherwise, and a subject or body you cleared is written anew as the note asks.
+
 ## [0.4.8] (2026-12-01)
 
 ### Added
