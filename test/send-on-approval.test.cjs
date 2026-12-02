@@ -143,6 +143,14 @@ test('ask for changes carries the wording the owner edited on the card, word for
   const b = (await call('pam', 'propose', { mailbox: 'ceo', to: 'a@b.com', subject: 'Plain', body: 'x' })).body.proposal;
   approvals.decide(b, 'changes', { subject: 'Plain', body: 'x' }, 'Shorter');
   assert.doesNotMatch(out.messages.at(-1).body, /word for word/, 'no edits: the note alone, as before');
+
+  // A body the owner cleared is said so, never passed off as the draft to keep.
+  const c = (await call('pam', 'propose', { mailbox: 'ceo', to: 'a@b.com', subject: 'Old', body: 'Old wording' })).body.proposal;
+  assert.deepEqual(approvals.decide(c, 'changes', { subject: 'New subject', body: '  ' }, 'Start over, much shorter'), { ok: true });
+  const cleared = out.messages.at(-1).body;
+  assert.match(cleared, /Subject: New subject\nBody:\n\(the owner cleared this on the card: write it anew as the note asks\)/);
+  assert.doesNotMatch(cleared, /Old wording/, 'the cleared draft is not handed back to keep');
+  assert.match(out.memory.at(-1)[1], /They cleared the body\n$/);
   assert.match(read('src/renderer/src/components/MailProposalCards.tsx'), /decideMailProposal\(p\.id, decision, decision !== 'decline' \? \{ subject, body, \.\.\.left \} : \{\}/, 'the card sends its text with Ask for changes');
 });
 

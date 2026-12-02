@@ -244,9 +244,12 @@ export function describeEdits(before: { subject: string; body: string }, after: 
 
 const quote = (s: string): string => `"${s.replace(/\s+/g, ' ').trim().slice(0, 120)}"`;
 
+/** Said in place of a field the owner cleared before Ask for changes. */
+const CLEARED = '(the owner cleared this on the card: write it anew as the note asks)';
+
 /** The message the agent gets for the owner's decision. Approve and Ask for
  *  changes need the agent to act, so they are requests. */
-export function decisionMessage(p: MailProposal, decision: ProposalDecision, edits: string, note: string, standing?: StandingApproval, removed: string[] = [], edited?: { subject: string; body: string }): { act: 'request' | 'inform'; subject: string; body: string } {
+export function decisionMessage(p: MailProposal, decision: ProposalDecision, edits: string, note: string, standing?: StandingApproval, removed: string[] = [], edited?: { subject: string; body: string; cleared?: readonly ('subject' | 'body')[] }): { act: 'request' | 'inform'; subject: string; body: string } {
   const about = `your email to ${p.to.slice(0, 200)}, ${quote(p.subject)}`;
   // Fixed subjects: message subjects are written to the office log, which is
   // committed to git, so the email's own subject stays in the body (D14).
@@ -273,9 +276,9 @@ export function decisionMessage(p: MailProposal, decision: ProposalDecision, edi
         // only the note went, 2026-12-01).
         ...(edited ? [
           'The owner also edited the email on the card. Start your new version from the owner\'s wording below, keep it word for word, and change only what the note asks:',
-          `Subject: ${edited.subject}`,
+          `Subject: ${edited.cleared?.includes('subject') ? CLEARED : edited.subject}`,
           'Body:',
-          edited.body
+          edited.cleared?.includes('body') ? CLEARED : edited.body
         ] : []),
         ...(removed.length ? [`The owner took ${removed.length === 1 ? 'this file' : 'these files'} off the email: ${removed.map((n) => quote(n)).join(', ')}. Leave ${removed.length === 1 ? 'it' : 'them'} off unless the note says otherwise.`] : []),
         `Write a new version and propose it again. Nothing was sent. The note${edited ? ' and the owner\'s edits are' : ' is'} in your memory notes.`
@@ -292,7 +295,7 @@ export function decisionMessage(p: MailProposal, decision: ProposalDecision, edi
 /** The line kept in the agent's memory notes, so it learns how the owner
  *  wants mail written and which kinds they approve as they are. Null when
  *  there is nothing to learn. */
-export function memoryLine(p: MailProposal, decision: ProposalDecision, edits: string, note: string, today: string): string | null {
+export function memoryLine(p: MailProposal, decision: ProposalDecision, edits: string, note: string, today: string, cleared: readonly ('subject' | 'body')[] = []): string | null {
   const one = (s: string): string => s.replace(/\s+/g, ' ').trim();
   // Memory notes are committed with the office, so the recipient is named by
   // domain only; the subject and the owner's edits carry the lesson (ship D6).
@@ -300,7 +303,7 @@ export function memoryLine(p: MailProposal, decision: ProposalDecision, edits: s
   // A plain approval is noted too, so the agent can see which kinds the owner
   // always approves unchanged and offer to send them without asking.
   if (decision === 'approve') return edits ? `- From the owner (${today}), approving ${what} after editing it: ${one(edits)}\n` : `- From the owner (${today}): approved ${what} unchanged.\n`;
-  if (decision === 'changes') return `- From the owner (${today}), asking for changes to ${what}: ${one(note) || '(no note)'}${edits ? `. They had edited it first: ${one(edits)}` : ''}\n`;
+  if (decision === 'changes') return `- From the owner (${today}), asking for changes to ${what}: ${one(note) || '(no note)'}${edits ? `. They had edited it first: ${one(edits)}` : ''}${cleared.length ? `. They cleared the ${cleared.join(' and ')}` : ''}\n`;
   return `- From the owner (${today}): do not send ${what}.${note ? ` ${one(note)}` : ''}\n`;
 }
 
