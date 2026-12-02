@@ -352,6 +352,11 @@ moving, and brings you only the decisions that need you.
 
 ## Part 2: Every change, release by release
 
+### 0.4.9 (2026-12-02)
+- Ask for changes on an email card sends the email as the owner left it with the note: the team
+  member keeps the owner's wording word for word, files taken off stay off, and a cleared subject
+  or body is written anew as the note asks.
+
 ### 0.4.8 (2026-12-01)
 - Close office is a button in the top bar (closing time, or a plain quit when nobody works). The
   Office open pill is gone; the top bar says Opening while the team clocks in, and the bottom bar's

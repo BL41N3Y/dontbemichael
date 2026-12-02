@@ -1,14 +1,12 @@
-# Don't Be Michael v0.4.8
+# Don't Be Michael v0.4.9
 
 **An AI office for your small business.** Pick your kind of business, pick your team, and Michael, your office manager, runs the floor while you run the business.
 
-## What's new in 0.4.8
+## What's new in 0.4.9
 
-- **Close office is a button in the top bar,** next to Report a problem. The clock pill is gone; the bottom bar's Next chip opens the Office schedule.
-- **A stop only you can fix shows alone on Needs you,** such as signing in again, with one line for the cards waiting behind it.
-- **Excel files open as a table per sheet,** with long notes wrapping inside their column.
-- **Send buttons name who gets your answer,** such as Send option 1 to Nick, so an answer never reads like an email to a customer.
-- **Get Michael ready finds Claude Code,** even installed through nvm, asdf, bun, pnpm or fnm, and shows Install when nothing is installing.
+- **Ask for changes keeps your edits.** Wording you change on an email card goes back to the team member with your note, and the new draft keeps it word for word.
+- **Files you took off stay off,** unless your note says otherwise.
+- **A part you cleared is written anew,** as your note asks, instead of coming back as the old draft.
 
 Every feature, release by release: [docs/FEATURES.md](https://github.com/agentvivekkumar/dontbemichael/blob/main/docs/FEATURES.md)
 
@@ -16,15 +14,15 @@ Every feature, release by release: [docs/FEATURES.md](https://github.com/agentvi
 
 | Platform | Download |
 |---|---|
-| Mac (Apple Silicon and Intel) | [`Dont-Be-Michael-0.4.8-mac-universal.dmg`](https://github.com/agentvivekkumar/dontbemichael/releases/latest/download/Dont-Be-Michael-0.4.8-mac-universal.dmg) |
+| Mac (Apple Silicon and Intel) | [`Dont-Be-Michael-0.4.9-mac-universal.dmg`](https://github.com/agentvivekkumar/dontbemichael/releases/latest/download/Dont-Be-Michael-0.4.9-mac-universal.dmg) |
 
 <!-- windows -->
-**Windows 11 (x64):** [`Dont-Be-Michael-0.4.8-win-x64-setup.exe`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.4.8/Dont-Be-Michael-0.4.8-win-x64-setup.exe). ARM PCs aren't supported. This build is not yet signed with a Microsoft certificate: when Windows says **Windows protected your PC**, click **More info**, then **Run anyway**.
+**Windows 11 (x64):** [`Dont-Be-Michael-0.4.9-win-x64-setup.exe`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.4.9/Dont-Be-Michael-0.4.9-win-x64-setup.exe). ARM PCs aren't supported. This build is not yet signed with a Microsoft certificate: when Windows says **Windows protected your PC**, click **More info**, then **Run anyway**.
 <!-- /windows -->
 
 Linux will follow.
 
-[Source code (zip)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.4.8.zip) · [Source code (tar.gz)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.4.8.tar.gz)
+[Source code (zip)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.4.9.zip) · [Source code (tar.gz)](https://github.com/agentvivekkumar/dontbemichael/archive/refs/tags/v0.4.9.tar.gz)
 
 ## Installing on your Mac
 
