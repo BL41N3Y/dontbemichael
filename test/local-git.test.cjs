@@ -300,3 +300,30 @@ test('git runs with an empty config file of the app, never the null device, and 
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'localGit.ts'), 'utf8');
   assert.doesNotMatch(src, /devNull/);
 });
+
+test('before setup the git check runs from a folder it cannot write, and never throws (issue 758)', { ...gitOnly, ...posixOnly('a read only folder') }, async (t) => {
+  // From Finder the app starts in "/": git's empty hooks folder and config
+  // must not be made there, or the check throws ENOENT at every first launch.
+  const stuck = fs.mkdtempSync(path.join(os.tmpdir(), 'md-nowrite-'));
+  fs.chmodSync(stuck, 0o500);
+  const was = process.cwd();
+  process.chdir(stuck);
+  t.after(() => { process.chdir(was); fs.chmodSync(stuck, 0o700); fs.rmSync(stuck, { recursive: true, force: true }); });
+  const lg = new LocalGit({ home: () => null, privateDir: () => null, token: () => undefined, cap: () => ({ repos: [] }), memberCwd: () => undefined, visibility: () => undefined, held: null });
+  assert.match(await lg.version(), /^git version /);
+  assert.equal(lg.hasGit(), true);
+  assert.deepEqual(fs.readdirSync(stuck), [], 'nothing is made in the folder the app started in');
+});
+
+test('git that could not be prepared is not taken as git missing', gitOnly, async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'md-localgit-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const blocker = path.join(root, 'a-file');
+  fs.writeFileSync(blocker, '');
+  let priv = path.join(blocker, 'private'); // under a file: no folder can be made
+  const lg = new LocalGit({ home: () => null, privateDir: () => priv, token: () => undefined, cap: () => ({ repos: [] }), memberCwd: () => undefined, visibility: () => undefined, held: null });
+  assert.equal(await lg.version(), null, 'no answer, and no throw');
+  assert.equal(lg.hasGit(), false);
+  priv = path.join(root, 'private');
+  assert.match(await lg.version(), /^git version /, 'asked again without being told to, since the first try said nothing about git');
+});

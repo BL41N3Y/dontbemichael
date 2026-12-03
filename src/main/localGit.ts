@@ -16,7 +16,8 @@
 
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { closeSync, constants as fsc, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants as fsc, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { cleanGitHubCapability, normalizeRepo, type GitHubCapability, type RepoVisibility } from '../shared/github';
 import {
@@ -47,12 +48,14 @@ export interface LocalGitDeps {
 
 export interface GitAnswer { ok: boolean; text: string }
 
-interface RunResult { code: number; stdout: string; stderr: string }
+/** notRun: git never started (its folders could not be made), so the answer says nothing about git. */
+interface RunResult { code: number; stdout: string; stderr: string; notRun?: boolean }
 
 const isWin = process.platform === 'win32';
 
 export class LocalGit {
   private versionSeen: string | null | undefined;
+  private tempScratch: string | undefined;
   /** One operation per repo at a time: two pushes never race in one quarantine. */
   private chains = new Map<string, Promise<unknown>>();
 
@@ -90,9 +93,19 @@ export class LocalGit {
     return join(p, 'git-held', o, `${n}.git`);
   }
 
+  /** Where git's empty hooks folder and config live: the office's private
+   *  folder, or before setup a folder of this run's own in the temp folder.
+   *  Never the folder the app started in: from Finder that is "/", which
+   *  cannot be written (issue 758). */
+  private scratchDir(): string {
+    const p = this.deps.privateDir() ?? this.deps.home();
+    if (p) return p;
+    this.tempScratch ??= mkdtempSync(join(tmpdir(), 'dbm-git-'));
+    return this.tempScratch;
+  }
+
   private emptyHooks(): string {
-    const p = this.deps.privateDir() ?? this.deps.home() ?? '.';
-    const d = join(p, 'git-no-hooks');
+    const d = join(this.scratchDir(), 'git-no-hooks');
     mkdirSync(d, { recursive: true });
     return d;
   }
@@ -101,7 +114,7 @@ export class LocalGit {
    *  Windows cannot open \\.\nul as a config file ("unable to access"). Kept
    *  empty: anything written there is cleared before the next command. */
   private emptyConfig(): string {
-    const p = this.deps.privateDir() ?? this.deps.home() ?? '.';
+    const p = this.scratchDir();
     mkdirSync(p, { recursive: true });
     const f = join(p, 'git-empty-config');
     let size = -1;
@@ -112,6 +125,14 @@ export class LocalGit {
 
   /** Run git safely. Never throws; a timeout or a missing program is code -1. */
   private run(args: string[], opts: { cwd?: string; token?: string; maxBuffer?: number } = {}): Promise<RunResult> {
+    try {
+      return this.start(args, opts);
+    } catch (e) {
+      return Promise.resolve({ code: -1, stdout: '', stderr: `could not prepare git: ${(e as Error).message}`, notRun: true });
+    }
+  }
+
+  private start(args: string[], opts: { cwd?: string; token?: string; maxBuffer?: number }): Promise<RunResult> {
     const safe = [
       '-c', `core.hooksPath=${this.emptyHooks()}`,
       '-c', 'core.fsmonitor=false',
@@ -138,14 +159,20 @@ export class LocalGit {
     let askDir: string | null = null;
     if (opts.token) {
       const priv = this.deps.privateDir();
-      if (!priv) return Promise.resolve({ code: -1, stdout: '', stderr: 'no private folder' });
+      if (!priv) return Promise.resolve({ code: -1, stdout: '', stderr: 'no private folder', notRun: true });
       askDir = join(priv, 'git-askpass', randomBytes(8).toString('hex'));
-      mkdirSync(askDir, { recursive: true, mode: 0o700 });
-      const tokenFile = join(askDir, 'token');
-      writeFileSync(tokenFile, opts.token, { mode: 0o600 });
-      const script = join(askDir, isWin ? 'askpass.cmd' : 'askpass.sh');
-      writeFileSync(script, isWin ? `@echo off\r\ntype "${tokenFile}"\r\n` : `#!/bin/sh\ncat '${tokenFile.replace(/'/g, `'\\''`)}'\n`, { mode: 0o700 });
-      env.GIT_ASKPASS = script;
+      try {
+        mkdirSync(askDir, { recursive: true, mode: 0o700 });
+        const tokenFile = join(askDir, 'token');
+        writeFileSync(tokenFile, opts.token, { mode: 0o600 });
+        const script = join(askDir, isWin ? 'askpass.cmd' : 'askpass.sh');
+        writeFileSync(script, isWin ? `@echo off\r\ntype "${tokenFile}"\r\n` : `#!/bin/sh\ncat '${tokenFile.replace(/'/g, `'\\''`)}'\n`, { mode: 0o700 });
+        env.GIT_ASKPASS = script;
+      } catch (e) {
+        // Never leave a token behind when the helper could not be made.
+        try { rmSync(askDir, { recursive: true, force: true }); } catch { /* swept next start */ }
+        throw e;
+      }
     }
     return new Promise((resolve) => {
       execFile(this.git(), [...safe, ...args], { cwd: opts.cwd, env, timeout: PUSH_LIMITS.timeoutMs, maxBuffer: opts.maxBuffer ?? 16 * 1024 * 1024, windowsHide: true, encoding: 'utf8' }, (err, stdout, stderr) => {
@@ -160,8 +187,10 @@ export class LocalGit {
   async version(again = false): Promise<string | null> {
     if (this.versionSeen !== undefined && !again) return this.versionSeen;
     const r = await this.run(['--version']);
-    this.versionSeen = r.code === 0 ? r.stdout.trim() : null;
-    return this.versionSeen;
+    const seen = r.code === 0 ? r.stdout.trim() : null;
+    // Keep only a real answer: git that never started says nothing about git.
+    if (!r.notRun) this.versionSeen = seen;
+    return seen;
   }
 
   /** Whether git was found when last asked (false before the first answer). */
