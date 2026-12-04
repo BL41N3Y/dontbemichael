@@ -307,12 +307,25 @@ test('before setup the git check runs from a folder it cannot write, and never t
   const stuck = fs.mkdtempSync(path.join(os.tmpdir(), 'md-nowrite-'));
   fs.chmodSync(stuck, 0o500);
   const was = process.cwd();
+  const tmpWas = process.env.TMPDIR;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'md-tmp-'));
+  process.env.TMPDIR = tmp;
   process.chdir(stuck);
-  t.after(() => { process.chdir(was); fs.chmodSync(stuck, 0o700); fs.rmSync(stuck, { recursive: true, force: true }); });
+  t.after(() => {
+    process.chdir(was);
+    if (tmpWas === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = tmpWas;
+    fs.chmodSync(stuck, 0o700);
+    fs.rmSync(stuck, { recursive: true, force: true });
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
   const lg = new LocalGit({ home: () => null, privateDir: () => null, token: () => undefined, cap: () => ({ repos: [] }), memberCwd: () => undefined, visibility: () => undefined, held: null });
   assert.match(await lg.version(), /^git version /);
   assert.equal(lg.hasGit(), true);
+  assert.equal(lg.notPrepared(), undefined);
   assert.deepEqual(fs.readdirSync(stuck), [], 'nothing is made in the folder the app started in');
+  assert.equal(fs.readdirSync(tmp).filter((n) => n.startsWith('dbm-git-')).length, 1, 'one temp folder of this run');
+  lg.dispose();
+  assert.deepEqual(fs.readdirSync(tmp), [], 'quitting removes the temp folder');
 });
 
 test('git that could not be prepared is not taken as git missing', gitOnly, async (t) => {
@@ -324,6 +337,8 @@ test('git that could not be prepared is not taken as git missing', gitOnly, asyn
   const lg = new LocalGit({ home: () => null, privateDir: () => priv, token: () => undefined, cap: () => ({ repos: [] }), memberCwd: () => undefined, visibility: () => undefined, held: null });
   assert.equal(await lg.version(), null, 'no answer, and no throw');
   assert.equal(lg.hasGit(), false);
+  assert.match(lg.notPrepared() ?? '', /^could not prepare git: /, 'told apart from git missing');
   priv = path.join(root, 'private');
   assert.match(await lg.version(), /^git version /, 'asked again without being told to, since the first try said nothing about git');
+  assert.equal(lg.notPrepared(), undefined);
 });

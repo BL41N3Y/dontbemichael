@@ -56,6 +56,7 @@ const isWin = process.platform === 'win32';
 export class LocalGit {
   private versionSeen: string | null | undefined;
   private tempScratch: string | undefined;
+  private prepareFailure: string | undefined;
   /** One operation per repo at a time: two pushes never race in one quarantine. */
   private chains = new Map<string, Promise<unknown>>();
 
@@ -190,7 +191,18 @@ export class LocalGit {
     const seen = r.code === 0 ? r.stdout.trim() : null;
     // Keep only a real answer: git that never started says nothing about git.
     if (!r.notRun) this.versionSeen = seen;
+    this.prepareFailure = r.notRun ? r.stderr : undefined;
     return seen;
+  }
+
+  /** Why the last check never ran git (its folders could not be made), or undefined when git ran. */
+  notPrepared(): string | undefined { return this.prepareFailure; }
+
+  /** Remove the temp folder used before setup. Called when the app quits. */
+  dispose(): void {
+    const d = this.tempScratch;
+    this.tempScratch = undefined;
+    if (d) { try { rmSync(d, { recursive: true, force: true }); } catch { /* the system clears it */ } }
   }
 
   /** Whether git was found when last asked (false before the first answer). */
