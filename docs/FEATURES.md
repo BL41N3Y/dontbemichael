@@ -352,6 +352,11 @@ moving, and brings you only the decisions that need you.
 
 ## Part 2: Every change, release by release
 
+### 0.5.0 (2026-12-04)
+- A new install opened from Finder starts without an error before setup (issue 758): the git check
+  uses a temp folder of the app's own until setup, cleared on quit and restart, and a check that
+  could not run is no longer taken as git missing.
+
 ### 0.4.9 (2026-12-02)
 - Ask for changes on an email card sends the email as the owner left it with the note: the team
   member keeps the owner's wording word for word, files taken off stay off, and a cleared subject

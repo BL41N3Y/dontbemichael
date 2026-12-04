@@ -195,7 +195,7 @@ import {
   codexRemoteSocketFits,
   withCodexRemoteArgs
 } from '../shared/codexRemote';
-import { canRelaunch, restartApp } from './restart';
+import { beforeRestart, canRelaunch, restartApp } from './restart';
 import { copyImage, copyRich } from './clipboardCopy';
 import { createReporter } from './reportProblem';
 import { createMailboxNotes, newlyHeld, GRANT_NOTES_FILE, type PendingGrant } from './mailboxNotes';
@@ -1330,7 +1330,13 @@ function wantsLocalGit(agentId: string): boolean {
   return cleanGitHubCapability(cfg.agentCapabilities?.[agentId]?.github).repos.length > 0
     && (cfg.integrations ?? []).some((r) => r.kind === 'mcp' && r.enabled && isGitHubConnectorUrl(r.baseUrl) && !!cfg.agentCapabilities?.[agentId]?.integrations?.[r.id]);
 }
-if (SHOW_LOCAL_GIT) void localGit.version().then((v) => console.log(v ? `[git] ${v}` : '[git] git not found: members use the GitHub tools only'));
+if (SHOW_LOCAL_GIT) void localGit.version().then((v) => {
+  const failed = localGit.notPrepared();
+  console.log(v ? `[git] ${v}` : failed ? `[git] git not checked: ${failed}` : '[git] git not found: members use the GitHub tools only');
+});
+// A restart skips will-quit, so it cleans up too.
+app.on('will-quit', () => localGit.dispose());
+beforeRestart(() => localGit.dispose());
 hookServer.localGitCodeDir = (agentId) => {
   if (!wantsLocalGit(agentId) || !localGit.hasGit()) return null;
   const cwd = hive.registry().agents?.[agentId]?.cwd;

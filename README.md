@@ -41,8 +41,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.4.9: Ask for changes keeps your edits.** Wording you change on an email card now goes
-> back to the team member with your note, and the new draft keeps it.
+> **New in 0.5.0: a new install opens cleanly.** Opening the app from Finder for the first time no
+> longer reports an error before setup.
 
 ## Contents
 
