@@ -1,3 +1,3 @@
-- **Ask for changes keeps your edits on an email.**
-- Your wording goes back word for word with the note.
-- Files you took off stay off.
+- **A new install opens cleanly.** The first launch from Finder no longer reports an error.
+- A git check that cannot run is no longer taken as git missing.
+- Leftover temp files are cleared when the app quits or restarts.

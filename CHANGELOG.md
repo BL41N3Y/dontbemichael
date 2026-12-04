@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.5.0] (2026-12-04)
+
+### Fixed
+- **A new install opens cleanly (issue 758).** Opened from Finder before setup, the app checked for git from a folder it cannot write, and the check failed with an error report at first launch. Git's working files now go to a temp folder of the app's own until setup, and the check never throws.
+- **A git check that could not run is told apart from git missing.** The log says git was not checked and why, and the next check asks again instead of keeping a wrong "no git".
+- **The temp folder is cleared** when the app quits or restarts itself.
+
 ## [0.4.9] (2026-12-02)
 
 ### Fixed
