@@ -5,6 +5,14 @@ export function canRelaunch(env: NodeJS.ProcessEnv = process.env): boolean {
   return !env.ELECTRON_RENDERER_URL;
 }
 
+const cleanups: Array<() => void> = [];
+
+/** Run f before every restart. app.exit skips will-quit, so cleanup kept
+ *  there alone never runs on a restart. */
+export function beforeRestart(f: () => void): void {
+  cleanups.push(f);
+}
+
 /** Restart the app after a reset or a home change.
  *
  *  Packaged (and `electron-vite preview`) builds load the renderer from disk, so
@@ -18,6 +26,7 @@ export function restartApp(
   env: NodeJS.ProcessEnv = process.env,
   log: (line: string) => void = console.log
 ): 'relaunched' | 'exited-dev' {
+  for (const f of cleanups) { try { f(); } catch { /* never block a restart */ } }
   if (!canRelaunch(env)) {
     log('[restart] dev mode: the dev server stops with this process, so not relaunching. Run npm run dev again.');
     app.exit(0);

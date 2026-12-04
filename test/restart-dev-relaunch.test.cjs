@@ -47,3 +47,15 @@ test('closing time asks for a reopen only when the app can relaunch, so a dev bu
   const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'index.ts'), 'utf8');
   assert.match(main, /closingTime\.start\(\{ relaunch: opts\?\.relaunch === true && canRelaunch\(\) \}\)/);
 });
+
+test('a restart runs the cleanups first, and one that throws never stops it', () => {
+  // app.exit skips will-quit, so cleanup kept only there never ran on a restart.
+  const { beforeRestart } = loadTs('src/main/restart.ts');
+  const app = fakeApp();
+  beforeRestart(() => { app.calls.push('cleanup'); throw new Error('boom'); });
+  beforeRestart(() => app.calls.push('cleanup 2'));
+  assert.equal(restartApp(app, {}, () => {}), 'relaunched');
+  assert.deepEqual(app.calls, ['cleanup', 'cleanup 2', 'relaunch', 'exit:0']);
+  const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'main', 'index.ts'), 'utf8');
+  assert.match(main, /beforeRestart\(\(\) => localGit\.dispose\(\)\)/, 'git\'s temp folder goes on a restart too');
+});
