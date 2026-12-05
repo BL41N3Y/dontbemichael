@@ -1,6 +1,8 @@
 # WhatsApp channel through Bird
 
-Status: built on the branch, not shipped. Research and the live test are in
+Status: built on the running branch, not shipped. Live check passed 2026-12-05 in the dev office with
+the owner's Bird number: key saved, member granted, a customer message woke the member, Copy to
+WhatsApp closed its card from the phone, and Send was delivered through Bird. Research and the live test are in
 [whatsapp-channel-research.md](whatsapp-channel-research.md).
 
 ## What it does
