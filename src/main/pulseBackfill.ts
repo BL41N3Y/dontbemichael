@@ -55,7 +55,7 @@ export function gateOfTool(tool: string, reason: string): RefusalGate | null {
   // Every floor control refusal (a paused member or a gated tool) counts as paused, as hooks.ts counts it live.
   if (/paused|gated by the operator|Denied by operator/i.test(reason)) return 'paused';
   if (/QuickBooks/i.test(tool)) return 'quickbooks';
-  if (/^mcp__md-mail__/.test(tool)) return 'mail';
+  if (/^mcp__md-(mail|whatsapp)__/.test(tool)) return 'mail';
   if (/^mcp__/.test(tool)) return 'connector';
   if (tool === 'WebFetch' || tool === 'WebSearch') return 'internet';
   if (tool === 'Bash') return 'sandbox';

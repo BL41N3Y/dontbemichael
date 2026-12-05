@@ -105,6 +105,8 @@ export interface IntegrationBrokerDeps {
   mail?: MailRouteHandler;
   /** md-git tool calls, `POST /git/<tool>` (docs/designs/github-local-git.md). Same shape as mail. */
   git?: MailRouteHandler;
+  /** md-whatsapp tool calls, `POST /whatsapp/<tool>` (docs/designs/whatsapp-channel.md). Same shape as mail. */
+  whatsapp?: MailRouteHandler;
   /** A second check on each MCP tool call to an owner-added server (kind 'mcp'),
    *  for calls that skip the hook (Windows has no shell sandbox). Null allows. */
   mcpToolGate?: (agentId: string, integrationId: string, tool: string, args: unknown) => string | null;
@@ -283,6 +285,15 @@ export class IntegrationBroker {
       if (!this.deps.git || !cap.agentId) return IntegrationBroker.sendError(res, 404, 'not_found', 'local git is not available');
       if (req.method !== 'POST') return IntegrationBroker.sendError(res, 405, 'method', 'use POST');
       void this.mail(req, res, cap.agentId, gitMatch[1], this.deps.git);
+      return;
+    }
+    // 3a'') WhatsApp tools: POST /whatsapp/<tool>, checked per call against
+    //       the member's Capabilities (whatsappAccess). Team members only.
+    const waMatch = /^\/whatsapp\/([a-z_]{1,32})$/.exec(rawUrl);
+    if (waMatch) {
+      if (!this.deps.whatsapp || !cap.agentId) return IntegrationBroker.sendError(res, 404, 'not_found', 'WhatsApp is not available');
+      if (req.method !== 'POST') return IntegrationBroker.sendError(res, 405, 'method', 'use POST');
+      void this.mail(req, res, cap.agentId, waMatch[1], this.deps.whatsapp);
       return;
     }
     // 3b) What this member was given, and the screen for what it reads back.

@@ -26,10 +26,10 @@ export type PlaceSection = (typeof PLACE_SECTIONS)[PlaceSectionKey];
 
 /** Groups with an anchor inside a section. Only Mailboxes has a form to open. */
 export const PLACE_GROUPS = {
-  connections: { 'claude-connectors': 'Claude connectors', 'mailboxes': 'Mailboxes' }
+  connections: { 'claude-connectors': 'Claude connectors', 'mailboxes': 'Mailboxes', 'whatsapp': 'WhatsApp' }
 } as const satisfies Partial<Record<PlaceSectionKey, Record<string, string>>>;
 
-export type PlaceGroup = 'claude-connectors' | 'mailboxes';
+export type PlaceGroup = 'claude-connectors' | 'mailboxes' | 'whatsapp';
 
 export type Place =
   | { kind: 'settings'; section: PlaceSection; group?: PlaceGroup; add?: true }

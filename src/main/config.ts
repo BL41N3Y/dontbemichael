@@ -1,6 +1,7 @@
 import type { ResearchConfig } from '../shared/research';
 import type { DataClassId, DataClassSetting } from '../shared/dataClasses';
 import type { MailboxRecord, AgentCapabilities } from '../shared/mailboxes';
+import type { WhatsAppAccount } from '../shared/whatsapp';
 import type { CompanyProfile } from '../shared/companyProfile';
 import type { ScheduledMission, ScheduleRequest } from '../shared/missions';
 import type { ClaudeConnectorsState } from '../shared/claudeConnectors';
@@ -330,6 +331,9 @@ export interface HarnessConfig {
   /** Mailboxes connected in Settings (docs/designs/multi-mailbox.md). Metadata
    *  only; each app password lives in the secret store under `mail:<id>`. */
   mailboxes?: MailboxRecord[];
+  /** The WhatsApp account through Bird (shared/whatsapp.ts). Metadata only;
+   *  the Bird key lives in the secret store under `whatsapp:<id>`. */
+  whatsapp?: WhatsAppAccount;
   /** Per-agent Capabilities, keyed by agent id (Michael included). Missing means
    *  no capabilities: every agent starts with email off (MB-6). */
   agentCapabilities?: { [agentId: string]: AgentCapabilities };

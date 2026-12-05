@@ -135,7 +135,7 @@ import { terminalOverflowEvent } from '../shared/terminalOverflow';
 import { PROVIDER_PRESETS, grantPaused, hasMailTools, mailAccess, mailboxAddress, secretRefForMailbox, sendOnlyGrant, sendingFor, sendingMode, sendingWords, type SendingMode } from '../shared/mailboxes';
 import { levelFor } from '../shared/agentDefinition';
 import { claudeBinFor, readClaudeMcpList } from './claudeMcpList';
-import { GIT_MCP_SERVER, INTEGRATIONS_MCP_SERVER, connectorCarryOver, emailCalendarAllowed, isEmailCalendarKey, isMailConnectorKey, isQuickBooksKey, renamedKeys, spawnConnectorPlan, usableConnectors, type SpawnConnectorPlan } from '../shared/claudeConnectors';
+import { GIT_MCP_SERVER, INTEGRATIONS_MCP_SERVER, WHATSAPP_MCP_SERVER, connectorCarryOver, emailCalendarAllowed, isEmailCalendarKey, isMailConnectorKey, isQuickBooksKey, renamedKeys, spawnConnectorPlan, usableConnectors, type SpawnConnectorPlan } from '../shared/claudeConnectors';
 import { quickbooksAccessToSave } from '../shared/quickbooks';
 import { cleanGitHubCapability, githubAccess, isGitHubConnectorUrl, normalizeRepo, reposFromListing } from '../shared/github';
 import { GitHubHeldStore, RepoVisibilityCache, VISIBILITY_REFRESH_MS } from './githubConnector';
@@ -149,7 +149,9 @@ import { ControlRegistry } from './control';
 import { WorkerWakeWatchdog, type WorkerWakeFacts } from './workerWake';
 import { inboxNudgeText } from '../shared/hiveNudge';
 import { resolveGodName } from '../shared/godIdentity';
-import { SHOW_DELIVERY_SWITCH, SHOW_LOCAL_GIT, SHOW_MAILBOXES } from '../shared/buildFeatures';
+import { SHOW_DELIVERY_SWITCH, SHOW_LOCAL_GIT, SHOW_MAILBOXES, SHOW_WHATSAPP } from '../shared/buildFeatures';
+import { hasWhatsAppTools, secretRefForWhatsApp, whatsappChatLink, whatsappHolder, windowOpen } from '../shared/whatsapp';
+import { BIRD_ERROR_WORDS, BirdClient, BirdError, WhatsAppSeenStore, birdAddress, WhatsAppService, handleWhatsAppRequest, removeWhatsApp, saveWhatsAppKey, setWhatsAppCapability, whatsappAddedNote, whatsappGrantedNote, type WhatsAppAdminDeps } from './whatsapp';
 import { LocalGit } from './localGit';
 import { fetchHireManifest, readHireManifestFiles } from './hire';
 import { parseHireDeepLink, type HireManifest } from '../shared/hire';
@@ -1276,7 +1278,7 @@ const outgoingFiles = new OutgoingFiles({
 
 const mailApprovals = new MailApprovals({
   path: officeDataPath('mail-proposals.json'),
-  send: (msg) => { if (!hive.enabled()) return false; hive.send(msg, 'mail'); return true; },
+  send: ({ from, ...msg }) => { if (!hive.enabled()) return false; hive.send(msg, from ?? 'mail'); return true; },
   remember: (agentId, line, why) => { hive.rememberOwnerNote(agentId, line, why); },
   // Only Michael notifies the owner (docs/designs/michael-only-notifications.md).
   toast: (body) => ownerToast(michaelName(), body),
@@ -1290,6 +1292,82 @@ const mailApprovals = new MailApprovals({
   // An email's file copies go once it leaves waiting or approved, whatever the move.
   filesLive: (keys) => outgoingFiles.sweep(keys)
 });
+
+// ─── WhatsApp through Bird (docs/designs/whatsapp-channel.md) ────────────────
+// The owner's Bird key in the secret store; what was seen per office in
+// harness.db; a poller that nudges the member who holds WhatsApp.
+const whatsappSeen = new WhatsAppSeenStore(() => persist.database(), () => pulseOffice());
+
+/** A client for the saved key, or null with no account or key. */
+function whatsappClient(): BirdClient | null {
+  const acct = readConfig().whatsapp;
+  if (!SHOW_WHATSAPP || !acct) return null;
+  const key = integrations.getSecret(secretRefForWhatsApp(acct.id));
+  return key ? new BirdClient({ key, region: acct.region }) : null;
+}
+
+/** WhatsApp messages from the app to members and Michael go as sender "whatsapp". */
+function whatsappTell(to: string, act: 'request' | 'inform', subject: string, body: string): boolean {
+  if (!hive.enabled()) return false;
+  hive.send({ to, act, subject, body }, 'whatsapp');
+  return true;
+}
+
+/** The account's status in Settings, and one Ask me card while Bird refuses the key. */
+function markWhatsAppStatus(status: 'connected' | 'needs-attention', reason?: string): void {
+  const acct = readConfig().whatsapp;
+  if (!acct || (acct.status === status && acct.statusReason === reason)) return;
+  writeConfig({ whatsapp: { ...acct, status, statusReason: status === 'needs-attention' ? reason : undefined, updatedAt: Date.now() } });
+  const cardId = 'whatsapp-attention';
+  try {
+    if (status === 'needs-attention') {
+      const q = { q: `**WhatsApp stopped working: ${reason ?? 'Bird refused the key'}**\n\nOpen [Settings, Connections, WhatsApp](dbm:settings/connections/whatsapp) and paste a new Bird key.`, askedAt: new Date().toISOString(), raisedBy: 'god' };
+      if (!hive.addTask({ id: cardId, title: 'WhatsApp needs you', status: 'blocked', dependsOn: [], priority: 1, createdAt: new Date().toISOString(), humanQA: [q] })) hive.patchTask(cardId, { status: 'blocked', humanQA: [q] });
+    } else {
+      closeWhatsAppCard('WhatsApp is connected again.');
+    }
+  } catch (e) { console.error('[whatsapp] ask me card:', e); }
+}
+
+function closeWhatsAppCard(result: string): void {
+  try {
+    const ledger = hive.tasks() as { tasks?: HiveTask[] };
+    const open = (Array.isArray(ledger?.tasks) ? ledger.tasks : []).some((t) => t?.id === 'whatsapp-attention' && t.status !== 'done');
+    if (open) hive.patchTask('whatsapp-attention', { status: 'done', result });
+  } catch (e) { console.error('[whatsapp] ask me card:', e); }
+}
+
+/** Customers wrote and nobody holds WhatsApp: one card for the owner until someone does. */
+function raiseNoWhatsAppHolderCard(count: number): void {
+  try {
+    const q = { q: `**${count} new WhatsApp message${count === 1 ? '' : 's'}, and nobody on the team checks WhatsApp**\n\nGive WhatsApp to the member who handles customers, on their Access tab, so replies are suggested for you here.`, askedAt: new Date().toISOString(), raisedBy: 'god' };
+    if (!hive.addTask({ id: 'whatsapp-no-holder', title: 'Choose who checks WhatsApp', status: 'blocked', dependsOn: [], priority: 2, createdAt: new Date().toISOString(), humanQA: [q] })) hive.patchTask('whatsapp-no-holder', { status: 'blocked', humanQA: [q] });
+  } catch (e) { console.error('[whatsapp] no holder card:', e); }
+}
+
+const whatsappService = new WhatsAppService({
+  account: () => (SHOW_WHATSAPP ? readConfig().whatsapp : undefined),
+  client: whatsappClient,
+  seen: whatsappSeen,
+  holder: () => whatsappHolder(readConfig().agentCapabilities),
+  nudge: (agentId, text) => { whatsappTell(agentId, 'request', 'New WhatsApp messages', text); },
+  noHolder: raiseNoWhatsAppHolderCard,
+  echo: (contact, at) => { mailApprovals.whatsappEcho(contact, at); },
+  learnNumber: (e164) => { const acct = readConfig().whatsapp; if (acct && !acct.businessNumber) writeConfig({ whatsapp: { ...acct, businessNumber: e164, updatedAt: Date.now() } }); },
+  markStatus: markWhatsAppStatus,
+  log: (line) => console.log(line)
+});
+
+const whatsappAdmin: WhatsAppAdminDeps = {
+  getConfig: () => readConfig(),
+  saveConfig: (patch) => { writeConfig(patch); },
+  setSecret: (ref, value) => integrations.setSecret(ref, value),
+  deleteSecret: (ref) => integrations.deleteSecret(ref),
+  client: (key, region) => new BirdClient({ key, region }),
+  forget: () => { if (whatsappSeen.ready()) whatsappSeen.forget(); },
+  cancelSuggestions: (reason, agentId) => { mailApprovals.cancelWhatsApp(reason, agentId); },
+  newId: () => `wa_${randomBytes(4).toString('hex')}`
+};
 
 // GitHub with per member modes (docs/designs/github-connector-modes.md): the
 // repo visibility cache the hook reads, and the writes held for the owner.
@@ -1545,12 +1623,28 @@ const integrationBroker = new IntegrationBroker({
     if (op === 'git_push') return { status: 200, body: { ...(await localGit.push(agentId, body)) } };
     return { status: 404, body: { error: `Unknown tool: ${op}` } };
   } : undefined,
+  whatsapp: SHOW_WHATSAPP ? (agentId, op, body) => handleWhatsAppRequest({
+    getConfig: () => readConfig(),
+    client: whatsappClient,
+    seen: whatsappSeen,
+    suggest: (input) => mailApprovals.fileWhatsApp(input).id,
+    memberFolder: attachmentFolder,
+    documentText: attachmentText,
+    tellMichael: (subject, text) => { whatsappTell(hiveGodId(), 'inform', subject, text); },
+    audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } },
+    log: (line) => console.log(line)
+  }, agentId, op, body) : undefined,
   mail: SHOW_MAILBOXES ? (agentId, op, body) => handleMailRequest(mailService, { outgoing: outgoingFiles, memberFolder: attachmentFolder, documentText: attachmentText, getConfig: () => readConfig(), audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }, organized: (moved) => hive.recordOrganized(moved), proposals: mailApprovals, fitCheck: standingFit, present: memberPresent, log: (line) => console.log(line), tellMichael: (subject, text) => { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject, body: text }, 'mail'); } }, agentId, op, body) : undefined
 });
 
 /** Absolute path to the bundled md-git MCP server (same place as md-mail's). */
 function mdGitScriptPath(): string {
   return app.isPackaged ? join(process.resourcesPath, 'md-git-mcp.cjs') : join(app.getAppPath(), 'resources', 'md-git-mcp.cjs');
+}
+
+/** Absolute path to the bundled md-whatsapp MCP server (same place as md-mail's). */
+function mdWhatsAppScriptPath(): string {
+  return app.isPackaged ? join(process.resourcesPath, 'md-whatsapp-mcp.cjs') : join(app.getAppPath(), 'resources', 'md-whatsapp-mcp.cjs');
 }
 
 /** Absolute path to the bundled md-mail MCP server. Packaged: under
@@ -4027,7 +4121,9 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     const wantsIntegrations = hasIntegrationTools(cfg, agentId)
       && Object.keys(cfg.agentCapabilities?.[agentId]?.integrations ?? {}).some((id) => records.find((r) => r.id === id)?.kind !== 'mcp');
     const wantsGit = wantsLocalGit(agentId);
-    if (home && root && (wantsMail || wantsIntegrations || mcpIds.length > 0 || wantsGit)) {
+    // WhatsApp (docs/designs/whatsapp-channel.md): the member who holds it.
+    const wantsWhatsApp = SHOW_WHATSAPP && hasWhatsAppTools(cfg.agentCapabilities?.[agentId]);
+    if (home && root && (wantsMail || wantsIntegrations || mcpIds.length > 0 || wantsGit || wantsWhatsApp)) {
       try {
         // Fresh token every spawn (#63 rotate on respawn); old path under agents/
         // is removed so siblings cannot read a leftover broker token.
@@ -4039,6 +4135,7 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
           ...(wantsMail ? { 'md-mail': { command: hive.nodeCommand(), args: [mdMailScriptPath()], env } } : {}),
           ...(wantsIntegrations ? { [INTEGRATIONS_MCP_SERVER]: { command: hive.nodeCommand(), args: [mdIntegrationsScriptPath()], env } } : {}),
           ...(wantsGit ? { [GIT_MCP_SERVER]: { command: hive.nodeCommand(), args: [mdGitScriptPath()], env } } : {}),
+          ...(wantsWhatsApp ? { [WHATSAPP_MCP_SERVER]: { command: hive.nodeCommand(), args: [mdWhatsAppScriptPath()], env } } : {}),
           ...Object.fromEntries(mcpIds.map((id) => [mcpServerName(id), { type: 'http', url: `${integrationBroker.url()}/mcp/${id}`, headers: { Authorization: `Bearer ${token}` } }]))
         };
         writeFileSync(file, JSON.stringify({ mcpServers }, null, 2), { mode: 0o600 });
@@ -4414,6 +4511,7 @@ function switchOffice(newHome: string, mode: 'move' | 'fresh', oldHome: string |
   try { clearMissionTimers(); } catch (e) { console.error('[changeHome] clearMissionTimers:', e); }
   try { integrationBroker.stop(); } catch (e) { console.error('[changeHome] broker.stop:', e); }
   try { mailService.closeAll(); } catch (e) { console.error('[changeHome] mail.closeAll:', e); }
+  try { whatsappService.stop(); } catch (e) { console.error('[changeHome] whatsapp.stop:', e); }
   try { hive.stopRouter(); } catch (e) { console.error('[changeHome] stopRouter:', e); }
   try { hookServer.stop(); } catch (e) { console.error('[changeHome] hookServer.stop:', e); }
   try { memory.stop(); } catch (e) { console.error('[changeHome] memory.stop:', e); }
@@ -4984,6 +5082,93 @@ ipcMain.handle('mail:setSendOnly', (_evt, agentId: unknown, grant: unknown) => {
   if (typeof agentId !== 'string' || agentId === RESEARCH_ID) return { ok: false, restartNeeded: false };
   if (grant !== null && (!grant || typeof grant !== 'object')) return { ok: false, restartNeeded: false };
   return setSendOnly(mailAdmin, agentId, grant as { mailbox?: unknown; sending?: unknown } | null);
+});
+// ─── IPC: WhatsApp (docs/designs/whatsapp-channel.md) ─────────────────────────
+// The key goes in once, to be tested and stored; it never comes back out.
+ipcMain.handle('whatsapp:get', () => {
+  const cfg = readConfig();
+  return { account: SHOW_WHATSAPP ? cfg.whatsapp ?? null : null, holder: whatsappHolder(cfg.agentCapabilities) ?? null };
+});
+ipcMain.handle('whatsapp:save', async (evt, key: unknown) => {
+  if (!SHOW_WHATSAPP || !fromAppPage(evt)) return { ok: false, reason: 'WhatsApp is not available.' };
+  const isNew = !readConfig().whatsapp;
+  const res = await saveWhatsAppKey(whatsappAdmin, key);
+  if (res.ok) {
+    closeWhatsAppCard('WhatsApp is connected again.');
+    if (isNew) { const n = whatsappAddedNote(); whatsappTell(hiveGodId(), 'inform', n.subject, n.body); }
+    whatsappService.poke();
+  }
+  return res;
+});
+ipcMain.handle('whatsapp:remove', (evt) => {
+  if (!fromAppPage(evt)) return { ok: false, affected: [] };
+  const res = removeWhatsApp(whatsappAdmin);
+  closeWhatsAppCard('WhatsApp was removed in Settings.');
+  try { const ledger = hive.tasks() as { tasks?: HiveTask[] }; if ((ledger?.tasks ?? []).some((t) => t?.id === 'whatsapp-no-holder' && t.status !== 'done')) hive.patchTask('whatsapp-no-holder', { status: 'done', result: 'WhatsApp was removed in Settings.' }); } catch { /* best-effort */ }
+  return res;
+});
+ipcMain.handle('whatsapp:setCapability', (evt, agentId: unknown, enabled: unknown, move: unknown) => {
+  if (!fromAppPage(evt) || typeof agentId !== 'string' || typeof enabled !== 'boolean') return { ok: false, restartNeeded: false };
+  // Research holds no office data (issue #230).
+  if (agentId === RESEARCH_ID) return { ok: false, restartNeeded: false };
+  const res = setWhatsAppCapability(whatsappAdmin, agentId, enabled, move === true);
+  if (res.ok && enabled) {
+    let name = agentId;
+    try { name = hive.registry().agents[agentId]?.name?.trim() || agentId; } catch { /* the id will do */ }
+    const n = whatsappGrantedNote(name, res.restartNeeded);
+    whatsappTell(hiveGodId(), 'inform', n.subject, n.body);
+    try { const ledger = hive.tasks() as { tasks?: HiveTask[] }; if ((ledger?.tasks ?? []).some((t) => t?.id === 'whatsapp-no-holder' && t.status !== 'done')) hive.patchTask('whatsapp-no-holder', { status: 'done', result: `${name} checks WhatsApp now.` }); } catch { /* best-effort */ }
+  }
+  return res;
+});
+/** The owner's choice on a WhatsApp suggestion card: Send (through Bird, now),
+ *  Copy to WhatsApp (copied, and the chat opened on this computer), Ask for
+ *  changes or Not now. */
+ipcMain.handle('whatsapp:decide', async (evt, id: unknown, how: unknown, body: unknown, note: unknown): Promise<{ ok: boolean; error?: string; opened?: boolean }> => {
+  if (!fromAppPage(evt) || typeof id !== 'string') return { ok: false, error: 'invalid' };
+  if (how === 'changes' || how === 'decline') return mailApprovals.decide(id, how, { body }, note);
+  if (how !== 'send' && how !== 'copy') return { ok: false, error: 'invalid' };
+  const p = mailApprovals.get(id);
+  if (how === 'send' && p) {
+    // Checked first, so a reply Bird would refuse is not taken off the card.
+    const lastIn = (whatsappSeen.ready() ? whatsappSeen.chat(p.to)?.lastInboundAt : null) ?? p.lastInboundAt;
+    if (!windowOpen(lastIn ?? undefined, Date.now())) return { ok: false, error: BIRD_ERROR_WORDS.window };
+  }
+  const taken = mailApprovals.takeWhatsApp(id, how, body);
+  if (!taken.ok) return taken;
+  const text = taken.proposal.approved?.body ?? taken.proposal.body;
+  if (how === 'copy') {
+    clipboard.writeText(text);
+    const link = whatsappChatLink(taken.proposal.contact?.phone, text);
+    let opened = false;
+    if (link) {
+      try { await shell.openExternal(link.app); opened = true; } catch {
+        try { await shell.openExternal(link.web); opened = true; } catch { /* copied all the same */ }
+      }
+    }
+    return { ok: true, opened };
+  }
+  const acct = readConfig().whatsapp;
+  const client = whatsappClient();
+  if (!acct?.businessNumber || !client) {
+    const words = 'WhatsApp is not connected right now, so it was not sent. Use Copy to WhatsApp.';
+    mailApprovals.whatsappSendFailed(id, words);
+    return { ok: false, error: words };
+  }
+  try {
+    const sent = await client.sendText({ from: acct.businessNumber, to: birdAddress(taken.proposal.to), body: text });
+    mailApprovals.whatsappSent(id, typeof sent?.id === 'string' ? sent.id : '');
+    console.log('[whatsapp] owner send ok');
+    return { ok: true };
+  } catch (e) {
+    const kind = e instanceof BirdError ? e.kind : 'unknown';
+    // A timeout may have gone out all the same.
+    const words = kind === 'network' ? 'Bird did not answer, so it may or may not have gone out. Check the chat in WhatsApp before you send again.' : BIRD_ERROR_WORDS[kind];
+    mailApprovals.whatsappSendFailed(id, words);
+    if (kind === 'auth') markWhatsAppStatus('needs-attention', BIRD_ERROR_WORDS.auth);
+    console.log(`[whatsapp] owner send failed ${kind}`);
+    return { ok: false, error: words };
+  }
 });
 /** Roles that may use QuickBooks, Read only, before the owner chooses. */
 ipcMain.handle('quickbooks:roleDefaults', () => [...booksReadRoleIds()]);
@@ -6141,6 +6326,7 @@ function teardownAndQuit(): void {
   try { stopAlwaysOnBeats(); } catch (e) { console.error('[quit] stopAlwaysOnBeats:', e); }
   try { integrationBroker.stop(); } catch (e) { console.error('[quit] broker.stop:', e); }
   try { mailService.closeAll(); } catch (e) { console.error('[quit] mail.closeAll:', e); }
+  try { whatsappService.stop(); } catch (e) { console.error('[quit] whatsapp.stop:', e); }
   try { hive.stopRouter(); } catch (e) { console.error('[quit] stopRouter:', e); }
   try { hookServer.stop(); } catch (e) { console.error('[quit] hookServer.stop:', e); }
   try { telemetry.stop(); } catch (e) { console.error('[quit] telemetry.stop:', e); }
@@ -6233,6 +6419,7 @@ function stopForReset(tag: string, opts: { keepPersist?: boolean } = {}): void {
   step('stopAlwaysOnBeats', () => stopAlwaysOnBeats());
   step('broker.stop', () => integrationBroker.stop());
   step('mail.closeAll', () => mailService.closeAll());
+  step('whatsapp.stop', () => whatsappService.stop());
   step('stopRouter', () => hive.stopRouter());
   step('hookServer.stop', () => hookServer.stop());
   step('telemetry.stop', () => telemetry.stop());
@@ -7157,6 +7344,7 @@ function bootstrapHiveServices(): void {
   });
   memory.start(); // init shared palace + mine loop (no-op without mempalace)
   memoryTidy.start(); // tidy agents' memory notes into their index in the background
+  if (SHOW_WHATSAPP) whatsappService.start(); // polls Bird only while an account and key exist
 
   armAlwaysOnBeats();
 }
@@ -7472,6 +7660,7 @@ function onSystemResume(reason: string): void {
     if (drained > 0) console.log(`[power] ${reason} — flushed ${drained} queued hive message(s)`);
   } catch (e) { console.error('[power] router re-arm on resume', e); }
   try { syncKeepAwake(); } catch (e) { console.error('[power] syncKeepAwake on resume', e); }
+  try { whatsappService.poke(); } catch (e) { console.error('[power] whatsapp on resume', e); }
   const awayMs = lastSuspendAt != null ? Date.now() - lastSuspendAt : null;
   // Give PTYs a beat to resume their pipes before judging them wedged; reset any
   // pending check so a resume quickly followed by unlock runs the probe just once.

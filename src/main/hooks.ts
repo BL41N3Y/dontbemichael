@@ -105,6 +105,7 @@ import { cleanGitHubCapability, githubAccess, githubContext, githubToolName, isG
 import type { GitHubHeldStore } from './githubConnector';
 import { accessLine, unheldMailboxesLine, agentAccessSummary } from '../shared/agentAccess';
 import { MAIL_TOOL_OPS, mailAccess } from '../shared/mailboxes';
+import { WHATSAPP_TOOL_OPS, whatsappAccess } from '../shared/whatsapp';
 import { WEB_SETTINGS_UNREADABLE, WEB_TOOLS, webAccess } from '../shared/webAccess';
 import { isQuickBooksConnectorTool, isQuickBooksResourceCall, quickbooksAccess, quickbooksCapability } from '../shared/quickbooks';
 import { handoffContext } from '../shared/safeClear';
@@ -818,6 +819,18 @@ export class HookServer {
       const named = (v: unknown): boolean => !!v && typeof v === 'object';
       const refs = { forward: named(input.forward), attachFrom: Array.isArray(input.attach_from) && input.attach_from.some(named) };
       const d = op ? mailAccess(cfg, agentId, typeof input.mailbox === 'string' ? input.mailbox : undefined, op, proposal, { refs, present: this.memberPresent }) : { ok: false as const, reason: 'Unknown mail tool.' };
+      if (!d.ok) {
+        this.emitRefused(agentId, event, p, 'mail');
+        return mcpDeny(d.reason);
+      }
+    }
+
+    // WhatsApp (md-whatsapp, docs/designs/whatsapp-channel.md): only the member
+    // who holds it on Capabilities, while the office has an account. The broker
+    // checks the same rule again. Refusals count with mail's on Pulse.
+    if (event === 'PreToolUse' && agentId && /^mcp__md-whatsapp__/.test(p.tool_name ?? '')) {
+      const m = /^mcp__md-whatsapp__([a-z_]+)$/.exec(p.tool_name ?? '');
+      const d = whatsappAccess(mcpConfig(), agentId, m ? WHATSAPP_TOOL_OPS[m[1]] : undefined);
       if (!d.ok) {
         this.emitRefused(agentId, event, p, 'mail');
         return mcpDeny(d.reason);

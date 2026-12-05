@@ -12,6 +12,7 @@
  */
 
 import type { IntegrationGrants } from './integrations';
+import type { WhatsAppCapability } from './whatsapp';
 import type { QuickBooksCapability } from './quickbooks';
 import type { GitHubCapability } from './github';
 
@@ -108,6 +109,8 @@ export interface AgentCapabilities {
   /** GitHub repos and their modes, narrowing the GitHub connector grant
    *  (shared/github.ts, docs/designs/github-connector-modes.md). */
   github?: GitHubCapability;
+  /** "Can check WhatsApp" (shared/whatsapp.ts): one holder per office. */
+  whatsapp?: WhatsAppCapability;
 }
 
 export type MailOp = 'list' | 'read' | 'organize' | 'draft' | 'propose' | 'send';

@@ -1,6 +1,7 @@
 import { ResearchPrivacySettings } from './ResearchPrivacySettings';
 import { cleanDataClassOverrides } from '../../../shared/dataClasses';
 import { MailboxesSettings } from './MailboxesSettings';
+import { WhatsAppSettings } from './WhatsAppSettings';
 import type { PlaceGroup } from '@shared/settingsPlaces';
 import { ClaudeConnectorsSettings } from './ClaudeConnectorsSettings';
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
@@ -12,7 +13,7 @@ import { agentModels, type HarnessConfig } from '@/store/config';
 import { useStore } from '@/store/store';
 import { clearLocalState, restoreLocalState, snapshotLocalState } from '@/store/localState';
 import { plainReasonKey } from '@/store/plainReason';
-import { SHOW_MAILBOXES, SHOW_SIMPLE_MODE_SWITCH } from '@shared/buildFeatures';
+import { SHOW_MAILBOXES, SHOW_SIMPLE_MODE_SWITCH, SHOW_WHATSAPP } from '@shared/buildFeatures';
 import { InfoTip } from './InfoTip';
 import { OfficeGuardNotice, type OfficeGuard } from './OfficeGuardNotice';
 import { YourBusinesses } from './YourBusinesses';
@@ -1183,6 +1184,12 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                         <div data-settings-group="mailboxes" style={{ scrollMarginTop: 8 }}>
                           <MailboxesSettings focus={groupFocus?.group === 'mailboxes' ? groupFocus : undefined} />
                         </div>
+                        {/* WhatsApp through Bird (docs/designs/whatsapp-channel.md). */}
+                        {SHOW_WHATSAPP && (
+                          <div data-settings-group="whatsapp" style={{ scrollMarginTop: 8 }}>
+                            <WhatsAppSettings />
+                          </div>
+                        )}
 
                       </>)}
 

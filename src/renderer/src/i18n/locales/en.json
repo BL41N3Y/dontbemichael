@@ -133,6 +133,13 @@
       "customerLists": "No one kept a full list of the customers the office has won, so \"who are our customers\" had no clear answer. Sales now keeps that list, and Marketing keeps which customers may be named in public."
     },
     "mailTitle": "{{name}} wants to send an email",
+    "waTitle": "{{name}} suggests a WhatsApp reply",
+    "waTo": "To: {{to}}",
+    "waReply": "Reply",
+    "waSend": "Send",
+    "waCopy": "Copy to WhatsApp",
+    "waWindowClosed": "Over 24 hours since they wrote, so only Copy to WhatsApp works.",
+    "waTip": "Send goes out from the office through Bird, for about half a cent. Copy to WhatsApp puts the reply on your clipboard and opens the chat, so you send it from your phone or WhatsApp on this computer. The card closes when your reply shows up.",
     "mailFrom": "From: {{from}}",
     "mailTo": "To: {{to}}",
     "mailCc": "Cc: {{cc}}",
@@ -819,6 +826,8 @@
         "calendar": "Checking the calendar",
         "team": "Talking to the team",
         "savingAttachment": "Saving an attachment",
+        "checkingWhatsApp": "Checking WhatsApp",
+        "suggestingWhatsApp": "Suggesting a WhatsApp reply",
         "integration": "Using an integration",
         "inApp": "Working in {{app}}",
         "working": "Working"
@@ -1496,6 +1505,29 @@
     },
     "openFolder": "Open folder",
     "openFolderFailed": "Couldn't open the folder. It may have been moved or deleted."
+  },
+  "whatsapp": {
+    "title": "WhatsApp",
+    "notConnected": "not connected",
+    "intro": "Your WhatsApp Business number, through Bird. You keep using the WhatsApp Business app on your phone. One team member reads new chats and suggests replies on Needs you; you send them.",
+    "steps": "1. Make a Bird account at bird.com. 2. In Bird, connect your WhatsApp Business app number (keep the app on your phone when it asks). 3. In Bird, make an API key with access to messages and paste it here. Office sends cost about half a cent each; replies you send from your phone cost nothing.",
+    "keyLabel": "Bird API key",
+    "connect": "Connect",
+    "testing": "Checking…",
+    "changeKey": "Change key",
+    "cancel": "Cancel",
+    "number": "Number {{number}}",
+    "numberSoon": "Number shows after the first message",
+    "checkedBy": "Checked by {{name}}",
+    "checkedByNobody": "Nobody checks it yet: give it to someone on their Access tab",
+    "removeSure": "Remove WhatsApp? Nothing is deleted in Bird or on your phone.",
+    "removeAffects": "{{name}} stops checking it.",
+    "access": "WhatsApp",
+    "accessBlurb": "Reads new WhatsApp chats and suggests replies for you on Needs you. You send them.",
+    "canCheck": "{{name}} can check WhatsApp",
+    "accessNone": "Connect WhatsApp in Settings, Connections first.",
+    "heldBy": "{{holder}} checks WhatsApp now. One member checks it.",
+    "moveIt": "Give it to {{name}} instead"
   },
   "mailboxes": {
     "google": {
