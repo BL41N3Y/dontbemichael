@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [Unreleased]
+
+### Added
+- **Business dictionary.** The office keeps what words mean in your business, how they relate and the rules that hold, built from what the team learns as it works. A team member proposes a term, rule or relationship only when it passes four checks. It is not a value (those stay in Company foundations), it names the work that needs it, its meaning is yours rather than every business's, and it showed up in more than one piece of work. Each one reaches you as a card on Needs you with why it is needed, who said it and their exact words. Nothing goes in until you approve, edit, merge or reject it, and the reasons you give for turning one down teach the team what not to propose. The team works only from your approved copy, which is also in Company knowledge to read.
+- **The dictionary in Settings.** Memory and Knowledge, Business dictionary lists your terms, relationships and rules. Add, rename, merge or retire one at once, and see its earlier wording.
+- **A learned answer checked against your rules.** When a team member offers a Company foundations answer it learned, on a question your approved rules cover, Michael checks it against them first.
+
+### Changed
+- **The office floor shows who handles each channel.** Each member who checks a channel has one spot at the front edge: a mailbox post for each address, and WhatsApp as a phone stand beside them, in that member's colours, with one tag naming the channels and the member. Reading a chat or suggesting a reply lights the phone stand and sends a speech bubble to the member's desk. A channel that stopped working shows on its tag with a Fix button that opens the right place in Settings.
+- **WhatsApp on the member's profile.** The member who checks WhatsApp lists it under Uses.
+
 ## [0.5.1] (2026-12-06)
 
 ### Added
