@@ -17,7 +17,7 @@ const loadTs = require('./load-ts.cjs');
 
 const { IntegrationBroker } = loadTs('src/main/integrationBroker.ts');
 const { WHATSAPP_TOOL_OPS } = loadTs('src/shared/whatsapp.ts');
-const SCRIPT = path.resolve(__dirname, '..', 'resources', 'md-whatsapp-mcp.cjs');
+const SCRIPT = path.resolve(__dirname, '..', 'resources/md-whatsapp-mcp.cjs');
 
 function rpc(child) {
   let buf = '';

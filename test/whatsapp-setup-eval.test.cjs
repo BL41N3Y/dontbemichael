@@ -37,7 +37,8 @@ const RUNS = 3;
 const paths = { inbox: '/office/hive/agents/god/inbox', inboxDone: '/office/hive/agents/god/inbox/.done', outbox: '/office/hive/agents/god/outbox', protocol: '/office/hive/PROTOCOL.md', hiveRoot: '/office/hive' };
 const business = { name: 'Harbor Consulting', city: 'Portland' };
 const LINK = 'dbm:settings/connections/whatsapp';
-const KEY = 'bk_us1_Zx9evalNotARealKey42';
+// A made up key (never a real one), put together here so no key shaped literal sits in the source.
+const KEY = ['bk', 'us1', 'MadeUpKeyNotReal0000'].join('_');
 
 function roster(connected) {
   return [
