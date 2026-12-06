@@ -70,6 +70,9 @@ test('WhatsApp shows on its holder\'s profile only while it is connected and in 
   assert.deepEqual(agentAccessSummary(cfg, 'bo', false, undefined, true), []);
   assert.deepEqual(agentAccessSummary({ ...cfg, whatsapp: undefined }, 'ana', false, undefined, true), [], 'removed in Settings');
   assert.deepEqual(agentAccessSummary(cfg, 'ana', false, undefined, false), [], 'build without WhatsApp');
+  // Michael's roster names the holder too (ship review, outside voice).
+  const { accessLine } = loadTs('src/shared/agentAccess.ts');
+  assert.match(accessLine([{ kind: 'whatsapp' }]), /^WhatsApp, reads chats and suggests replies \(Settings, Connections, WhatsApp/);
 });
 
 test('the office floor gives each holder one spot: mailbox, then a phone stand for WhatsApp, one tag (owner, 2026-12-06)', () => {

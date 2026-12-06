@@ -438,13 +438,17 @@ test('a restart reads back every draft, held candidate, turned down reason and t
   assert.equal(again.view().drafts.some((d) => d.name === 'Retainer client'), false, 'still out of the owner\'s view');
 });
 
-test('a broken file is kept beside it and reads as empty', (t) => {
-  // Value: protects=the owner's approved items on a bad write; fails_when=a broken file throws or is lost; why_new=new feature; seam=none
-  const { w, home } = writer(t);
-  fs.mkdirSync(path.join(home, 'private'), { recursive: true });
-  fs.writeFileSync(path.join(home, 'private', 'ontology.json'), '{not json');
-  assert.deepEqual(w.read().approved, []);
-  assert.ok(fs.readdirSync(path.join(home, 'private')).some((n) => n.startsWith('ontology.json.broken-')));
+test('a broken file is kept beside it and reads as empty; no empty copy goes out over the last good one', (t) => {
+  // Value: protects=the owner's approved items on a bad write, and the published copy agents read; fails_when=a broken file throws or is lost, JSON that is not a record is saved over without a copy, or an empty copy replaces the last good one; why_new=new feature, ship review round 2 (outside voice); seam=none
+  for (const bad of ['{not json', '[]', 'null']) {
+    const { w, home, published } = writer(t);
+    fs.mkdirSync(path.join(home, 'private'), { recursive: true });
+    fs.writeFileSync(path.join(home, 'private', 'ontology.json'), bad);
+    assert.deepEqual(w.read().approved, []);
+    assert.ok(fs.readdirSync(path.join(home, 'private')).some((n) => n.startsWith('ontology.json.broken-')), `${bad} kept beside it`);
+    w.publishNow();
+    assert.deepEqual(published, [], 'nothing approved and no copy of its own: nothing published');
+  }
 });
 
 test('the hive route hands a candidate to the writer as the sender, replies, never mails, and drops plain replies', async (t) => {

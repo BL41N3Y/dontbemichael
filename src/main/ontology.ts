@@ -125,7 +125,12 @@ export class Ontology {
       return rec;
     }
     if (text !== null) {
-      try { rec = cleanOntology(JSON.parse(text)); } catch {
+      try {
+        const raw: unknown = JSON.parse(text);
+        // JSON that is not a dictionary record is as broken as bad JSON (ship review).
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('not a dictionary record');
+        rec = cleanOntology(raw);
+      } catch {
         // Kept beside it first, so the approved items it held can be put back;
         // without that copy, nothing is written over it.
         try {
@@ -636,6 +641,9 @@ export class Ontology {
   publishNow(): void {
     if (!this.d.publish || !this.file() || this.unreadableNow()) return;
     const rec = this.read();
+    // Nothing approved and no copy of its own (a broken file was set aside):
+    // never publish an empty copy over the last good one (ship review).
+    if (!rec.approved.length && !rec.publishedId) return;
     const text = this.document();
     const present = !rec.publishedId || !this.d.exists || this.d.exists(rec.publishedId);
     if (rec.publishedId && rec.publishedText === text && present) return;

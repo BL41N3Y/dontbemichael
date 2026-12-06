@@ -101,6 +101,7 @@ export function accessLine(items: AccessItem[]): string | null {
   for (const i of items) {
     if (i.kind === 'mailbox') parts.push(`mailbox ${i.address} (connected in Settings, Connections, Mailboxes; ${sendingWords(i.sending)}, set on their Access tab, Email, Sending)`);
     // Michael's routing guess for outreach (S2): who may write as an address.
+    if (i.kind === 'whatsapp') parts.push('WhatsApp, reads chats and suggests replies (Settings, Connections, WhatsApp; set on their Access tab)');
     if (i.kind === 'send-only') parts.push(`sends only from ${i.address} (Settings, Connections, Mailboxes; ${sendingWords(i.sending)}, set on their Access tab, Email${i.paused ? '; paused: nobody reads it now' : ''})`);
   }
   const connectors = items.flatMap((i) => (i.kind === 'connector' ? [i.key] : i.kind === 'quickbooks' ? [`QuickBooks ${i.changes ? 'with changes' : 'read only'}`] : []));
