@@ -2521,8 +2521,7 @@ times under Pulse, easier setup and the OpenStreetMap sentence, and Status "Late
 Since 0.5.1 (owner, 2026-12-06, site CEO review B3, B5 and B6, eng review E-T6, design review D21): Everything else
 gains a "WhatsApp too" tile right after "A mailbox for every job": "One team member reads new WhatsApp
 Business chats and suggests replies on Needs you. You send them." and a link "How WhatsApp works" to
-`/whatsapp`. Its title carries the official WhatsApp logo at 16 px, `alt=""`, under §9.24's brand rules
-(only once the owner has checked Meta's terms; until then the word alone). The fallback version is v0.5.1
+`/whatsapp`. Its title names WhatsApp in words only, no logo (§9.24's brand rules). The fallback version is v0.5.1
 (5 DEC; Mac 182 MB, Windows 89 MB, as latest.js rounds them), the download links name
 `Dont-Be-Michael-0.5.1-mac-universal.dmg` and `Dont-Be-Michael-0.5.1-win-x64-setup.exe`, and /download's
 static Recently added list is exactly "WhatsApp Business, read and suggest.", "Replies wait on Needs you."
@@ -2571,7 +2570,7 @@ button.
   `og:image` and `twitter:image` `/assets/og-card-whatsapp.png` (§9.7); canonical `/whatsapp`; FAQPage
   JSON-LD matching the visible FAQ word for word, and no HowTo.
 - Hero: two columns, 5fr and 7fr, 56 px apart, 72 px from the top. Left: the mono eyebrow "WhatsApp
-  Business" with the logo before it (brand rules below), the `w-display` h1 "Your team reads WhatsApp too.",
+  Business", words only (brand rules below), the `w-display` h1 "Your team reads WhatsApp too.",
   the lead "The team member you pick reads new customer chats and suggests replies on Needs you. You send
   them.", Download and a secondary "How to connect" to `#connect`, and the meta line "New in v0.5.1 · Mac
   and Windows 11 · Free and open source". Right: the card picture. Under 900 px one column, the picture
@@ -2618,18 +2617,17 @@ button.
 
 New parts, each only on this page so far:
 - The chat bubble: `r-lg` with a 4 px lower left corner, a 1 px `line` ring and `shadow-sm`, padding 10 × 14,
-  name 12/16 600 `ink`, the mono label 11/16 `ink-3`, text 13/19 `ink`. Its ground is the WhatsApp green
-  tint (below), with text at 4.5:1 or better; until that token exists, `card`.
+  name 12/16 600 `ink`, the mono label 11/16 `ink-3`, text 13/19 `ink`. Its ground is `card`, never a WhatsApp
+  green (brand rules below).
 - The step list and the cost table above.
 
-WhatsApp brand rules (design review D21, Meta's WhatsApp brand resources): the logo is only the official
-one from Meta's brand resources, colors unchanged, never redrawn and never anything shaped like the phone
-app's icon; 16 px beside the eyebrow here and beside the How it works tile title (§9.22), `alt=""` because
-the word sits next to it; never headline size, never in the home hero (§9.3) or on the social card (§9.7).
-No "official", "partner" or "certified": nothing that says Meta made or endorses the app. The green is a
-new web token, `wa-green`, its value taken from Meta's pack, used only for the bubble's tint; coral stays
-Needs you only (§2). Both wait for the owner to read Meta's terms and confirm the site may use them; until
-then the page ships with the word alone and the bubble on `card`.
+WhatsApp brand rules (owner, 2026-12-06, closing design review D21 after reading Meta's WhatsApp brand
+resources): the site names WhatsApp in words only, spelled "WhatsApp" in the surrounding type, never shortened
+and never a verb. No WhatsApp logo anywhere, never anything shaped like the phone app's icon, and no WhatsApp
+green: no `wa-green` token, so coral stays Needs you only (§2) and the bubble stays on `card`. Meta's logo needs
+its prior approval and may not sit beside other words, and Meta publishes no green. No "official", "partner" or
+"certified": nothing says Meta made or endorses the app. No trademark or "not endorsed by Meta" line either:
+the app reaches WhatsApp through Bird, not Meta, and the site claims no tie to Meta to disclaim.
 
 When the app changes a Bird step, a link or a cost, the same app PR updates this section, and the site
 follows in its next release.
@@ -2901,6 +2899,7 @@ Needs you rework on `design/studio-v2`, through 2026-10-01). Each row is **Fix**
 | 2026-11-04 | Web: the site catches up with 0.3.2 to 0.3.5, for owners. A new mailbox starts on Send on approval (§9.11, §9.20, §9.21); Office and PDF files show their words in a tab (§9.14); Real costs and the Pulse picture count only the office's own use at the plan's rate, Spent $17.48 (§9.17); Custom REST integrations given per member (§9.5, §9.16); attachments, file handover and the Get featured disclosure on /security (§9.16); the mailboxes FAQ says Only send email (§9.16). |
 | 2026-11-20 | Web: the site catches up with 0.3.9 to 0.4.3, for owners. Two separate businesses, with "the business you are not in waits until you open it" wherever the site says it, and easier setup (§9.12); backup and restore on /security with "Restoring replaces what is on that computer.", in the home FAQ, the trust card, the Reset memory section and a moving note on /download (§9.8, §9.16, §9.19, §9.20, §9.22); attachments (§9.11, §9.16); Always allowed (§9.15, §9.16); the OpenStreetMap address sentence (§9.16); Pulse set times (§9.17); a seventh home FAQ question and a home word cap of at most 933 (§9.19); fallback v0.4.3, Windows 89 MB (§9.22). Site CEO and eng reviews, owner D3 to D11. |
 | 2026-12-06 | Web: WhatsApp Business (app 0.5.1) on the site, for owners. A new `/whatsapp` page (§9.24): side by side hero with the card picture in the app's own words, every reply waits, where messages live, four Bird steps (step 4 "in the app"), cost, a "What is Bird?" FAQ, and Meta's brand rules for the logo and a `wa-green` tint once the owner confirms Meta's terms. Its own social card from a new `whatsapp` reference screen (§9.7, §20). Home: "New: WhatsApp" hero link (§9.3), the inbox card, the trust card, three FAQ answers and a word cap of at most 1000 (§9.19 to §9.21). /security (§9.16), How it works tile, fallback v0.5.1, /download and llms.txt (§9.22). Site CEO, eng and design reviews, owner D2 to D23. |
+| 2026-12-06 | Web: WhatsApp in words only (§9.24, §9.22). D21 closed after the owner read Meta's WhatsApp brand resources: no WhatsApp logo, no `wa-green`, the bubble on `card`, and no Meta trademark or not-endorsed line, since the app reaches WhatsApp through Bird. The site already shipped this way. |
 
 ---
 
