@@ -159,6 +159,24 @@ Go with it: keep only the owner's own words (the answer, the edit, the note) in 
 **Priority:** P2
 **Depends on:** Decision 2 (per-agent grants), Decision 22 (serialized executor); only relevant from Phase 2, when agents make real third-party calls.
 
+## WhatsApp setup (deferred from the CEO review of docs/designs/whatsapp-setup-review.md, 2026-12-05)
+
+### A WhatsApp setup guide with Bird screenshots on the website
+
+**What:** A page on the project website with a screenshot of each Bird screen an owner goes through (making the account, linking the WhatsApp Business app number by QR code, making an API key with WhatsApp messages access), linked from step 1 of the WhatsApp steps in Settings, Connections.
+
+**Why:** The in-app steps say what to click, but Bird's screens are new to owners and the app can't show them. Pictures are where owners stop getting lost.
+
+**Pros:** Fewer owners stuck in Bird; one place to update when Bird changes its screens.
+
+**Cons:** Screenshots go stale when Bird redesigns; the website is a separate repo and a push there is a production deploy.
+
+**Context:** The owner deferred this on 2026-12-05 so the in-app steps ship first. Write it once real owners have shown where they still get stuck. The steps' words are the `whatsapp.stepN*` keys in `src/renderer/src/i18n/locales/en.json`; the link goes on step 1 in `WhatsAppSettings.tsx`.
+
+**Effort:** human M / CC S
+**Priority:** P3
+**Depends on:** the visible WhatsApp steps in Settings (docs/designs/whatsapp-setup-review.md) shipping first.
+
 ## Research agent (deferred from the third ship of mit/named-links, 2026-10-13)
 
 ### Catch money amounts in the privacy check's pattern recheck
