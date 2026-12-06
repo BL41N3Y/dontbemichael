@@ -41,8 +41,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.5.1: WhatsApp Business.** Connect your number through your own Bird account, and a team
-> member reads new chats and suggests replies on Needs you.
+> **New in 0.5.2: a business dictionary.** The team proposes what words mean in your business and
+> the rules that hold, and nothing goes in until you approve it on Needs you.
 
 ## Contents
 

@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.5.1). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.5.2). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -369,6 +369,14 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.5.2 (2026-12-06)
+- Business dictionary: team members propose terms, relationships and rules from their work, each
+  passing four checks, and each reaches the owner as a card on Needs you with the need, who said it
+  and their words. The owner approves, edits, merges or rejects; the team works only from the
+  approved copy, also in Company knowledge. Settings lists it, with add, rename, merge and retire.
+  A learned Company foundations answer on a question the approved rules cover waits for Michael's
+  check. The office floor shows each member's channels as one spot, with WhatsApp as a phone stand.
 
 ### 0.5.1 (2026-12-06)
 - WhatsApp Business, read and suggest, through the owner's own Bird account: the member who holds

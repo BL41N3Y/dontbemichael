@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
-## [Unreleased]
+## [0.5.2] (2026-12-06)
 
 ### Added
 - **Business dictionary.** The office keeps what words mean in your business, how they relate and the rules that hold, built from what the team learns as it works. A team member proposes a term, rule or relationship only when it passes four checks. It is not a value (those stay in Company foundations), it names the work that needs it, its meaning is yours rather than every business's, and it showed up in more than one piece of work. Each one reaches you as a card on Needs you with why it is needed, who said it and their exact words. Nothing goes in until you approve, edit, merge or reject it, and the reasons you give for turning one down teach the team what not to propose. The team works only from your approved copy, which is also in Company knowledge to read.
