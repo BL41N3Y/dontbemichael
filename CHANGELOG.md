@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
-## [Unreleased]
+## [0.5.1] (2026-12-06)
 
 ### Added
 - **WhatsApp Business, read and suggest.** Connect your WhatsApp Business number through your own Bird account in Settings, Connections, WhatsApp, and keep using the WhatsApp Business app on your phone. The team member you choose reads new chats when a customer writes and suggests replies on Needs you. Each card offers Send, which goes out from the office through Bird for about half a cent, and Copy to WhatsApp, which copies the reply and opens the chat so you send it from your phone. The card closes when your reply shows up from either place. Message text stays in Bird; the app keeps only message ids and times.

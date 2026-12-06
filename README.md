@@ -41,8 +41,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.5.0: a new install opens cleanly.** Opening the app from Finder for the first time no
-> longer reports an error before setup.
+> **New in 0.5.1: WhatsApp Business.** Connect your number through your own Bird account, and a team
+> member reads new chats and suggests replies on Needs you.
 
 ## Contents
 
