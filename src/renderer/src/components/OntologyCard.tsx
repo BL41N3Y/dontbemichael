@@ -25,7 +25,7 @@ import {
 
 type Decision = { how: 'approved' | 'rejected' | 'elsewhere' } | { how: 'merged'; into: string };
 
-export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId, raiserName, chipStyle, areaName, hidden = false, ontology, memberName, onAnswer }: {
+export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId, raiserName, chipStyle, areaName, hidden = false, ontology, memberName, isMichael, onAnswer }: {
   /** The candidate ids the card decides: one, or a daily list. */
   ids: string[];
   rowKey: string;
@@ -42,6 +42,8 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
   hidden?: boolean;
   ontology: OntologyView | null;
   memberName: (id: string) => string | undefined;
+  /** Whether an id is Michael's, who relays the owner's words. */
+  isMichael?: (id: string) => boolean;
   /** Answer the card like any Ask me reply; resolves false when the card did not take it. */
   onAnswer: (text: string) => Promise<boolean>;
 }) {
@@ -109,7 +111,7 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
         const draft = open(id);
         return o || !draft
           ? <DoneLine key={id} name={nameOf(id)} decision={o ?? { how: 'elsewhere' }} />
-          : <CandidateBlock key={id} draft={draft} view={ontology} memberName={memberName}
+          : <CandidateBlock key={id} draft={draft} view={ontology} memberName={memberName} isMichael={isMichael}
               onDecided={(d) => { setDecided((m) => ({ ...m, [id]: d })); refreshNeedsYou(); }} />;
       })}
       {allDone && (
@@ -141,10 +143,11 @@ function DoneLine({ name, decision }: { name: string; decision: Decision }) {
 }
 
 /** One candidate: what it would add or change, who said it, and the four buttons. */
-function CandidateBlock({ draft, view, memberName, onDecided }: {
+function CandidateBlock({ draft, view, memberName, isMichael, onDecided }: {
   draft: DraftItem;
   view: OntologyView;
   memberName: (id: string) => string | undefined;
+  isMichael?: (id: string) => boolean;
   onDecided: (d: Decision) => void;
 }) {
   const { t } = useTranslation();
@@ -158,7 +161,11 @@ function CandidateBlock({ draft, view, memberName, onDecided }: {
   const approved = view.approved;
   const target = draft.target ? approved.find((i) => i.id === draft.target) : undefined;
   const terms = approved.filter((i) => i.kind === 'term');
-  const ownerSaid = draft.evidence.some((e) => e.source === 'owner');
+  // "You said this" for the owner's words as you or Michael passed them on; a
+  // teammate quoting a message of yours says it cites it, since the quote is in
+  // the teammate's words (ship review).
+  const ownerSaid = draft.evidence.some((e) => e.source === 'owner' && (e.by === 'owner' || !!isMichael?.(e.by)));
+  const citesOwner = !ownerSaid && draft.evidence.some((e) => e.source === 'owner');
   const oneSource = draft.kind === 'relation' || (draft.evidence.length === 1 && draft.evidence[0].source === 'member');
   const canMerge = draft.kind === 'term' && draft.op === 'add' && terms.length > 0;
   // A likely duplicate: an approved term already answering to this name or an alias.
@@ -184,7 +191,7 @@ function CandidateBlock({ draft, view, memberName, onDecided }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={tag}>{t(`ontology.kind.${draft.kind}`)}</span>
         {draft.op !== 'add' && <span style={tag}>{t(`ontology.card.op.${draft.op}`)}</span>}
-        {ownerSaid && <span style={{ ...tag, background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)' }}>{t('ontology.card.youSaid')}</span>}
+        {(ownerSaid || citesOwner) && <span style={{ ...tag, background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)' }}>{t(ownerSaid ? 'ontology.card.youSaid' : 'ontology.card.citesYou')}</span>}
         {draft.conflict && <span style={{ ...tag, background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)' }}>{t('ontology.card.conflict')}</span>}
       </div>
       <ItemWords draft={draft} target={target} approved={approved} />

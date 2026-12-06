@@ -801,15 +801,6 @@ export class Foundations {
       this.toMichael('Foundation answer to check', `${this.nameOf(from)} offers this answer to "${q}" (${id}), from ${this.describe(from, src)}: ${text}\n\nIt comes from outside the office or from a source the app could not check, so it waits for you. If it is right, send it to "foundations" with "foundation": {"question": "${id}", "answer": "<the answer>", "source": {"confirmed": "<why you trust it>"}}; otherwise leave it.`);
       return `Sent to ${this.michaelName()} to check first, because the app could not check where it came from.`;
     }
-    // F1 (office-ontology.md): a member's learned answer on a question the
-    // owner's approved dictionary has rules for waits for Michael, who checks
-    // it does not contradict them; only the owner's and Michael's own go in.
-    let rules: string[] = [];
-    if (level === 'taught' || level === 'file') { try { rules = this.d.rulesFor?.(id) ?? []; } catch (e) { console.error('[foundations] dictionary rules', e); } }
-    if (rules.length) {
-      this.toMichael('Foundation answer to check against the business dictionary', `${this.nameOf(from)} offers this answer to "${q}" (${id}), from ${this.describe(from, src)}: ${text}\n\nThe owner's approved business dictionary has rules on it:\n${rules.map((r) => `- ${r}`).join('\n')}\n\nIf the answer fits them, send it to "foundations" with "foundation": {"question": "${id}", "answer": "<the answer>", "source": {"confirmed": "<why it fits>"}}. If it contradicts them, it does not go in: raise one card on Needs you asking the owner which is right, and if the owner says the dictionary should change, send the change to "ontology".`);
-      return `Sent to ${this.michaelName()} to check against the business dictionary first.`;
-    }
     const rec = this.read();
     const had = rec.answers[id];
     const list = isListQuestion(id);
@@ -825,6 +816,17 @@ export class Foundations {
     if (had && (level === 'file' || level === 'taught')) {
       this.toMichael('Foundation answers differ', `Two answers to "${q}" (${id}) differ. Kept: "${had.text}", from ${this.nameOf(had.by)}. New, from ${this.nameOf(from)} (${this.describe(from, src)}): ${text}\n\nThe first stays until you decide. To replace it, send the right one to "foundations" with "source": {"confirmed": "<why>"}.`);
       return `A different answer to "${q}" is already recorded, so it stays and ${this.michaelName()} decides.`;
+    }
+    // F1 (office-ontology.md): a member's learned answer on a question the
+    // owner's approved dictionary has rules for waits for Michael, who checks
+    // it does not contradict them; only the owner's and Michael's own go in.
+    // It runs after the already saved and differing answer checks, and when the
+    // rules cannot be read the answer waits for Michael all the same (ship review).
+    let rules: string[] = [];
+    if (level === 'taught' || level === 'file') { try { rules = this.d.rulesFor?.(id) ?? []; } catch (e) { console.error('[foundations] dictionary rules', e); rules = ['(the business dictionary could not be read just now; check the answer against what the owner approved)']; } }
+    if (rules.length) {
+      this.toMichael('Foundation answer to check against the business dictionary', `${this.nameOf(from)} offers this answer to "${q}" (${id}), from ${this.describe(from, src)}: ${text}\n\nThe owner's approved business dictionary has rules on it:\n${rules.map((r) => `- ${r}`).join('\n')}\n\nIf the answer fits them, send it to "foundations" with "foundation": {"question": "${id}", "answer": "<the answer>", "source": {"confirmed": "<why it fits>"}}. If it contradicts them, it does not go in: raise one card on Needs you asking the owner which is right, and if the owner says the dictionary should change, send the change to "ontology".`);
+      return `Sent to ${this.michaelName()} to check against the business dictionary first.`;
     }
     const source: FoundationSourceKind = level;
     const ref = typeof src.owner === 'string' ? src.owner : typeof src.file === 'string' ? src.file : typeof src.system === 'string' ? `${SYSTEM_REF}${oneLine(src.system).slice(0, 60)}` : undefined;

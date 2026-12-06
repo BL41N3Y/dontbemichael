@@ -489,6 +489,7 @@ export function AskMeTab() {
               areaName={area ? deptName(area) : undefined} hidden={isHidden}
               ontology={ontology}
               memberName={(mid) => agents.find((a) => a.id === mid)?.name ?? restorable.find((a) => a.id === mid)?.name}
+              isMichael={(mid) => !!agents.find((a) => a.id === mid)?.isGod}
               onAnswer={(text) => sendAnswer(row, text)}
             />
           );

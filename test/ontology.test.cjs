@@ -196,6 +196,59 @@ test('relationships join two approved terms; rules point at approved terms; reti
   assert.equal(rec.history.filter((h) => h.why === 'retired').length, 2);
 });
 
+test('every proposal kind under every owner decision (ship review state matrix)', (t) => {
+  // Value: protects=the owner's three decisions on every proposal kind; fails_when=rejecting a change or retirement marks the approved item turned down, a retirement approved on the card keeps the item or its relationships, a merge takes a non term, or two approved items share a name; why_new=the earlier tests cover add term only; seam=none; no_claim=the card's buttons (unit only)
+  const { w } = writer(t);
+  const owner = (payload) => w.handle('ryan', { need: 'how we bill', quote: 'the owner said', ref: 'msg-owner', ...payload });
+  owner(term('Client', 'Someone who buys from us'));
+  owner(term('Project', 'Work we do for a client'));
+  approveAll(w);
+  const id = (name) => w.read().approved.find((a) => a.name === name).id;
+  owner({ op: 'add', kind: 'relation', subject: 'Project', verb: 'belongs to', object: 'Client', many: true });
+  approveAll(w);
+  const draft = () => w.read().drafts[0];
+
+  // Reject a change or a retirement: the approved item stays and is not turned down.
+  owner({ op: 'change', target: 'Client', definition: 'Anyone we invoice' });
+  assert.equal(draft().op, 'change');
+  assert.deepEqual(w.decide(draft().id, 'merge', undefined, id('Project')), { ok: false, error: 'invalid' }, 'a change never merges');
+  assert.deepEqual(w.decide(draft().id, 'reject'), { ok: true });
+  assert.equal(w.read().approved.find((a) => a.name === 'Client').definition, 'Someone who buys from us');
+  owner({ op: 'retire', target: 'Client' });
+  assert.deepEqual(w.decide(draft().id, 'merge', undefined, id('Project')), { ok: false, error: 'invalid' }, 'a retirement never merges');
+  assert.deepEqual(w.decide(draft().id, 'reject'), { ok: true });
+  assert.equal(w.read().rejected.length, 0, 'nothing turned down');
+  assert.doesNotMatch(w.context(), /Turned down/);
+  assert.ok(w.read().approved.some((a) => a.name === 'Client'));
+
+  // A change to a relationship that leaves out "many" keeps it.
+  owner({ op: 'change', target: id('Project belongs to many Client'), verb: 'is billed to' });
+  assert.equal(draft().many, true);
+  assert.deepEqual(w.decide(draft().id, 'reject'), { ok: true });
+
+  // A rule or relationship can be turned down, and never merges.
+  owner({ op: 'add', kind: 'rule', text: 'Every project has a signed quote', appliesTo: ['Project'] });
+  assert.deepEqual(w.decide(draft().id, 'merge', undefined, id('Client')), { ok: false, error: 'invalid' });
+  assert.deepEqual(w.decide(draft().id, 'reject'), { ok: true });
+  assert.equal(w.read().rejected.at(-1).key.startsWith('rule:'), true);
+  owner({ op: 'add', kind: 'relation', subject: 'Client', verb: 'refers', object: 'Client', many: true });
+  assert.deepEqual(w.decide(draft().id, 'reject'), { ok: true });
+  assert.equal(w.read().rejected.at(-1).key.startsWith('relation:'), true);
+
+  // Approving a new item under a name an approved item has is refused: merge it instead.
+  owner(term('Job', 'A piece of work'));
+  assert.deepEqual(w.decide(draft().id, 'approve', { name: 'Project' }), { ok: false, error: 'invalid' });
+  assert.equal(w.read().approved.filter((a) => a.name === 'Project').length, 1);
+  assert.deepEqual(w.decide(draft().id, 'reject'), { ok: true });
+
+  // Approve a retirement on the card: the term goes to history with its relationships.
+  owner({ op: 'retire', target: 'Client' });
+  assert.deepEqual(w.decide(draft().id, 'approve'), { ok: true });
+  const rec = w.read();
+  assert.ok(!rec.approved.some((a) => a.name === 'Client' || a.kind === 'relation'));
+  assert.ok(rec.history.some((h) => h.name === 'Client' && h.why === 'retired'));
+});
+
 test('a rule a foundation question asks for goes to Company foundations; a foundation term links, never copies the value (section 11)', (t) => {
   // Value: protects=one home for each fact; fails_when=a value is kept in both stores; why_new=new feature; seam=none
   const { w } = writer(t);
@@ -273,6 +326,39 @@ test('F1: a member\'s learned foundations answer under an approved rule waits fo
   assert.match(f.handle('ryan', { question: 'voice', answer: 'Warm and plain', source: { file } }), /Saved/, 'no rules, no hold');
 });
 
+test('F1 after the usual checks: a repeat is already saved, a differing answer keeps the first, unreadable rules still wait for Michael', (t) => {
+  // Value: protects=the dictionary hold never skips the foundations' own checks and fails closed; fails_when=a repeated answer pings Michael for a dictionary check, a differing one replaces the first, or a thrown rules read lets a learned answer in; why_new=ship review; seam=rulesFor stubbed; no_claim=the hive delivery (unit only)
+  const home = tmp(t, 'md-onto-f1b-');
+  const office = path.join(home, 'Office');
+  fs.mkdirSync(office, { recursive: true });
+  const file = path.join(office, 'terms.txt');
+  fs.writeFileSync(file, 'x');
+  const told = [];
+  let rules = () => [];
+  const f = new Foundations({
+    home: () => home, nameOf: (id) => id, godId: () => 'god', jobs: () => ['sales'],
+    ownerSaid: () => false, inOffice: (p) => p.startsWith(office), tell: (to, subject, body) => told.push({ to, subject, body }),
+    publishDelayMs: 60_000,
+    rulesFor: (id) => rules(id)
+  });
+  assert.match(f.handle('ryan', { question: 'prices', answer: 'Net 30', source: { file } }), /Saved/);
+  rules = () => ['Quotes over 5,000 need the owner\'s sign off'];
+  assert.match(f.handle('ryan', { question: 'prices', answer: 'Net 30', source: { file } }), /Already in the company foundations/);
+  assert.match(f.handle('ryan', { question: 'prices', answer: 'Net 60', source: { file } }), /already recorded, so it stays/);
+  assert.equal(told.at(-1).subject, 'Foundation answers differ');
+  rules = () => { throw new Error('unreadable'); };
+  assert.match(f.handle('ryan', { question: 'voice', answer: 'Warm and plain', source: { file } }), /check against the business dictionary/);
+  assert.equal(f.read().answers.voice, undefined, 'not live while the rules cannot be read');
+});
+
+test('the card says "You said this" only for the owner\'s words from you or Michael; a teammate citing your message says so', () => {
+  // Value: protects=the owner is never shown a teammate's paraphrase as their own words; fails_when=the tag ignores who sent the evidence; why_new=ship review; seam=none; no_claim=the rendered card (source pin)
+  const card = read('src/renderer/src/components/OntologyCard.tsx');
+  assert.match(card, /const ownerSaid = draft\.evidence\.some\(\(e\) => e\.source === 'owner' && \(e\.by === 'owner' \|\| !!isMichael\?\.\(e\.by\)\)\)/);
+  assert.match(card, /t\(ownerSaid \? 'ontology\.card\.youSaid' : 'ontology\.card\.citesYou'\)/);
+  assert.match(read('src/renderer/src/components/AskMeTab.tsx'), /isMichael=\{\(mid\) => !!agents\.find\(\(a\) => a\.id === mid\)\?\.isGod\}/);
+});
+
 test('rulesFor finds the rules on a foundation question\'s term', (t) => {
   // Value: protects=the F1 link; fails_when=rules on the term are missed; why_new=new feature; seam=none
   const { w } = writer(t);
@@ -293,6 +379,25 @@ test('a long dictionary rides as names and the copy\'s id, not the whole copy', 
   assert.ok(ctx.length < O.CONTEXT_MAX);
   assert.match(ctx, /Terms: Term 0, Term 1/);
   assert.match(ctx, /get doc1/);
+});
+
+test('a restart reads back every draft, held candidate, turned down reason and the first fill', (t) => {
+  // Value: protects=after a restart quiet drafts stay hidden, held candidates stay held, reasons and the first fill are kept; fails_when=the file read drops a field; why_new=other tests read the writer's own cache; seam=none; no_claim=two writers at once (one process)
+  const { w, home } = writer(t);
+  w.handle('ryan', term('Retainer client', 'A customer billed a fixed monthly fee'));
+  w.handle('ryan', term('Lead', 'Maybe a buyer', { ref: 'msg-owner' }));
+  w.decide(w.read().drafts.find((d) => d.name === 'Lead').id, 'reject', { why: 'Every business means the same by it.' });
+  for (const n of ['A', 'B', 'C', 'D']) w.handle('ryan', term(`Kind ${n}`, 'x', { ref: 'msg-owner' }));
+  const before = w.read();
+  const again = new Ontology({ home: () => home, now: () => Date.parse('2026-12-06T11:00:00'), publish: () => 'doc', nameOf: (id) => id, godId: () => 'god', tell: () => {}, canTell: () => true, members: () => [], publishDelayMs: 60_000 });
+  const after = again.read();
+  const sorted = (o) => JSON.parse(JSON.stringify(o, Object.keys(o).sort()));
+  assert.deepEqual(after.drafts.map(sorted), before.drafts.map(sorted));
+  assert.deepEqual(after.held, before.held);
+  assert.ok(after.held.length > 0, 'past three a day, some wait');
+  assert.equal(after.rejected[0].why, 'Every business means the same by it.');
+  assert.equal(after.drafts.find((d) => d.name === 'Retainer client').quiet, true);
+  assert.equal(again.view().drafts.some((d) => d.name === 'Retainer client'), false, 'still out of the owner\'s view');
 });
 
 test('a broken file is kept beside it and reads as empty', (t) => {

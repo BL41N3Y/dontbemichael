@@ -330,7 +330,7 @@ export class Ontology {
     const target = rec.approved.find((i) => i.id === t) ?? this.approvedTerm(rec, t) ?? rec.approved.find((i) => keyOf(i.name) === keyOf(t));
     if (!target) return `No approved item "${t.slice(0, 60)}" in the business dictionary. Use "op": "add" for something new.`;
     if (op === 'retire') return this.proposeChange(rec, 'retire', target, { kind: target.kind, name: target.name }, ev, need);
-    const f = this.fields({ ...p, kind: target.kind, name: p.name ?? target.name, subject: p.subject ?? target.subject, object: p.object ?? target.object, verb: p.verb ?? target.verb }, target.kind, rec);
+    const f = this.fields({ ...p, kind: target.kind, name: p.name ?? target.name, subject: p.subject ?? target.subject, object: p.object ?? target.object, verb: p.verb ?? target.verb, many: p.many ?? target.many }, target.kind, rec);
     if (typeof f === 'string') return f;
     if (sameContent(f, target) && (f.kind !== 'term' || keyOf(f.definition ?? '') === keyOf(target.definition ?? ''))) return `The business dictionary already says this: ${itemLine(target, rec.approved)}.`;
     return this.proposeChange(rec, 'change', target, f, ev, need);
@@ -417,6 +417,9 @@ export class Ontology {
     const held = rec.held.filter((h) => h !== draft.id);
     const at = this.iso();
     if (action === 'reject') {
+      // A turned down change or retirement leaves the approved item as it is;
+      // only a new item's name goes on the turned down list (ship review).
+      if (draft.op !== 'add') { this.save({ ...rec, drafts, held }); return { ok: true }; }
       const key = itemKey(draft);
       const by = [...new Set(draft.evidence.map((e) => e.by))];
       const why = line(fields?.why, WHY_MAX);
@@ -437,6 +440,8 @@ export class Ontology {
     let next: OntologyRecord = { ...rec, drafts, held };
     if (draft.op === 'add') {
       if (draft.kind === 'relation' && !(rec.approved.some((i) => i.id === draft.subject) && rec.approved.some((i) => i.id === draft.object))) return { ok: false, error: 'invalid' };
+      // Never two approved items with one name: the owner merges instead (ship review).
+      if (this.approvedMatch(rec, { ...draft, ...edited } as OntologyFields)) return { ok: false, error: 'invalid' };
       const { op: _op, target: _t, createdAt: _c, toldAt: _told, conflict: _conf, ...item } = { ...draft, ...edited };
       next = { ...next, approved: [...next.approved, { ...item, id: this.newId('a'), approvedAt: at, version: 1 }] };
     } else {
