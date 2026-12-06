@@ -7,8 +7,9 @@
  *   a check, an escalation), lighting the wire as it goes and landing with a ping.
  * - A scheduled run (a message from the scheduler) rings the clock on Michael's
  *   wall and travels down the wire to whoever runs the job, with its name.
- * - A mail tool call raises that person's mailbox flag and carries an envelope
- *   along the mail wire: in for a search or read, out for a draft or send.
+ * - A mail or WhatsApp tool call raises the flag on that person's post and
+ *   carries an envelope along its wire: in for a read, out for a draft, a send
+ *   or a suggested reply.
  * - Any other tool call pops a small glyph over the desk (web, terminal, file,
  *   search, books).
  * - A task that reaches Done bursts a check over its owner's pod.
@@ -32,6 +33,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Agent } from '@/store/store';
 import { MAIL_TOOL_OPS } from '@shared/mailboxes';
+import { WHATSAPP_TOOL_OPS } from '@shared/whatsapp';
 import { P, curvePts, dpath, hopPts, type Pt } from './iso';
 import { EXIT, HUB, HUB_TOP, POST_GY, postGx, type PodPlan } from './layout';
 import { deskSpots } from './StudioArt';
@@ -56,8 +58,8 @@ export interface LifeInput {
   godId: string;
   paused: boolean;
   T: SceneTokens;
-  /** Each mailbox id in post order, with the agent who watches it. */
-  posts: { id: string; ownerId?: string }[];
+  /** Each post in order (mailboxes, then WhatsApp), with the agent who watches it. */
+  posts: { id: string; kind: 'mail' | 'chat'; ownerId?: string }[];
   /** Accent color of an agent's department, for their envelopes and pops. */
   accentOf: (agentId: string) => string;
   /** Done task ids with their owner, from the task ledger poll. */
@@ -240,18 +242,21 @@ export function useStudioLife({ seatOf, godId, paused, T, posts, accentOf, done,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Tool calls: mail moves an envelope on the mail wire; anything else pops a glyph.
+  // Tool calls: mail or WhatsApp moves an envelope on its post's wire; anything else pops a glyph.
   useEffect(() => {
     const onHook = (e: { agentId?: string; event: string; tool?: string; blocked?: boolean }) => {
       if (e.blocked) return;
       if (live.current.paused || e.event !== 'PreToolUse' || !e.agentId || !e.tool) return;
       const agentId = e.agentId;
       const mail = /^mcp__md-mail__([a-z_]+)$/.exec(e.tool);
-      if (mail) {
-        const op = MAIL_TOOL_OPS[mail[1]];
+      const chat = /^mcp__md-whatsapp__([a-z_]+)$/.exec(e.tool);
+      if (mail || chat) {
+        // Reading moves it in; a suggested reply or a chat marked handled, out.
+        const op = mail ? MAIL_TOOL_OPS[mail[1]] : WHATSAPP_TOOL_OPS[chat![1]];
         if (!op || op === 'list') return;
+        const kind = mail ? 'mail' : 'chat';
         const { posts: ps, seatOf: s } = live.current;
-        const i = ps.findIndex((p) => p.ownerId === agentId);
+        const i = ps.findIndex((p) => p.kind === kind && p.ownerId === agentId);
         const seat = s.get(agentId);
         if (i < 0 || !seat) return;
         const dir: 'in' | 'out' = op === 'read' ? 'in' : 'out';

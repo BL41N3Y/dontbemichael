@@ -9,7 +9,9 @@ export type AccessItem =
   /** Send only from another member's mailbox (shared-mailboxes.md, S2). */
   | { kind: 'send-only'; address: string; sending: SendingMode; paused: boolean }
   | { kind: 'connector'; key: string }
-  | { kind: 'quickbooks'; changes: boolean };
+  | { kind: 'quickbooks'; changes: boolean }
+  /** Holds the office's WhatsApp ("Can check WhatsApp"). */
+  | { kind: 'whatsapp' };
 
 /**
  * What an agent can actually use right now, for its profile's "Uses" row:
@@ -19,7 +21,7 @@ export type AccessItem =
  * those are a job template's wish list, and an agent was shown "Mailchimp,
  * Instagram / Facebook" it could never reach (owner, 2026-10-02).
  */
-export function agentAccessSummary(cfg: MailAccessConfig & ConnectorConfig, agentId: string, roleReadsBooks: boolean, present?: (agentId: string) => boolean): AccessItem[] {
+export function agentAccessSummary(cfg: MailAccessConfig & ConnectorConfig & { whatsapp?: unknown }, agentId: string, roleReadsBooks: boolean, present?: (agentId: string) => boolean, showWhatsApp: boolean = SHOW_WHATSAPP): AccessItem[] {
   const items: AccessItem[] = [];
   const mailboxId = agentMailboxes(cfg, agentId)[0];
   const mailbox = mailboxId ? (cfg.mailboxes ?? []).find((m) => m.id === mailboxId) : undefined;
@@ -27,6 +29,9 @@ export function agentAccessSummary(cfg: MailAccessConfig & ConnectorConfig, agen
   const grant = sendOnlyGrant(cfg, agentId);
   const granted = grant ? (cfg.mailboxes ?? []).find((m) => m.id === grant.mailbox) : undefined;
   if (grant && granted) items.push({ kind: 'send-only', address: granted.address, sending: grant.sending, paused: grantPaused(cfg, grant.mailbox, present) });
+  // WhatsApp's holder, by the tools' own rule (whatsappAccess): connected, and
+  // "Can check WhatsApp" on.
+  if (showWhatsApp && cfg.whatsapp && cfg.agentCapabilities?.[agentId]?.whatsapp?.enabled) items.push({ kind: 'whatsapp' });
   const connectors = usableConnectors(cfg, agentId, roleReadsBooks).sort((a, b) => a.key.localeCompare(b.key));
   for (const c of connectors) {
     if (isQuickBooksKey(c.key)) {

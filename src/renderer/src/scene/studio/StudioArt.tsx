@@ -602,10 +602,13 @@ function NamePlate({ at: [x, y], name, busy, lit, T, dark }: { at: Pt; name: str
 
 /* ── Mailbox post ─────────────────────────────────────────────────────────── */
 
-export function MailPost({ gx, gy, broken, c, T, active }: {
+export function MailPost({ gx, gy, broken, c, T, active, chat = false }: {
   gx: number; gy: number; broken: boolean; c: Family | null; T: SceneTokens;
   /** Mail moving right now: in (being read) or out (being sent). */
   active?: 'in' | 'out';
+  /** WhatsApp's post: a chat bubble in the slot instead of an envelope. No
+   *  logo and no WhatsApp green (spec 9.24): the owner's colours only. */
+  chat?: boolean;
 }) {
   const [top, left, right] = broken || !c ? T.bill : [c.m, T.boxFront, c.d];
   const acc = broken || !c ? T.coral : c.acc;
@@ -620,8 +623,11 @@ export function MailPost({ gx, gy, broken, c, T, active }: {
         <Box gx={gx - 0.27} gy={gy - 0.2} w={0.54} d={0.4} h={20} z0={30} top={top} left={left} right={right} T={T} />
         <Poly ps={[P(gx - 0.27, gy + 0.2, 30), P(gx + 0.27, gy + 0.2, 30), P(gx + 0.27, gy + 0.2, 34), P(gx - 0.27, gy + 0.2, 34)]} fill={acc} opacity={0.85} />
         <line x1={sa[0]} y1={sa[1]} x2={sb[0]} y2={sb[1]} stroke={active ? acc : T.slot} strokeWidth={2.4} strokeLinecap="round" />
-        {!broken && (
+        {!broken && !chat && (
           <polygon points={pts([P(gx - 0.1, gy + 0.2, 43), P(gx + 0.1, gy + 0.2, 43), P(gx + 0.1, gy + 0.2, 50), P(gx - 0.1, gy + 0.2, 50)])} fill={T.env} stroke={acc} strokeWidth={1} />
+        )}
+        {!broken && chat && (
+          <polygon points={pts([P(gx - 0.12, gy + 0.2, 44), P(gx + 0.12, gy + 0.2, 44), P(gx + 0.12, gy + 0.2, 53), P(gx - 0.04, gy + 0.2, 53), P(gx - 0.1, gy + 0.2, 57), P(gx - 0.09, gy + 0.2, 53), P(gx - 0.12, gy + 0.2, 53)])} fill={T.env} stroke={acc} strokeWidth={1} strokeLinejoin="round" />
         )}
         {/* The flag: raised while mail moves. */}
         <g className={active ? 'cth-st-flag' : undefined}>

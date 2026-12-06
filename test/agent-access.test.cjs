@@ -62,3 +62,25 @@ test('the profile has no "First job": template text, never a real job or whether
   const src = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/components/ProfileTab.tsx'), 'utf8');
   assert.doesNotMatch(src, /firstAction|profile\.firstJob/);
 });
+
+test('WhatsApp shows on its holder\'s profile only while it is connected and in a build with WhatsApp', () => {
+  // Value: protects=the owner can see who checks WhatsApp from the member's side, as with a mailbox; fails_when=a member without "Can check WhatsApp" is listed, the holder shows after WhatsApp is removed, or the build switch is ignored; why_new=WhatsApp had no place in the summary; seam=none
+  const cfg = { whatsapp: { id: 'wa' }, agentCapabilities: { ana: { whatsapp: { enabled: true } }, bo: { whatsapp: { enabled: false } } } };
+  assert.deepEqual(agentAccessSummary(cfg, 'ana', false, undefined, true), [{ kind: 'whatsapp' }]);
+  assert.deepEqual(agentAccessSummary(cfg, 'bo', false, undefined, true), []);
+  assert.deepEqual(agentAccessSummary({ ...cfg, whatsapp: undefined }, 'ana', false, undefined, true), [], 'removed in Settings');
+  assert.deepEqual(agentAccessSummary(cfg, 'ana', false, undefined, false), [], 'build without WhatsApp');
+});
+
+test('the office floor puts WhatsApp in the post row with who checks it, and its activity on its own post', () => {
+  // Value: protects=a visual answer to "who manages WhatsApp" on the floor, like a mailbox; fails_when=the post row is mailboxes only again, a WhatsApp tool call lands on the member's mailbox post, or the post gains a logo colour; why_new=WhatsApp had no floor presence; seam=none
+  const root = path.resolve(__dirname, '..', 'src/renderer/src/scene/studio');
+  const stage = fs.readFileSync(path.join(root, 'StudioStage.tsx'), 'utf8');
+  const life = fs.readFileSync(path.join(root, 'life.tsx'), 'utf8');
+  assert.match(stage, /whatsappHolder\(config\.agentCapabilities\)/);
+  assert.match(stage, /kind: 'chat' as const/);
+  assert.match(stage, /chat=\{m\.kind === 'chat'\}/);
+  assert.match(life, /mcp__md-whatsapp__/);
+  assert.match(life, /p\.kind === kind && p\.ownerId === agentId/);
+  assert.doesNotMatch(stage + life, /wa-green|#25D366/i);
+});

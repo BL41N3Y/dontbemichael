@@ -6826,7 +6826,7 @@ function caseStudyTools(agentId: string): string[] {
   const out: string[] = [];
   try {
     for (const i of agentAccessSummary(readConfig(), agentId, booksReadRoleIds().has(agentId), memberPresent)) {
-      const name = i.kind === 'mailbox' || i.kind === 'send-only' ? 'Email' : i.kind === 'quickbooks' ? 'QuickBooks' : i.key;
+      const name = i.kind === 'mailbox' || i.kind === 'send-only' ? 'Email' : i.kind === 'quickbooks' ? 'QuickBooks' : i.kind === 'whatsapp' ? 'WhatsApp' : i.key;
       if (!out.includes(name)) out.push(name);
     }
     if (agentId === RESEARCH_ID && hive.researchOn()) out.push('Web');

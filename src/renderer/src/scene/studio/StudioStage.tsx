@@ -37,7 +37,8 @@ import { PROGRAM_MARK, PROGRAM_TITLE, PROGRAM_URL } from '@shared/appName';
 import { family, sceneTokens, type Family } from './theme';
 import { HUB, HUB_CARD, POST_GY, cardRect, departmentOf, planStudio, postGx, roleOf, type PodPlan } from './layout';
 import { FLIGHT_MS, bendFor, useStudioLife } from './life';
-import { SHOW_MAILBOXES } from '@shared/buildFeatures';
+import { SHOW_MAILBOXES, SHOW_WHATSAPP } from '@shared/buildFeatures';
+import { whatsappHolder } from '@shared/whatsapp';
 import { DECOR, Decor, Flow, Hub, MailPost, Platform, Pod, PodGlow, StudioDefs, plateAt, plateWidth, type DeskState } from './StudioArt';
 
 /** The program mark's letter size on the stage: small enough to sit inside the
@@ -252,14 +253,27 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
     return m;
   }, [plan]);
 
-  // Mailbox posts: every connected mailbox, and who watches it. None while
-  // SHOW_MAILBOXES is off, which also drops their tags and wires.
-  const mailboxes = SHOW_MAILBOXES ? config.mailboxes ?? [] : [];
-  const ownerOf = (mailboxId: string): Agent | undefined => {
+  // Channel posts: every connected mailbox, then WhatsApp when it is
+  // connected, each with who watches it. A mailbox's post is gone while
+  // SHOW_MAILBOXES is off, WhatsApp's while SHOW_WHATSAPP is, tags and wires too.
+  const mailOwnerOf = (mailboxId: string): Agent | undefined => {
     const entry = Object.entries(config.agentCapabilities ?? {})
       .find(([, c]) => c.email?.enabled && c.email.mailboxes?.[0] === mailboxId);
     return entry ? agents.find((a) => a.id === entry[0]) : undefined;
   };
+  const wa = SHOW_WHATSAPP ? config.whatsapp : undefined;
+  const waHolder = wa ? whatsappHolder(config.agentCapabilities) : undefined;
+  const channels: ChannelPost[] = [
+    ...(SHOW_MAILBOXES ? config.mailboxes ?? [] : []).map((m): ChannelPost => ({
+      id: m.id, kind: 'mail', label: `${m.address.split('@')[0]}@`, title: m.address, owner: mailOwnerOf(m.id),
+      broken: m.status === 'needs-attention', reason: m.statusReason
+    })),
+    ...(wa ? [{
+      id: WHATSAPP_POST, kind: 'chat' as const, label: t('whatsapp.title'), title: wa.businessNumber ? `${t('whatsapp.title')} ${wa.businessNumber}` : t('whatsapp.title'),
+      owner: waHolder ? agents.find((a) => a.id === waHolder) : undefined,
+      broken: wa.status === 'needs-attention', reason: wa.statusReason
+    }] : [])
+  ];
 
   const accentOf = (id: string): string => {
     const a = agents.find((x) => x.id === id);
@@ -269,7 +283,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   const life = useStudioLife({
     seatOf, godId, paused, T, done: snap.done, toYou,
     team: agents.filter((a) => !a.isGod).map((a) => ({ id: a.id, name: a.name })),
-    posts: mailboxes.map((m) => ({ id: m.id, ownerId: ownerOf(m.id)?.id })),
+    posts: channels.map((c) => ({ id: c.id, kind: c.kind, ownerId: c.owner?.id })),
     accentOf
   });
   // Closing time first: banter never flies to or from someone gone home.
@@ -428,23 +442,22 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
           {plan.pods.map((pod) => kickoff[pod.members[0].id] ? (
             <Flow key={`f-${pod.members[0].id}-${kickoff[pod.members[0].id]}`} a={HUB} b={pod.grid} bend={bendFor(pod.grid)} color={T.req} width={2.4} opacity={0.45} T={T} flowing fade />
           ) : null)}
-          {mailboxes.map((m, i) => {
-            const owner = ownerOf(m.id);
-            const seat = owner ? seatOf.get(owner.id) : undefined;
+          {channels.map((m, i) => {
+            const seat = m.owner ? seatOf.get(m.owner.id) : undefined;
             if (!seat || !life.postActive[m.id]) return null;
-            const from: Pt = [postGx(i, mailboxes.length), POST_GY - 0.3];
+            const from: Pt = [postGx(i, channels.length), POST_GY - 0.3];
             return <Flow key={`m-${m.id}`} a={from} b={seat.pod.grid} bend={0.3} color={T.req} width={2.2} opacity={0.5} T={T} flowing fade />;
           })}
           {/* Objects, back to front. */}
           {[
             ...DECOR.map((d) => ({ depth: d.at[0] + d.at[1], node: <Decor key={`decor-${d.at[0]}-${d.at[1]}`} kind={d.kind} at={d.at} T={T} /> })),
-            ...mailboxes.map((m, i) => {
-              const gx = postGx(i, mailboxes.length);
-              const owner = ownerOf(m.id);
+            ...channels.map((m, i) => {
+              const gx = postGx(i, channels.length);
+              const owner = m.owner;
               return {
                 depth: gx + POST_GY,
-                // A mailbox stays bright when its watcher is the one selected.
-                node: <g key={`p-${m.id}`} style={dimStyle(dimmed(owner ? [owner.id] : []) || (!!owner && !!closing?.out.has(owner.id)))}><MailPost gx={gx} gy={POST_GY} broken={m.status === 'needs-attention'} c={owner ? families[departmentOf(owner)] : null} T={T} active={life.postActive[m.id]} /></g>
+                // A post stays bright when its watcher is the one selected.
+                node: <g key={`p-${m.id}`} style={dimStyle(dimmed(owner ? [owner.id] : []) || (!!owner && !!closing?.out.has(owner.id)))}><MailPost gx={gx} gy={POST_GY} broken={m.broken} chat={m.kind === 'chat'} c={owner ? families[departmentOf(owner)] : null} T={T} active={life.postActive[m.id]} /></g>
               };
             }),
             ...plan.pods.map((pod) => ({
@@ -624,16 +637,15 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
           );
         })()}
 
-        {/* Mailbox tags. */}
-        {mailboxes.map((m, i) => {
-          const [x, y] = P(postGx(i, mailboxes.length), POST_GY, 0);
-          const owner = ownerOf(m.id);
-          const broken = m.status === 'needs-attention';
+        {/* Channel tags: the mailbox or WhatsApp, and who watches it. */}
+        {channels.map((m, i) => {
+          const [x, y] = P(postGx(i, channels.length), POST_GY, 0);
+          const owner = m.owner;
+          const broken = m.broken;
           const w = broken ? 170 : 96;
           return (
             <MailTag key={m.id} style={{ position: 'absolute', left: ox + x * k - (broken ? w / 2 - 16 : w / 2), top: oy + (y + 20) * k, minWidth: w, width: 'max-content', maxWidth: 230, ...dimStyle(dimmed(owner ? [owner.id] : []) || (!!owner && !!closing?.out.has(owner.id))) }}
-              width={w} address={m.address} owner={owner?.name} acc={owner ? families[departmentOf(owner)].acc : T.req}
-              broken={broken} reason={m.statusReason} />
+              width={w} post={m} acc={owner ? families[departmentOf(owner)].acc : T.req} />
           );
         })}
 
@@ -931,16 +943,34 @@ function HubCard({ style, god, selected, onSelect, delegated, toYou, kept, board
   );
 }
 
-/* ── Mailbox tag (DESIGN.md 7.18) ─────────────────────────────────────────── */
+/* ── Channel posts and their tags (DESIGN.md 7.18) ─────────────────────────── */
 
-function MailTag({ style, width, address, owner, acc, broken, reason }: {
-  style: CSSProperties; width: number; address: string; owner?: string; acc: string; broken: boolean; reason?: string;
+/** The one WhatsApp post's id; no mailbox id can be it (mailboxes.ts ids are
+ *  made from an address and always hold a letter or digit run, never a colon). */
+const WHATSAPP_POST = 'channel:whatsapp';
+
+/** A post in the row at the platform's front edge: a mailbox, or WhatsApp. */
+interface ChannelPost {
+  id: string;
+  kind: 'mail' | 'chat';
+  /** What the tag shows: the mailbox's local part, or "WhatsApp". */
+  label: string;
+  /** The hover title: the whole address, or WhatsApp and its number. */
+  title: string;
+  owner?: Agent;
+  broken: boolean;
+  reason?: string;
+}
+
+function MailTag({ style, width, post, acc }: {
+  style: CSSProperties; width: number; post: ChannelPost; acc: string;
 }) {
   const { t } = useTranslation();
-  const local = `${address.split('@')[0]}@`;
-  const openMailboxes = () => window.dispatchEvent(new CustomEvent('cth:open-settings', { detail: { section: 'Connections' } }));
+  const { label, title, broken, reason } = post;
+  const owner = post.owner?.name;
+  const openFix = () => window.dispatchEvent(new CustomEvent('cth:open-settings', { detail: { section: 'Connections', group: post.kind === 'chat' ? 'whatsapp' : 'mailboxes' } }));
   return (
-    <div title={address} style={{
+    <div title={title} style={{
       width, ...style, padding: broken ? '5px 9px 6px' : '4px 8px', borderRadius: 10,
       background: broken ? 'var(--cth-coral-soft)' : 'var(--cth-card)',
       boxShadow: `inset 0 0 0 1px ${broken ? 'color-mix(in srgb, var(--cth-coral-base) 35%, transparent)' : 'var(--cth-line)'}, var(--cth-shadow-md)`,
@@ -948,13 +978,13 @@ function MailTag({ style, width, address, owner, acc, broken, reason }: {
       display: 'flex', flexDirection: 'column', gap: 1
     }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <b style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 11, fontWeight: 600, lineHeight: '13px', color: 'var(--cth-ink)' }}>{local}</b>
+        <b style={{ fontFamily: post.kind === 'chat' ? 'var(--cth-font-ui)' : 'var(--cth-font-mono)', fontSize: 11, fontWeight: 600, lineHeight: '13px', color: 'var(--cth-ink)' }}>{label}</b>
         <span style={{ fontSize: 10, lineHeight: '12px', color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{owner ?? t('studio.noOwner')}</span>
       </div>
       {broken && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <em title={reason} style={{ fontStyle: 'normal', fontSize: 10, fontWeight: 600, color: 'var(--cth-coral-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('studio.mailboxBroken')}</em>
-          <button onClick={openMailboxes} style={{
+          <em title={reason} style={{ fontStyle: 'normal', fontSize: 10, fontWeight: 600, color: 'var(--cth-coral-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{post.kind === 'chat' ? t('studio.whatsappBroken') : t('studio.mailboxBroken')}</em>
+          <button onClick={openFix} style={{
             marginInlineStart: 'auto', height: 18, padding: '0 8px', border: 'none', borderRadius: 999, cursor: 'pointer',
             background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)', fontFamily: 'var(--cth-font-ui)', fontSize: 10, fontWeight: 600
           }}>{t('studio.fix')}</button>
