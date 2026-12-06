@@ -66,7 +66,7 @@ export class BirdError extends Error {
 /** Plain words for each kind, read by the owner (Settings, the card) and the member. */
 export const BIRD_ERROR_WORDS: Record<BirdErrorKind, string> = {
   auth: 'Bird refused the key. Paste a new key in Settings, WhatsApp.',
-  wallet: 'Add funds in Bird, under Billing and payments, to send from the office. Copy to WhatsApp still works.',
+  wallet: 'Add funds in Bird to send from the office. Copy to WhatsApp still works.',
   window: 'The 24 hour window closed, so the office can no longer send this. Use Copy to WhatsApp.',
   rate: 'Bird asked the office to slow down. It tries again shortly.',
   'not-found': 'Bird has no such message. It keeps messages for 30 days.',
@@ -703,12 +703,12 @@ export type WhatsAppSaveResult = { ok: true; account: WhatsAppAccount } | { ok: 
 export async function saveWhatsAppKey(deps: WhatsAppAdminDeps, rawKey: unknown): Promise<WhatsAppSaveResult> {
   const key = typeof rawKey === 'string' ? rawKey.trim() : '';
   const region = key ? birdRegionOf(key) : null;
-  if (!region || key.length > 500 || /\s/.test(key)) return { ok: false, reason: 'That is not a Bird key. Make one in Bird under Platform tools, API keys; it starts with bk_.' };
+  if (!region || key.length > 500 || /\s/.test(key)) return { ok: false, reason: 'That is not a Bird key. Make one in Bird under Platform tools, Developer tools, API keys; it starts with bk_.' };
   try {
     await deps.client(key, region).listMessages({ limit: 1 });
   } catch (e) {
     const kind = e instanceof BirdError ? e.kind : 'unknown';
-    if (kind === 'auth') return { ok: false, reason: 'Bird refused this key. Make it in the Bird workspace that has your WhatsApp number, under Platform tools, API keys, with the whatsapp permission set to write.' };
+    if (kind === 'auth') return { ok: false, reason: 'Bird refused this key. Make it in the Bird workspace that has your WhatsApp number, under Platform tools, Developer tools, API keys, with the whatsapp scope set to Write.' };
     if (kind === 'network') return { ok: false, reason: 'Bird could not be reached. Check the internet and try again.' };
     return { ok: false, reason: BIRD_ERROR_WORDS[kind] };
   }

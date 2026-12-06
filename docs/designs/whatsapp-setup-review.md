@@ -139,7 +139,7 @@ take the recommendation on small choices; no approved scope changed.
 |---|---|---|---|
 | 1 | Make a Bird account | Sign up for free. (DR-10) | Sign up at Bird → `BIRD_SIGNUP_URL` |
 | 2 | Link your WhatsApp Business number | In Numbers, choose New number, then Keep using the Business app. Follow Meta's steps, then scan the QR code from the app on your phone: Settings, Account, Business Platform. | Open Numbers → `BIRD_NUMBERS_URL` |
-| 3 | Make an API key | In the same Bird workspace, open Platform tools, API keys, and make a key with the whatsapp permission set to write, which reads and sends. | Open API keys → `BIRD_API_KEYS_URL` |
+| 3 | Make an API key | In the same Bird workspace, open Platform tools, Developer tools, API keys, and make a key with the whatsapp scope set to Write, which reads and sends. | Open API keys → `BIRD_API_KEYS_URL` |
 | 4 | Paste the key here | Your key starts with bk_. | none |
 
 - **Bird addresses** are constants in `src/shared/whatsapp.ts`: `BIRD_SIGNUP_URL`,
@@ -713,8 +713,8 @@ checks 1x.
   - Surfaced by: P3, spec review round 1, OV-7
   - Files: src/shared/whatsapp.ts, en.json, src/main/whatsapp.ts, src/main/hive.ts
   - Verify: each button opens the right Bird page; WhatsApp messages access covers sending
-  - Found: app.bird.com is Bird's older CRM; this platform's dashboard is bird.com/dashboard. Pages from the links in Bird's docs: signup `bird.com/dashboard/signup`, numbers `bird.com/dashboard/w/whatsapp/numbers`, API keys `bird.com/dashboard/w/api-keys`. Keys live under Platform tools, API keys; the permission is `whatsapp` at write (send, which includes read). Keys start `bk_{region}_` (bm_ still accepted in code). Funds: Billing and payments, Overview, Add funds; billing is per organization and Bird documents no link, so Add funds opens the dashboard home. The button and wallet words now say Add funds, as Bird does. Coexistence linking: Numbers, New number, Keep using the Business app, Meta's steps, QR from the app's Settings, Account, Business Platform. Replay rerun after the rule's key words changed: 5 of 5.
-  - Not checked: the pages signed in (signed out, every dashboard path redirects to sign in with returnTo, so a wrong path would not show); the billing page's own address.
+  - Found: app.bird.com is Bird's older CRM; this platform's dashboard is bird.com/dashboard. Pages from the links in Bird's docs: signup `bird.com/dashboard/signup`, numbers `bird.com/dashboard/w/whatsapp/numbers`, API keys `bird.com/dashboard/w/api-keys`. Keys live under Platform tools, API keys; the permission is `whatsapp` at write (send, which includes read). Keys start `bk_{region}_` (bm_ still accepted in code). Funds: Billing overview, Add funds (billing is per organization; its address came from the signed in check below). The button and wallet words now say Add funds, as Bird does. Coexistence linking: Numbers, New number, Keep using the Business app, Meta's steps, QR from the app's Settings, Account, Business Platform. Replay rerun after the rule's key words changed: 5 of 5.
+  - Signed in check (same day, owner's account): API keys, Numbers and billing pages all open. The live menu is Platform tools, Developer tools, API keys (the docs say Platform tools only); the form's Scopes, WhatsApp, `whatsapp` row reads "Send and read WhatsApp messages" with None, Read, Write. Billing is `bird.com/dashboard/o/billing/overview` (Billing overview, with Add funds); `/o/` fills in the organization as `/w/` fills in the workspace. Step 2's New number choices could not be seen (the account is at its one number limit), so its words stay from Bird's docs.
 - [x] **T9 (P1, human: ~1h / CC: ~20min)**: Behavior replay, five cases (passed 2026-12-06: 5 of 5 cases, 3 of 3 runs each, `WHATSAPP_SETUP_EVAL=1 node --test test/whatsapp-setup-eval.test.cjs`)
   - Surfaced by: E1 ship gate (owner rule 2026-11-07)
   - Files: none (a replay run)

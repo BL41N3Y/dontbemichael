@@ -1520,7 +1520,7 @@
     "step2Line": "In Numbers, choose New number, then Keep using the Business app. Follow Meta's steps, then scan the QR code from the app on your phone: Settings, Account, Business Platform.",
     "step2Open": "Open Numbers",
     "step3Title": "Make an API key",
-    "step3Line": "In the same Bird workspace, open Platform tools, API keys, and make a key with the whatsapp permission set to write, which reads and sends.",
+    "step3Line": "In the same Bird workspace, open Platform tools, Developer tools, API keys, and make a key with the whatsapp scope set to Write, which reads and sends.",
     "step3Open": "Open API keys",
     "step4Title": "Paste the key here",
     "step4Line": "Your key starts with bk_.",

@@ -42,16 +42,15 @@ export type WhatsAppOp = 'read' | 'suggest' | 'organize';
 export type BirdErrorKind = 'auth' | 'wallet' | 'window' | 'rate' | 'not-found' | 'bad-request' | 'network' | 'unknown';
 
 /** The Bird pages the setup steps and the Add funds button open
- *  (docs/designs/whatsapp-setup-review.md). Checked 2026-12-05 against Bird's
- *  docs, which link these dashboard pages; a signed out owner lands on Bird's
- *  sign in and returns to the page after. app.bird.com is Bird's older CRM, not
- *  this platform. Billing is per organization and Bird documents no link to it
- *  (Billing and payments, Overview), so Add funds opens the dashboard home. */
+ *  (docs/designs/whatsapp-setup-review.md). Checked 2026-12-05 signed in: the
+ *  /w/ and /o/ paths fill in the owner's own workspace and organization, and a
+ *  signed out owner lands on Bird's sign in and returns to the page after.
+ *  app.bird.com is Bird's older CRM, not this platform. */
 export const BIRD_DASHBOARD_URL = 'https://bird.com/dashboard/';
 export const BIRD_SIGNUP_URL = 'https://bird.com/dashboard/signup';
 export const BIRD_NUMBERS_URL = 'https://bird.com/dashboard/w/whatsapp/numbers';
 export const BIRD_API_KEYS_URL = 'https://bird.com/dashboard/w/api-keys';
-export const BIRD_BILLING_URL = BIRD_DASHBOARD_URL;
+export const BIRD_BILLING_URL = 'https://bird.com/dashboard/o/billing/overview';
 
 /** Who Settings offers to check WhatsApp: workers only. Research holds no office
  *  data and the prep assistant only forwards, so neither is listed; Michael is
