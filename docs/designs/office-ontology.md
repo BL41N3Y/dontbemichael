@@ -1,0 +1,425 @@
+# Business ontology: what the office has learned, approved by the owner
+
+Owner, 2026-12-06:
+
+> ontology is now getting very popular in the world of agentic ai. one thing that we can take
+> advantage is generating ontology from the knowledge learned so far from the running dbm
+> instance ... we can reverse engineer to generate it from the knowledge learned by agents via
+> either owner telling, michael telling or agents recording based on wht they do. This will be
+> useful to a business owner to view it and have the opprtunity to refine.
+
+Decided the same day, after the research below:
+
+> 1. let agents continue to refine and build artifacts that can go to ontology.
+> 2. michael will surface when any new such thing is discovered for owner as a card
+> 3. yes owner will approve everything that becomes ontology
+> 4. so for referring agents can only refer approved copy of ontology which no one can modify
+>    directly unless approved by owner.
+
+Status: plan, not built. Sections 9 and 10 list what still needs the owner. Section 11 (how
+the ontology links to Company foundations) was decided 2026-12-06: the two stay separate and
+linked, with foundations changes F1 and F2.
+
+## 0. Research behind it
+
+Deep research, 2026-12-06: 104 agents and 22 sources. Each claim was checked by three skeptical reviewers; 21 claims survived and 4 were refuted.
+
+- **Generated terms are reliable; generated relationships are not.** Best results on the
+  LLMs4OL 2024 and 2025 benchmarks:
+  - Term typing: about 0.94 F1 on some datasets, with wide variance.
+  - Is-a hierarchy: about 0.21 to 0.66 F1.
+  - Business relationships: about 0.08 F1.
+
+  So the office drafts terms with confidence, and treats relationships as suggestions only.
+- **Constrained generation beats open prompting.** Rules, a supplied list of candidate types,
+  and questions agreed up front all beat letting a model invent a schema. We seed with types the
+  app already has (section 3.2).
+- **Production pattern: a fixed core plus free text at the edges** (Graphiti). Links that match
+  no declared type are kept as free text. Here, the approved ontology is the fixed core and
+  member proposals are the edges.
+- **Keep the source of every fact, with two timelines** (Zep/Graphiti): when it was true in
+  the business, and when the office learned it. Every item can then show who said it, when,
+  and the exact words.
+- **No system found uses who said it to settle a conflict.** Graphiti lets the newer fact win.
+  We add our own rule: the owner's approved copy wins until the owner changes it.
+- **Agent vocabulary starts as a draft that a person approves** (OpenMetadata glossary).
+  Agents read the ontology through tools, and writes go through governed actions
+  (Palantir Ontology MCP, beta).
+- **Wrong suggestions mislead reviewers.** In one small study (n=19), they cut reviewer
+  accuracy by about 28 points. So the card shows the quote and who said it, and Accept is
+  never pre-selected.
+- **Gaps:** nothing was verified on file formats, on a graph view versus a list, or on whether
+  an ontology measurably reduces agent mistakes. Those choices below are design judgment.
+
+## 1. What it is
+
+The office keeps two separate things:
+
+- **Drafts.** Candidate items that members and Michael build and refine as they work. Drafts
+  are never used as truth.
+- **The approved ontology.** Only items the owner approved. This is the one copy that members
+  and Michael refer to, and nobody changes it without the owner's approval.
+
+An item is one of three kinds:
+
+| Kind | Example | Fields |
+| --- | --- | --- |
+| Term | Retainer client: a customer billed a fixed monthly fee | name, definition, aliases, type |
+| Relationship | A project belongs to one customer | subject term, verb, object term, how many (one or many) |
+| Rule | Quotes over 5,000 need the owner's sign off | text, terms it applies to |
+
+`type` comes from the seed list (section 3.2) or is "other". A relationship can only join two
+approved terms.
+
+## 2. The flow
+
+```
+member or Michael learns something while working
+        │  outbox {"to":"ontology", "ontology":{op, kind, ..., quote, ref}}
+        ▼
+Ontology (main, single writer, private/ontology.json)
+        │  source check (owner said? which message?), dedupe by name + aliases
+        │  new candidate, or a conflict with an approved item
+        ▼
+inform to Michael ("new ontology candidate <id>")
+        ▼
+Michael raises a Needs you card  (humanQA kind "ontology", candidate id)
+        ▼
+owner: Approve · Edit and approve · Merge into … · Reject      (nothing pre-selected)
+        │  IPC ontology:decide
+        ▼
+Ontology moves it into approved, keeps history, republishes the read-only copy
+        ▼
+members and Michael read the approved copy (company knowledge, tag "ontology")
+```
+
+### 2.1 Members and Michael build drafts (decision 1)
+
+- This is a new hive route, `"to":"ontology"`, built like `"to":"foundations"`
+  (`src/main/hive.ts:4097`). The ops are:
+  - `add`: a new candidate.
+  - `refine`: better wording, an alias, or more evidence for an existing draft.
+  - `change`: a proposed edit to an approved item.
+  - `retire`: an approved item that no longer holds.
+- Every op carries a `quote` (the words that showed it, 200 characters at most) and a `ref`
+  (a message id, card id, file path or company knowledge doc id). Ops without them are dropped
+  and logged.
+- **Source check.** It follows the same rule as foundations (`foundations.ts:765`). An item a
+  member says the owner told them is marked `owner` only if `ref` matches a real owner message
+  in `owner-said.jsonl`. Otherwise it is marked as the member's own observation.
+- **Refining keeps one draft.** A `refine`, or an `add` whose name or alias matches an open
+  draft, merges into that draft. Its evidence list grows and no new card is raised. So members
+  can keep improving a draft without flooding the owner.
+- **Private memory stays private.** Members propose from their own work and their own notes.
+  The app never reads one member's memory to build drafts.
+
+### 2.2 Michael surfaces each new candidate (decision 2)
+
+- The Ontology writer tells Michael once per new candidate, and once per conflict. Evidence
+  added to an open draft never tells him again.
+- Michael owns the card, like every card. He raises a blocked card with a humanQA entry
+  `{"kind":"ontology","ontology":"<candidate id>"}` and closes it when the owner decides.
+- If the owner rejects a candidate, the same name is not raised again unless new evidence
+  arrives from a different source.
+
+### 2.3 The owner approves everything (decision 3)
+
+- No item enters the approved ontology any other way. That includes items the owner said
+  directly: they still get a card, marked "You said this", so the owner sees the exact wording
+  before it becomes the rule.
+- The card shows:
+  - the item in plain words,
+  - who said it, when, and the quote, with the source opened behind an InfoTip,
+  - for a `change` or a conflict, the approved line beside the proposed line (reusing
+    `lineChanges` from `workStyleText.ts`),
+  - for a likely duplicate, the approved term it may match.
+- Buttons: **Approve**, **Edit**, **Merge into**, **Reject**. None is pre-selected, and Enter
+  does nothing until one is chosen.
+- Relationships and anything marked low confidence show a short line under the item. Draft
+  text, card text without dashes: "Suggested from one source. Check before approving."
+
+### 2.4 Agents read only the approved copy (decision 4)
+
+- **Where it is kept.** `private/ontology.json` holds drafts, approved items and history. No
+  agent can reach `private/`.
+- **The read-only copy.** On each approval the app writes a read-only copy into company
+  knowledge, titled "Business ontology" and tagged `ontology`, the same way
+  `Foundations.publishCopy` works (`foundations.ts:998`). The older copy is removed. Settings
+  shows it read-only, like the foundations copy.
+- **How agents read it.** Through the existing read-only `kg` CLI (`kg get`, `kg search`),
+  plus one prompt line built like `companyKnowledgeLine` (`hive.ts:334`):
+
+  > Use the business ontology in company knowledge for what words mean and the rules that hold.
+  > It is the owner's approved copy. If your work shows something missing or wrong, send it to
+  > the ontology; never work from your own version.
+
+- **Live updates.** When the copy changes, members get a one-line note through the existing
+  knowledge update hook (`hooks.ts:1206`).
+- **Nothing edits the copy directly.** Agents have no write path to company knowledge. The
+  app rewrites the copy only from `approved`, which changes only through `ontology:decide` or
+  the owner's own edit on the Ontology screen.
+
+## 3. Data
+
+### 3.1 `private/ontology.json`
+
+```ts
+type OntologyKind = 'term' | 'relation' | 'rule'
+type OntologySource = 'owner' | 'michael' | 'member'
+
+interface OntologyEvidence {
+  by: string              // agent id, or 'owner'
+  source: OntologySource  // owner only when ref matches owner-said.jsonl
+  ref: string             // message id, card id, file path, kg doc id
+  quote: string           // the words that showed it, 200 chars at most
+  at: string              // when the office learned it
+  trueFrom?: string       // when it became true in the business, if said
+}
+
+interface OntologyItem {
+  id: string
+  kind: OntologyKind
+  name: string            // term name, or a short label for a relation or rule
+  definition?: string     // terms
+  aliases?: string[]      // terms
+  type?: string           // terms: seed type or 'other'
+  subject?: string; verb?: string; object?: string; many?: boolean  // relations (term ids)
+  text?: string           // rules
+  appliesTo?: string[]    // rules (term ids)
+  evidence: OntologyEvidence[]
+}
+
+interface OntologyFile {
+  v: 1
+  approved: (OntologyItem & { approvedAt: string, version: number })[]
+  drafts: (OntologyItem & { op: 'add'|'change'|'retire', target?: string,
+                            raisedAt?: string, conflict?: boolean })[]
+  history: (OntologyItem & { approvedAt: string, until: string, why: 'changed'|'retired'|'merged' })[]
+  rejected: { name: string, at: string, sources: string[] }[]
+}
+```
+
+### 3.2 Seed types (constrained generation)
+
+Taken from what the app already knows, so members pick a type instead of inventing one:
+
+- person roles (the office's job roles)
+- the nine records from `foundations-rules-not-records.md`: customer, reference, deal, support
+  case, project, invoice or bill, supplier, stock item, booking
+- product or service
+- task card
+- other
+
+### 3.3 Approved copy format
+
+The copy is plain Markdown in company knowledge, so every engine can read it with no new tool:
+
+```
+# Business ontology
+
+## Terms
+- **Retainer client** (customer). A customer billed a fixed monthly fee. Also: monthly client.
+
+## Relationships
+- A project belongs to one customer.
+
+## Rules
+- Quotes over 5,000 need the owner's sign off.
+```
+
+An export to SKOS or JSON-LD can come later, if someone asks for it (section 12).
+
+## 4. The owner's screen
+
+The screen uses the less-verbose-UI rule: fields only, and explanations behind an InfoTip.
+
+- **Where.** In Settings, under Memory & Knowledge, as an **Ontology** section next to the
+  company knowledge list. It is a list with three groups: Terms, Relationships, Rules.
+- **Rows.** Each row shows the name and a one-line definition. An InfoTip holds who said it,
+  when and the quote. A small pill shows the number of open drafts, and opens Needs you
+  filtered to ontology cards.
+- **Owner actions.** Rename, edit, merge two terms, and retire. These are the owner's own
+  edits, so they apply at once, record history, and republish the copy.
+- **Templates.** The view is built from `MemoryNotes.tsx` (entries grouped with their
+  source) and `KnowledgeDocList.tsx` (rows with a read-only pill).
+- **No graph in the first phase.** The research found nothing on graph versus list for owners
+  who are not experts, and the owner prefers short screens.
+
+## 5. Conflicts and the owner's word
+
+- An approved item is the rule until the owner changes it.
+- When a member's work contradicts an approved item, the member sends a `change` or `retire`
+  with the quote. It becomes a conflict draft. Michael raises it as a card that shows both
+  versions, and members keep following the approved item meanwhile.
+- When two drafts disagree, they are shown together on one card, and the owner picks one or
+  writes their own.
+
+## 6. Code map
+
+| Piece | File | Built like |
+| --- | --- | --- |
+| Writer, source check, dedupe, publish | `src/main/ontology.ts` (new) | `src/main/foundations.ts` |
+| Types, card detection, Markdown render | `src/shared/ontology.ts` (new) | `src/shared/foundations.ts` |
+| Hive route `"to":"ontology"` | `src/main/hive.ts` beside 4097, drop lists at 3363 and 3636, `onOntology` setter | foundations route |
+| Member and Michael instructions | `teamMemberInstructions`, `michaelInstructions`, `PROTOCOL_BUSINESS_MD` in `hive.ts` | foundations lines |
+| Prompt line | `hive.ts` near `companyKnowledgeLine` | |
+| IPC `ontology:list`, `ontology:decide`, `ontology:edit` | `src/main/index.ts`, `src/preload/index.ts` | `foundations:*` |
+| Card | `src/renderer/src/components/OntologyCard.tsx` (new), in `AskMeTab` | `FoundationCard.tsx` |
+| Settings section | `src/renderer/src/components/OntologyList.tsx` (new) | `MemoryNotes.tsx` |
+| Copy text | `src/renderer/src/i18n/locales/en.json` (no dashes, `{{godName}}`) | |
+| Reset and backup | `src/main/factoryReset.ts` `PRIVATE_ENTRIES`, `src/main/backup.ts` | `foundations.json` |
+| Docs | `docs/FEATURES.md`, `docs/ARCHITECTURE.md`, `HIVE.md`, `CHANGELOG.md` | |
+
+## 7. Tests
+
+| Test | What it checks |
+| --- | --- |
+| `test/ontology.test.cjs` | The route accepts add, refine, change and retire; drops ops without a quote and ref; dedupes by name and alias; refine never re-informs Michael; owner source only with a matching owner-said id |
+| `test/ontology-approve.test.cjs` | Only `ontology:decide` and owner edits move items into approved; history is kept; the copy is republished and the old copy removed; a rejected name is not raised again without new evidence |
+| `test/ontology-readonly.test.cjs` | The copy in company knowledge is read-only in Settings; no agent write path to `private/ontology.json` (member wall) |
+| `test/ontology-card.test.cjs` | The card shows quote, speaker and both versions on a change; no button is pre-selected |
+| `test/ontology-conflict.test.cjs` | A member contradiction becomes a conflict draft; approved stays in force |
+| existing `no-dashes`, `i18n-god-name`, `i18n-keys-exist`, `member-memory-private` | Still pass |
+
+## 8. Phases
+
+1. **Draft to approved.** Store, route, Michael card, approval, read-only copy, prompt line.
+   Terms and rules only.
+2. **The owner's screen.** The Ontology list in Settings with edit, rename, merge, retire and
+   history.
+3. **Relationships.** Relationship drafts between approved terms, shown as plain sentences.
+4. **Later, if asked.** Export as SKOS or JSON-LD, and a graph view.
+
+## 9. Agent behavior changes (each needs the owner's decision)
+
+| # | Today | Proposed | Who | What the owner sees |
+| --- | --- | --- | --- | --- |
+| B1 | Members note what they learn in their own memory or in records | Members also send candidate terms, rules and relationships to the ontology route, with a quote and source, and refine open drafts | Every member and Michael | Nothing until a new candidate exists |
+| B2 | Michael raises cards for owner asks and foundations | Michael raises one card per new ontology candidate and per conflict | Michael | An ontology card in Needs you |
+| B3 | Members work from memory, records, foundations and company knowledge | Members and Michael treat the approved ontology as the meaning of business words and the rules that hold, above their own notes | Every member and Michael | More consistent wording; drafts when something is missing |
+| B4 | The newer fact usually wins | A member's observation never overrides an approved item; it becomes a conflict card and the approved item stays in force | Every member and Michael | Conflict cards showing both versions |
+
+## 10. Open questions for the owner
+
+1. **Name on screen.** Is "Ontology" the word owners see, or something plainer like
+   "Business dictionary"? Recommendation: "Business dictionary" on screen, with "ontology"
+   in the InfoTip.
+2. **Card volume.** One card per candidate (your decision 2), or one daily card that lists
+   that day's candidates when there are more than three? Recommendation: one per candidate,
+   plus a daily batch only past three, so a busy week stays readable.
+3. **First fill.** On a running office, should Michael ask each member once to propose what
+   they already know, so the first drafts arrive in a batch? Or should drafts start only from
+   new work? Recommendation: ask once, after the feature ships.
+4. **Rules that bind.** Should an approved rule only inform members, or also block an action
+   the app can check (for example a quote amount on an email approval)? Recommendation: inform
+   only in phases 1 to 3.
+
+## 11. Company foundations and the ontology: separate, linked
+
+Owner asked on 2026-12-06 how Company foundations compares with the ontology, whether the two
+can connect or become one, and what else it implies. This section records a second deep
+research run (107 agents, 24 sources, 17 claims confirmed and 8 refuted) and what it means for
+both designs. Nothing here is decided yet.
+
+### 11.1 What the research says
+
+- **They are two different kinds of thing** (W3C SKOS/OWL note, Keet and Khan 2024, Monfardini
+  2023 CQ survey; 3-0). Most foundations answers are facts about this one business: our
+  financial year, our ideal customer. The ontology is the vocabulary and rules used to describe
+  the business: what an invoice is, and that a project belongs to one customer. Merging them
+  would put a filled-in profile and a dictionary in one store.
+- **The foundation questions are the bridge** (TOVE, Gruninger and Fox; Keet and Khan;
+  3-0). In ontology work, a fixed set of "competency questions" decides what an ontology must
+  cover. A scoping question does not need the ontology to hold its answer. So "What is our
+  financial year?" can justify a *Financial year* term in the ontology while the answer stays
+  in foundations.
+- **The bridge only goes part way.** Foundation questions ask about this business, and only
+  1.6% of ontology engineers rely on that kind of question alone. Terms the agents propose
+  will reach well past the foundation questions.
+- **Keep foundations small and always in context, and let agents look up the ontology**
+  (Anthropic context engineering, Wedge et al. 2026). Context has diminishing returns. Merging
+  a growing ontology into the always-carried foundations would undo the reason foundations is
+  short.
+- **Don't let the ontology be the only grounding** (A2RAG 2026 and Terrenzi 2026, preprints).
+  Turning text into graph links drops conditions and thresholds, and a sparse graph grounds
+  agents poorly. Each rule keeps its source wording, and the foundations text stays.
+- **Vendors treat an ontology as one context source among several**, with drafts approved by
+  a person (Palantir Agent Studio, Microsoft Fabric IQ "proposal-first"). Claims that Microsoft
+  deliberately keeps policies apart from its ontology were refuted, so no vendor sets the exact
+  boundary.
+- **The two approval models clash once linked** (OWASP ASI06, 2026). OWASP warns against
+  feeding an agent's own output straight back into trusted memory ("bootstrap poisoning"). It
+  asks for provenance, trust levels, and a person checking high-impact memory, not approval of
+  every write. A learned foundations answer goes live at once. If it flowed into the ontology,
+  an unapproved answer could reach the approved copy, or contradict it.
+- **Gaps:** nothing survived on Salesforce, dbt, Atlan, Collibra, OpenMetadata, Glean, Notion,
+  HubSpot, Jasper, OpenAI or Anthropic memory, or Zep. The graph evidence is from question-answering
+  benchmarks, not business agents. Treating "separate and linked" as best is a synthesis
+  of these sources. No source tested it directly.
+
+### 11.2 Proposed split
+
+| | Company foundations | Business ontology |
+| --- | --- | --- |
+| Holds | Answers about this business: values, rules a job needs, where records live | What business words mean, how they relate, and rules that span terms |
+| Example | Financial year: April to March | Financial year: the 12 months our books and targets are counted in |
+| Shape | Fixed questions per job, shipped with every install | Grows from what the office learns |
+| How agents get it | Always in context, their job's section | Looked up in company knowledge when needed |
+| Who makes it live | Owner, or a learned answer with its source (today) | Owner approval only |
+
+**One home for each fact.**
+- A value or rule that a foundation question asks for lives only in foundations.
+- An ontology item never copies it. It points to the question instead ("value: see
+  foundations, Finance 1").
+- An ontology rule exists only where no foundation question covers it.
+
+### 11.3 How the two link
+
+- **Scope.** Each foundation question names the term it relies on (financial year, ideal
+  customer, invoice). When an approved term is missing, the app seeds a draft for it. That
+  draft still goes through the owner's card, like any other.
+- **Pointers.** An ontology term can carry `foundation: "<question id>"`. The approved copy
+  prints "Our value: Company foundations, Finance 1". It never prints the value itself, so the
+  two never drift apart.
+- **Duplicate check.** When a rule draft matches a foundation question, the app does not raise
+  an ontology card. It treats the draft as a foundations answer (the foundations rules apply),
+  and Michael is told once.
+- **No bootstrap loop.** A draft whose only evidence is a learned foundations answer counts as
+  the member's own observation, never as the owner's. Approving it does not approve the
+  foundations answer.
+- **Precedence.** Owner-written or owner-approved content in either store beats learned
+  content. A learned foundations answer that contradicts an approved ontology item does not go
+  live. It becomes a card to Michael, and from him to the owner. Members keep the approved
+  wording in the meantime.
+
+### 11.4 What changes for foundations
+
+Decided by the owner, 2026-12-06: **F1 and F2, in ontology phase 1. F3 is not adopted.**
+
+| # | Today | Decided |
+| --- | --- | --- |
+| F1 | A learned answer goes live at once, if the question is empty and the answer has a source | Unchanged, except for an answer that contradicts an approved ontology item. That one becomes a card to Michael and does not go live; members keep the approved wording meanwhile |
+| F2 | Foundations stand alone | Each question names its term; a missing term seeds an ontology draft, which still needs the owner's card |
+
+Not adopted: **F3**. This option would have marked learned answers to policy questions "learned,
+not yet confirmed" until the owner confirmed them. Learned foundations answers stay as the
+owner set them on 2026-10-19: live at once, with who, when and where it came from.
+
+### 11.5 Other implications
+
+- **The owner's view.** The two stores should sit side by side in Settings, Memory &
+  Knowledge. A foundations answer shows its dictionary term behind an InfoTip, and a term shows
+  "Our value" when a foundation answers it.
+- **Pulse.** Leave the foundations count as it is. A count of how many foundation terms are
+  defined could come later, but it adds a number owners may not read. Not proposed for phase 1.
+- **Migration.** There is none. Foundations keeps its file, route and cards. The ontology adds
+  its own, and the links are new fields on both.
+- **Cost.** Members' context grows by one prompt line, not by the ontology.
+
+## 12. Not in scope
+
+- Reading members' private memory to build drafts.
+- Auto-approve at any confidence, including for what the owner said.
+- An MCP server for the ontology (company knowledge reaches every engine already).
+- A graph view, OWL, SHACL, or SKOS/JSON-LD export (phase 4 at the earliest).
+- Fine-tuning a model per business.
