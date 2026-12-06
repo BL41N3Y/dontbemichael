@@ -165,6 +165,12 @@ export function businessDataFolder(userData: string, officeId: string): string {
  *  hive and palace where they resolve, Research's and the checks' Claude Code
  *  conversations). Returns the paths it could not remove; a reset carries on
  *  past them rather than stopping half way. */
+/** The copies of Company foundations and the Business dictionary that could
+ *  not be read, kept beside them. */
+function brokenCopies(dir: string): string[] {
+  try { return readdirSync(dir).filter((n) => /^(foundations|ontology)\.json\.broken-/.test(n)).map((n) => join(dir, n)); } catch { return []; }
+}
+
 export function eraseOfficeData(p: { home: string | null; userData: string; extra?: string[]; knowledgeRoot?: string | null; officeId?: string | null }): string[] {
   const home = p.home && isOfficeFolder(p.home) ? p.home : null;
   // Company knowledge the owner moved out of the app's data folder: its store's
@@ -176,6 +182,8 @@ export function eraseOfficeData(p: { home: string | null; userData: string; extr
     ...(home ? appWorktrees(home) : []),
     ...(home ? OFFICE_FOLDER_ENTRIES.map((n) => join(home, n)) : []),
     ...(home ? PRIVATE_ENTRIES.map((n) => join(privateRoot(home), n)) : []),
+    // The copies a record that could not be read leaves beside it (ship review).
+    ...(home ? brokenCopies(privateRoot(home)) : []),
     // Only the app's own office record, never an owner's file of that name.
     ...(home && readOfficeRecord(home) ? [officeRecordPath(home)] : []),
     // Once each business keeps its own files (separate-businesses.md), only this

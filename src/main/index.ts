@@ -6743,11 +6743,11 @@ ipcMain.handle('foundations:snooze', (_evt, id: unknown) => foundations.snooze(i
 // The business dictionary (office-ontology.md): the ontology card and the
 // dictionary in Settings. Only the owner's decisions change the approved items.
 ipcMain.handle('ontology:get', () => ontology.view());
-ipcMain.handle('ontology:decide', (_evt, draftId: unknown, action: unknown, fields: unknown, into: unknown) => ontology.decide(draftId, action, (fields && typeof fields === 'object' ? fields : undefined) as never, into));
-ipcMain.handle('ontology:add', (_evt, kind: unknown, fields: unknown) => ontology.ownerAdd(kind, (fields && typeof fields === 'object' ? fields : {}) as never));
-ipcMain.handle('ontology:edit', (_evt, id: unknown, fields: unknown) => ontology.ownerEdit(id, (fields && typeof fields === 'object' ? fields : {}) as never));
-ipcMain.handle('ontology:retire', (_evt, id: unknown) => ontology.ownerRetire(id));
-ipcMain.handle('ontology:merge', (_evt, fromId: unknown, intoId: unknown) => ontology.ownerMerge(fromId, intoId));
+ipcMain.handle('ontology:decide', (evt, draftId: unknown, action: unknown, fields: unknown, into: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.decide(draftId, action, (fields && typeof fields === 'object' ? fields : undefined) as never, into));
+ipcMain.handle('ontology:add', (evt, kind: unknown, fields: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerAdd(kind, (fields && typeof fields === 'object' ? fields : {}) as never));
+ipcMain.handle('ontology:edit', (evt, id: unknown, fields: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerEdit(id, (fields && typeof fields === 'object' ? fields : {}) as never));
+ipcMain.handle('ontology:retire', (evt, id: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerRetire(id));
+ipcMain.handle('ontology:merge', (evt, fromId: unknown, intoId: unknown) => !fromAppPage(evt) ? { ok: false, error: 'invalid' } : ontology.ownerMerge(fromId, intoId));
 ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => {
   // Opening Pulse starts the backfill too, not only the 30 s beat, so a first
   // look right after an update gets the past weeks (the view refreshes when

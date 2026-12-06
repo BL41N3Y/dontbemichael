@@ -90,6 +90,9 @@ const OWNER_REF = 'owner:dictionary';
 
 export class Ontology {
   private cache: { home: string; rec: OntologyRecord } | null = null;
+  /** Set while the file could not be read and no copy of it was kept: nothing
+   *  is written over it until a read works again (ship review). */
+  private unreadable = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly d: OntologyDeps) {}
@@ -113,11 +116,29 @@ export class Ontology {
     if (this.cache?.home === home) return this.cache.rec;
     const file = this.file()!;
     let rec = emptyOntology();
-    try { if (existsSync(file)) rec = cleanOntology(JSON.parse(readFileSync(file, 'utf8'))); } catch {
-      // Kept beside it first, so the approved items it held can be put back.
-      try { copyFileSync(file, `${file}.broken-${this.iso().replace(/[:.]/g, '-')}`); } catch { /* best effort */ }
-      console.error('[ontology] ontology.json could not be read; kept a copy beside it and started empty');
+    let text: string | null = null;
+    try { if (existsSync(file)) text = readFileSync(file, 'utf8'); } catch (e) {
+      // A file that cannot be read now (locked, a disk hiccup) is never written
+      // over: nothing is cached, so the next read tries again (ship review).
+      console.error('[ontology] ontology.json could not be read; nothing is saved until it can be', e);
+      this.unreadable = true;
+      return rec;
     }
+    if (text !== null) {
+      try { rec = cleanOntology(JSON.parse(text)); } catch {
+        // Kept beside it first, so the approved items it held can be put back;
+        // without that copy, nothing is written over it.
+        try {
+          copyFileSync(file, `${file}.broken-${this.iso().replace(/[:.]/g, '-')}`);
+          console.error('[ontology] ontology.json could not be read; kept a copy beside it and started empty');
+        } catch (e) {
+          console.error('[ontology] ontology.json could not be read or copied; nothing is saved until it can be', e);
+          this.unreadable = true;
+          return rec;
+        }
+      }
+    }
+    this.unreadable = false;
     this.cache = { home, rec };
     return rec;
   }
@@ -125,6 +146,7 @@ export class Ontology {
   private save(rec: OntologyRecord): void {
     const file = this.file();
     if (!file) return;
+    if (this.unreadable) { console.error('[ontology] not saved: ontology.json could not be read'); return; }
     mkdirSync(dirname(file), { recursive: true });
     writeFileAtomic(file, JSON.stringify(rec, null, 2));
     this.cache = { home: this.d.home()!, rec };
@@ -612,6 +634,8 @@ export interface OntologyCopyStore {
 /** Publish the Business dictionary copy: one copy in the store, every older one removed. */
 export function publishOntologyCopy(store: OntologyCopyStore, text: string, changed?: () => void): string | undefined {
   const r = store.ingestText(text, { title: ONTOLOGY_TITLE, tags: [ONTOLOGY_TAG] }) as { docId?: string } | undefined;
+  // No new copy, no removal: the last good copy stays (ship review).
+  if (!r?.docId) return undefined;
   for (const d of store.list()) {
     if (d.id !== r?.docId && isOntologyDoc(d)) { try { store.remove(d.id); } catch { /* gone already */ } }
   }

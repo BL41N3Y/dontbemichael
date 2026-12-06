@@ -370,6 +370,29 @@ test('rulesFor finds the rules on a foundation question\'s term', (t) => {
   assert.deepEqual(w.rulesFor('voice'), []);
 });
 
+test('a file that cannot be read is never written over; a failed publish keeps the last copy; hundreds of terms stay within the context budget', (t) => {
+  // Value: protects=the owner's approved dictionary and its copy survive a bad read or a failed publish, and every turn's context stays bounded; fails_when=a read error or an uncopyable broken file is followed by a save over it, a publish with no new copy removes the old one, or the names list grows past CONTEXT_MAX; why_new=ship review (outside voice); seam=none; no_claim=a real disk error (a folder stands in for an unreadable file)
+  const { w, home } = writer(t);
+  const file = path.join(home, 'private', 'ontology.json');
+  fs.mkdirSync(file, { recursive: true }); // reading a folder throws, like a locked file
+  assert.deepEqual(w.read().approved, []);
+  w.ownerAdd('term', { name: 'Client', definition: 'Someone who buys' });
+  assert.ok(fs.statSync(file).isDirectory(), 'nothing written over it');
+  fs.rmSync(file, { recursive: true });
+  assert.deepEqual(w.ownerAdd('term', { name: 'Client', definition: 'Someone who buys' }).ok, true, 'saves again once it reads');
+  assert.ok(fs.statSync(file).isFile());
+
+  const removed = [];
+  const old = [{ id: 'old', tags: ['ontology'] }];
+  assert.equal(publishOntologyCopy({ ingestText: () => undefined, list: () => old, remove: (x) => removed.push(x) }, 'text'), undefined);
+  assert.deepEqual(removed, [], 'the last good copy stays');
+
+  const ctx = O.ontologyContext({ approved: Array.from({ length: 300 }, (_, i) => ({ id: `t${i}`, kind: 'term', name: `A rather long business term number ${i}`, evidence: [], approvedAt: '', version: 1 })), publishedId: 'doc9' });
+  assert.ok(ctx.length <= O.CONTEXT_MAX, `context is ${ctx.length}`);
+  assert.match(ctx, /and \d+ more in the copy/);
+  assert.match(ctx, /get doc9/);
+});
+
 test('a long dictionary rides as names and the copy\'s id, not the whole copy', (t) => {
   // Value: protects=the context budget (section 11); fails_when=a large dictionary floods every turn; why_new=new feature; seam=none
   const { w } = writer(t);

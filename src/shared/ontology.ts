@@ -310,7 +310,12 @@ export function ontologyContext(rec: Pick<OntologyRecord, 'approved' | 'publishe
   const names = rec.approved.filter((i) => i.kind === 'term').map((t) => t.name).sort((a, b) => a.localeCompare(b));
   const rules = rec.approved.filter((i) => i.kind === 'rule').length;
   const relations = rec.approved.filter((i) => i.kind === 'relation').length;
-  return `${head}\n\nTerms: ${names.join(', ')}. Also ${rules} rules and ${relations} relationships.${rec.publishedId ? ` Read the whole copy with get ${rec.publishedId} in company knowledge before work that depends on a term's meaning or a rule.` : ''}${tail}`;
+  // The names too stay within the budget; the rest are in the copy (ship review).
+  const shown: string[] = [];
+  let room = CONTEXT_MAX - head.length - tail.length - 400;
+  for (const n of names) { if (n.length + 2 > room) break; shown.push(n); room -= n.length + 2; }
+  const more = names.length - shown.length;
+  return `${head}\n\nTerms: ${shown.join(', ')}${more ? `, and ${more} more in the copy` : ''}. Also ${rules} rules and ${relations} relationships.${rec.publishedId ? ` Read the whole copy with get ${rec.publishedId} in company knowledge before work that depends on a term's meaning or a rule.` : ''}${tail}`;
 }
 
 /** The owner's latest turned down items, as examples of what does not belong

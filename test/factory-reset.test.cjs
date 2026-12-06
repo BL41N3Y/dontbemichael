@@ -38,6 +38,8 @@ test('reset erases everything the app made for the office, and keeps the owner\'
   seed(home, OFFICE_FOLDER_ENTRIES);
   fs.mkdirSync(path.join(home, 'private'));
   seed(path.join(home, 'private'), PRIVATE_ENTRIES);
+  // Copies of a record that could not be read, kept beside it (ship review).
+  seed(path.join(home, 'private'), ['foundations.json.broken-2026-12-06T10-00-00-000Z', 'ontology.json.broken-2026-12-06T10-00-00-000Z']);
   writeOfficeRecord(home, { version: 1, businessName: 'Northside Bakery', team: [] });
   seed(userData, APP_DATA_ENTRIES);
   // What must stay: the owner's own file in the office folder, the archived
