@@ -16,11 +16,13 @@
  *   ?shot=kelly-memory            Kelly's panel, Memory tab
  *   ?shot=hire                    The hire wizard over the office
  *   ?shot=settings-autonomy       Settings, Agents
+ *   ?shot=whatsapp                The Office view with Kelly's WhatsApp suggestion
+ *                                 open on Needs you (the /whatsapp social card)
  *   #dark                         dark theme
  *   ?at=10:42                     the time of day the clock shows
  */
 import './clock';
-import { officeConfig, roster } from './mock';
+import { officeConfig, roster, WA_PROPOSAL } from './mock';
 import '@/design/global.css';
 import '@/i18n';
 import { Component, type ReactNode } from 'react';
@@ -156,9 +158,14 @@ const SHOTS: Record<string, Record<string, unknown>> = {
   'file-tab': { floorView: 'file', needsYouOpen: true, fileTabs: [{ id: REPORT_PATH, title: 'Pipeline report 2026-10-09', kind: 'markdown', who: { assignee: 'dwight' }, openedAt: 0 }], activeFileTab: REPORT_PATH },
   'kelly-memory': { selectedId: 'kelly', needsYouOpen: false, sidebarTab: 'memory' },
   hire: {},
-  'settings-autonomy': {}
+  'settings-autonomy': {},
+  // The office is open (DESIGN.md 7.24), so the board's answers are open too.
+  whatsapp: { launchLock: false, opening: { kind: 'over' } }
 };
 const ONBOARDING: Record<string, 'business' | 'team' | 'ready'> = { 'onboarding-team': 'team', 'onboarding-business': 'business', 'onboarding-ready': 'ready' };
+// Kelly's WhatsApp suggestion on Needs you (branding/DESIGN.md 9.7, 9.24).
+// It comes first, so it is the card that shows open.
+if (shot === 'whatsapp') Object.assign(w.cth, { listScheduleRequests: async () => [] }), w.__proposals = [WA_PROPOSAL];
 // The Ready step on a computer where Claude is installed but not signed in yet.
 if (shot === 'onboarding-ready') (window as unknown as Record<string, unknown>).__engine = { applies: true, installed: true, signedIn: false, needed: true };
 
