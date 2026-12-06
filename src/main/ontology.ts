@@ -7,6 +7,7 @@
  *
  *   member ─(add | refine | change | retire, quote, ref)─► handle()
  *     ├─ source: an owner message the app kept as reaching the sender, Michael, or the member
+ *     ├─ gates (section 13): a need named; quiet until a second piece of work shows it
  *     ├─ matched on name, aliases or words: refine an open draft, never a second one
  *     ├─ a rule a foundation question asks for goes to Company foundations instead
  *     ├─ a new candidate ─► Michael raises its card (three a day one by one, then one daily list)
@@ -19,7 +20,7 @@ import { privateRoot } from '../shared/agentPrivatePaths';
 import { writeFileAtomic } from './atomicFile';
 import { FOUNDATION_QUESTIONS, FOUNDATION_TERMS, isFoundationId, type FoundationId } from '../shared/foundations';
 import {
-  ALIASES_MAX, DEFINITION_MAX, NAME_MAX, ONTOLOGY_SINGLE_PER_DAY, ONTOLOGY_TAG, ONTOLOGY_TITLE, QUOTE_MAX, RULE_MAX, SEED_TYPES,
+  ALIASES_MAX, DEFINITION_MAX, NAME_MAX, NEED_MAX, ONTOLOGY_SINGLE_PER_DAY, WHY_MAX, ONTOLOGY_TAG, ONTOLOGY_TITLE, QUOTE_MAX, RULE_MAX, SEED_TYPES,
   cleanOntology, emptyOntology, isOntologyDoc, itemKey, itemLine, keyOf, line, localDay, ontologyContext, renderOntology, sameContent, termNamed,
   type ApprovedItem, type DraftItem, type DraftOp, type OntologyEvidence, type OntologyFields, type OntologyKind, type OntologyRecord, type OntologySource, type OntologyView, type PastItem
 } from '../shared/ontology';
@@ -41,8 +42,6 @@ export interface OntologyDeps {
   canTell?: () => boolean;
   /** The team members (not Michael, not Research), for the first fill. */
   members?: () => string[];
-  /** Company foundations questions this office answered, for F2. */
-  answeredQuestions?: () => FoundationId[];
   changed?: () => void;
   publishDelayMs?: number;
 }
@@ -66,6 +65,8 @@ export interface OntologyPayload {
   target?: unknown;
   quote?: unknown;
   ref?: unknown;
+  /** Gate 2: the recurring task, decision, rule or question that needs it. */
+  need?: unknown;
 }
 
 /** What the owner may set when approving with edits or editing in Settings. */
@@ -77,6 +78,8 @@ export interface OwnerFields {
   verb?: unknown;
   many?: unknown;
   text?: unknown;
+  /** Reject: the owner's reason, shown to the team as an example. */
+  why?: unknown;
 }
 
 export type DecideAction = 'approve' | 'reject' | 'merge';
@@ -136,11 +139,12 @@ export class Ontology {
 
   view(): OntologyView {
     const r = this.read();
-    return { approved: r.approved, drafts: r.drafts, history: r.history };
+    // A quiet draft is not the owner's yet (gate 4).
+    return { approved: r.approved, drafts: r.drafts.filter((d) => !d.quiet), history: r.history };
   }
 
   /** At launch: the file made, the copy published when it changed, and the
-   *  one time asks (first fill, foundation terms) sent when they can be. */
+   *  first fill asked once it can be. */
   seed(): void {
     const file = this.file();
     if (!file) return;
@@ -152,12 +156,11 @@ export class Ontology {
   }
 
   /** The fleet beat: yesterday's held candidates go to Michael as one list,
-   *  and the one time asks go out once the hive runs. */
+   *  and the first fill goes out once the hive runs. */
   tick(): void {
     if (!this.file() || (this.d.canTell && !this.d.canTell())) return;
     this.flushHeld();
     this.firstFill();
-    this.wantTerms();
   }
 
   // ─── Members and Michael ─────────────────────────────────────────────────
@@ -173,8 +176,11 @@ export class Ontology {
     if (!quote || !ref) return 'Nothing saved: every item needs "quote" (the words that showed it, under 200 characters) and "ref" (the message id, card id, file path or company knowledge document id it came from).';
     const ev: OntologyEvidence = { by: from, source: this.sourceOf(from, ref), ref, quote, at: this.iso() };
     if (op === 'refine') return this.refine(p, ev);
-    if (op === 'change' || op === 'retire') return this.changeApproved(op, p, ev);
-    return this.add(p, ev);
+    // Gate 2 (section 13): the owner's own words are need enough; anyone else names it.
+    const need = line(p.need, NEED_MAX) || (ev.source === 'owner' ? 'The owner said so.' : '');
+    if (!need) return 'Not saved: name the need first. Send "need": the recurring task, decision, rule or question in this office that you or a teammate would get wrong without this. If you cannot name one, it does not belong in the business dictionary.';
+    if (op === 'change' || op === 'retire') return this.changeApproved(op, p, ev, need);
+    return this.add(p, ev, need);
   }
 
   /** The owner's words only when the app's own list shows that owner message
@@ -251,7 +257,7 @@ export class Ontology {
     return rec.drafts.find((d) => d.op === 'add' && itemKey(d) === k);
   }
 
-  private add(p: OntologyPayload, ev: OntologyEvidence): string {
+  private add(p: OntologyPayload, ev: OntologyEvidence, need: string): string {
     const rec = this.read();
     const kind = (['term', 'relation', 'rule'] as const).find((k) => k === p.kind);
     if (!kind) return 'Nothing saved: "kind" is term, relation or rule.';
@@ -265,16 +271,19 @@ export class Ontology {
     if (approved) {
       if (sameContent(f, approved) || (f.kind === 'term' && !f.definition)) return `Already in the business dictionary: ${itemLine(approved, rec.approved)}.`;
       // Different words for what the owner approved: a change card, the approved item stays (B4).
-      return this.proposeChange(rec, 'change', approved, f, ev);
+      return this.proposeChange(rec, 'change', approved, f, ev, need);
     }
     const open = this.draftMatch(rec, f, 'add');
-    if (open) return this.mergeInto(rec, open, f, ev);
+    if (open) return this.mergeInto(rec, open, f, ev, false, need);
     const key = itemKey(f);
     const turned = rec.rejected.find((r) => r.key === key);
     if (turned && turned.by.includes(ev.by)) return `The owner turned "${turned.name}" down on ${turned.at.slice(0, 10)}. Send it again only with new evidence from someone else.`;
-    const draft: DraftItem = { ...f, id: this.newId('o'), op: 'add', evidence: [ev], createdAt: this.iso() };
+    // Gate 4: one piece of work is not enough; the owner's own words are.
+    const quiet = ev.source !== 'owner';
+    const draft: DraftItem = { ...f, id: this.newId('o'), op: 'add', evidence: [ev], createdAt: this.iso(), need, ...(quiet ? { quiet: true } : {}) };
     const next = { ...rec, drafts: [...rec.drafts, draft], rejected: turned ? rec.rejected.filter((r) => r !== turned) : rec.rejected };
     this.save(next);
+    if (quiet) return `Kept as a draft: ${itemLine(draft, rec.approved)}. It goes to the owner once a second, separate piece of work shows it too; then send it again with that work's quote and ref. Keep working from the approved copy.`;
     this.announce(draft.id);
     return `Sent to the owner for approval: ${itemLine(draft, rec.approved)}. It is not in the business dictionary until the owner approves it; keep working from the approved copy.`;
   }
@@ -292,44 +301,51 @@ export class Ontology {
     if (text) f.text = text;
     const aliases = this.aliases(p.aliases, draft.name);
     if (aliases.length) f.aliases = aliases;
-    return this.mergeInto(rec, draft, f, ev, true);
+    return this.mergeInto(rec, draft, f, ev, true, line(p.need, NEED_MAX));
   }
 
   /** More for a draft already waiting: its evidence grows, and newer words
    *  replace the older ones only when `replace` (an explicit refine). */
-  private mergeInto(rec: OntologyRecord, draft: DraftItem, f: OntologyFields, ev: OntologyEvidence, replace = false): string {
+  private mergeInto(rec: OntologyRecord, draft: DraftItem, f: OntologyFields, ev: OntologyEvidence, replace = false, need = ''): string {
     const aliases = this.aliases([...(draft.aliases ?? []), ...(f.aliases ?? []), ...(f.kind === 'term' && keyOf(f.name) !== keyOf(draft.name) ? [f.name] : [])], draft.name);
     const next: DraftItem = {
       ...draft,
       ...(f.definition && (replace || !draft.definition) ? { definition: f.definition } : {}),
       ...(f.text && (replace || !draft.text) ? { text: f.text } : {}),
       ...(aliases.length ? { aliases } : {}),
+      ...(need && (replace || !draft.need) ? { need } : {}),
       evidence: draft.evidence.some((e) => e.by === ev.by && e.quote === ev.quote) ? draft.evidence : [...draft.evidence, ev]
     };
+    // Gate 4: a second, separate piece of work (another ref), or the owner's words, raises a quiet draft.
+    const raise = !!draft.quiet && (ev.source === 'owner' || !draft.evidence.some((e) => e.ref === ev.ref));
+    if (raise) delete next.quiet;
     this.save({ ...rec, drafts: rec.drafts.map((d) => (d === draft ? next : d)) });
-    return `Added to the draft waiting for the owner: ${draft.name}.`;
+    if (raise) { this.announce(draft.id); return `Sent to the owner for approval: ${draft.name}, now that more than one piece of work shows it.`; }
+    return draft.quiet ? `Added to the draft: ${draft.name}. It goes to the owner once a separate piece of work shows it too.` : `Added to the draft waiting for the owner: ${draft.name}.`;
   }
 
-  private changeApproved(op: 'change' | 'retire', p: OntologyPayload, ev: OntologyEvidence): string {
+  private changeApproved(op: 'change' | 'retire', p: OntologyPayload, ev: OntologyEvidence, need: string): string {
     const rec = this.read();
     const t = typeof p.target === 'string' ? p.target : typeof p.name === 'string' ? p.name : '';
     const target = rec.approved.find((i) => i.id === t) ?? this.approvedTerm(rec, t) ?? rec.approved.find((i) => keyOf(i.name) === keyOf(t));
     if (!target) return `No approved item "${t.slice(0, 60)}" in the business dictionary. Use "op": "add" for something new.`;
-    if (op === 'retire') return this.proposeChange(rec, 'retire', target, { kind: target.kind, name: target.name }, ev);
+    if (op === 'retire') return this.proposeChange(rec, 'retire', target, { kind: target.kind, name: target.name }, ev, need);
     const f = this.fields({ ...p, kind: target.kind, name: p.name ?? target.name, subject: p.subject ?? target.subject, object: p.object ?? target.object, verb: p.verb ?? target.verb }, target.kind, rec);
     if (typeof f === 'string') return f;
     if (sameContent(f, target) && (f.kind !== 'term' || keyOf(f.definition ?? '') === keyOf(target.definition ?? ''))) return `The business dictionary already says this: ${itemLine(target, rec.approved)}.`;
-    return this.proposeChange(rec, 'change', target, f, ev);
+    return this.proposeChange(rec, 'change', target, f, ev, need);
   }
 
   /** A change or retirement of an approved item: one draft per item, the
    *  approved item in force until the owner decides. */
-  private proposeChange(rec: OntologyRecord, op: 'change' | 'retire', target: ApprovedItem, f: OntologyFields, ev: OntologyEvidence): string {
+  private proposeChange(rec: OntologyRecord, op: 'change' | 'retire', target: ApprovedItem, f: OntologyFields, ev: OntologyEvidence, need: string): string {
     const open = this.draftMatch(rec, f, op, target.id);
-    if (open) return this.mergeInto(rec, open, f, ev);
+    if (open) return this.mergeInto(rec, open, f, ev, false, need);
     const keep = f.kind === 'term' ? { ...(target.foundation ? { foundation: target.foundation } : {}), ...(f.type === 'other' && target.type ? { type: target.type } : {}) } : {};
-    const draft: DraftItem = { ...f, ...keep, id: this.newId('o'), op, target: target.id, evidence: [ev], createdAt: this.iso(), ...(ev.source !== 'owner' ? { conflict: true } : {}) };
+    const quiet = ev.source !== 'owner';
+    const draft: DraftItem = { ...f, ...keep, id: this.newId('o'), op, target: target.id, evidence: [ev], createdAt: this.iso(), need, ...(quiet ? { conflict: true, quiet: true } : {}) };
     this.save({ ...rec, drafts: [...rec.drafts, draft] });
+    if (quiet) return `Kept as a draft: ${op === 'retire' ? `retire "${target.name}"` : `a change to "${target.name}"`}. It goes to the owner once a second, separate piece of work shows it too. Keep following the approved words.`;
     this.announce(draft.id);
     return op === 'retire'
       ? `Sent to the owner: retire "${target.name}". Keep following it until the owner decides.`
@@ -374,7 +390,8 @@ export class Ontology {
     const target = d.target ? rec.approved.find((i) => i.id === d.target) : undefined;
     const what = d.op === 'retire' ? `Retire "${target?.name ?? d.name}"` : d.op === 'change' && target ? `Change "${itemLine(target, rec.approved)}" to "${itemLine(d, rec.approved)}"` : `${d.kind === 'term' ? 'Term' : d.kind === 'rule' ? 'Rule' : 'Relationship'}: ${itemLine(d, rec.approved)}`;
     const e = d.evidence[0];
-    return `${what} (${d.id}). From ${e ? `${this.nameOf(e.by)} (${e.source === 'owner' ? "the owner's words" : e.source === 'michael' ? 'you' : 'seen at work'}), "${e.quote}", ref ${e.ref}` : 'no evidence'}.`;
+    const refs = new Set(d.evidence.map((x) => x.ref)).size;
+    return `${what} (${d.id}). Needed for: ${d.need ?? 'not given'}. From ${e ? `${this.nameOf(e.by)} (${e.source === 'owner' ? "the owner's words" : e.source === 'michael' ? 'you' : 'seen at work'}), "${e.quote}", ref ${e.ref}` : 'no evidence'}${refs > 1 ? `, and ${refs - 1} more piece${refs > 2 ? 's' : ''} of work` : ''}.`;
   }
 
   /** Once, after the dictionary ships: Michael asks each member for what it
@@ -385,26 +402,7 @@ export class Ontology {
     const members = this.d.members?.() ?? [];
     if (!members.length) return;
     this.save({ ...rec, firstFillAt: this.iso() });
-    this.toMichael('Business dictionary: first fill', `The office now keeps a business dictionary: what words mean in this business, how they relate, and the rules that hold, each approved by the owner. Ask each team member once (${members.map((m) => this.nameOf(m)).join(', ')}) to send "ontology" the terms and rules their work already relies on, from their own memory and files, each with its quote and source, as their instructions say. One message to each; no reply is needed. The app sends the candidates to you as they come.`);
-  }
-
-  /** F2: a foundation question the office answered whose word the dictionary
-   *  lacks: Michael asks the member whose job uses it for a definition, once. */
-  private wantTerms(): void {
-    const rec = this.read();
-    const missing = (this.d.answeredQuestions?.() ?? []).filter((id) => {
-      const term = FOUNDATION_TERMS[id];
-      if (!term || rec.wanted[id]) return false;
-      const has = (i: OntologyFields): boolean => i.kind === 'term' && (i.foundation === id || termNamed(i, term));
-      return !rec.approved.some(has) && !rec.drafts.some(has);
-    });
-    if (!missing.length) return;
-    const at = this.iso();
-    const wanted = { ...rec.wanted };
-    for (const id of missing) wanted[id] = at;
-    this.save({ ...rec, wanted });
-    const rows = missing.map((id) => `- ${FOUNDATION_TERMS[id]}: "${FOUNDATION_QUESTIONS[id].text}" (${id})`);
-    this.toMichael('Business dictionary: terms to define', `These Company foundations questions are answered, but the business dictionary has no meaning yet for the word each relies on:\n${rows.join('\n')}\n\nAsk the team member whose job uses each to send "ontology" what the word means in this business, with "kind": "term", the name above, "foundation": "<question id>", a quote and a ref. The value stays in the foundations; the dictionary holds only the meaning.`);
+    this.toMichael('Business dictionary: first fill', `The office now keeps a business dictionary: what words mean in this business, how they relate, and the rules that hold, each approved by the owner. Ask each team member once (${members.map((m) => this.nameOf(m)).join(', ')}) to send "ontology" the terms and rules their work already relies on, from their own memory and files, and only those that pass the four checks in their instructions (a value goes to the foundations; a named need; ours, not generic; seen in the work), each with its need, quote and source. One message to each; no reply is needed. The app sends the candidates to you as they come.`);
   }
 
   // ─── The owner ───────────────────────────────────────────────────────────
@@ -421,7 +419,8 @@ export class Ontology {
     if (action === 'reject') {
       const key = itemKey(draft);
       const by = [...new Set(draft.evidence.map((e) => e.by))];
-      this.save({ ...rec, drafts, held, rejected: [...rec.rejected.filter((r) => r.key !== key), { key, name: draft.name, at, by }] });
+      const why = line(fields?.why, WHY_MAX);
+      this.save({ ...rec, drafts, held, rejected: [...rec.rejected.filter((r) => r.key !== key), { key, name: draft.name, at, by, ...(why ? { why } : {}) }] });
       return { ok: true };
     }
     if (action === 'merge') {

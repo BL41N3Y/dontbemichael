@@ -966,7 +966,6 @@ const ontology: Ontology = new Ontology({
   tell: (to, subject, body) => { if (hive.enabled()) hive.send({ to, act: 'inform', subject, body }, 'ontology'); },
   canTell: () => hive.enabled(),
   members: () => Object.entries(hive.registry().agents).filter(([id, a]) => !a.archived && !a.isGod && !a.isAssistant && id !== RESEARCH_ID).map(([id]) => id),
-  answeredQuestions: (): FoundationId[] => Object.keys(settledAnswers(foundations.read(), Date.now())) as FoundationId[],
   changed: () => { try { liveWebContents()?.send('ontology:changed'); } catch { /* window gone */ } }
 });
 /** App upkeep replies a member sends Michael, never a report (eng review,

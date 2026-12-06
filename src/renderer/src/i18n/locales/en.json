@@ -3169,7 +3169,11 @@
         "rejected": "Rejected: {{name}}",
         "merged": "Merged {{name}} into {{into}}",
         "elsewhere": "Already decided: {{name}}"
-      }
+      },
+      "needLabel": "Needed for:",
+      "whyLabel": "Why not",
+      "whyPlaceholder": "Why not (optional)",
+      "whyTip": "The team sees your reason, so it stops proposing things like this."
     },
     "fields": {
       "name": "Name",

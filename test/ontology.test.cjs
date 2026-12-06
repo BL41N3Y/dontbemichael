@@ -51,17 +51,24 @@ function writer(t, over = {}) {
   return { w, home, told, published, advance: (ms) => { now += ms; } };
 }
 
-const term = (name, definition, extra = {}) => ({ op: 'add', kind: 'term', name, definition, quote: `we call them ${name}`, ref: 'card-1', ...extra });
+const term = (name, definition, extra = {}) => ({ op: 'add', kind: 'term', name, definition, need: 'quoting and billing work', quote: `we call them ${name}`, ref: 'card-1', ...extra });
+/** Gate 4: a second, separate piece of work raises the draft to the owner. */
+const twice = (w, from, payload) => { w.handle(from, payload); return w.handle(from, { ...payload, ref: `${payload.ref}-again`, quote: `${payload.quote} again` }); };
 const approveAll = (w) => { for (const d of w.read().drafts) assert.deepEqual(w.decide(d.id, 'approve'), { ok: true }); };
 
 test('a member drafts a term; nothing is approved until the owner decides; Michael raises one card', (t) => {
   // Value: protects=decisions 1 to 4; fails_when=a draft reaches the approved list or the agents' context without the owner, or Michael is not told; why_new=new feature; seam=none
   const { w, told } = writer(t);
-  const reply = w.handle('ryan', term('Retainer client', 'A customer billed a fixed monthly fee'));
-  assert.match(reply, /Sent to the owner for approval/);
+  // Gate 4: one piece of work keeps a quiet draft, out of the owner's view.
+  assert.match(w.handle('ryan', term('Retainer client', 'A customer billed a fixed monthly fee')), /Kept as a draft/);
+  assert.equal(told.length, 0);
+  assert.equal(w.view().drafts.length, 0, 'not the owner\'s yet');
+  assert.match(w.handle('oscar', term('Retainer client', 'A customer billed a fixed monthly fee', { ref: 'thread-9', quote: 'retainer again' })), /Sent to the owner for approval/);
   assert.equal(w.read().approved.length, 0);
   assert.equal(w.context(), null, 'agents carry nothing while nothing is approved');
   assert.equal(told.length, 1);
+  assert.match(told[0].body, /Needed for: quoting and billing work/);
+  assert.equal(w.view().drafts.length, 1);
   assert.equal(told[0].to, 'god');
   assert.equal(told[0].subject, 'Business dictionary candidate');
   const id = w.read().drafts[0].id;
@@ -80,6 +87,10 @@ test('every item needs a quote and a ref; the owner source only from a real owne
   // Value: protects=provenance and the owner-said check; fails_when=an item without its words is kept, or a member's claim of the owner's words counts; why_new=new feature; seam=ownerSaid stubbed
   const { w } = writer(t);
   assert.match(w.handle('ryan', { op: 'add', kind: 'term', name: 'Deal' }), /needs "quote"/);
+  // Gate 2: no need, no proposal; the owner's own words are need enough.
+  assert.match(w.handle('ryan', { op: 'add', kind: 'term', name: 'Deal', quote: 'q', ref: 'r' }), /name the need first/);
+  assert.match(w.handle('ryan', { op: 'add', kind: 'term', name: 'Quote', definition: 'A priced offer', quote: 'q', ref: 'msg-owner' }), /Sent to the owner/, 'the owner\'s words skip the quiet wait');
+  w.decide(w.read().drafts[0].id, 'reject');
   w.handle('ryan', term('Deal', 'A sale in progress', { ref: 'msg-owner' }));
   w.handle('oscar', term('Invoice', 'A bill we send', { ref: 'msg-owner' }));
   w.handle('god', term('Booking', 'A meeting in the calendar'));
@@ -92,7 +103,8 @@ test('repeats refine one draft and never raise a second card; aliases match', (t
   const { w, told } = writer(t);
   w.handle('ryan', term('Retainer client', 'A customer billed monthly', { aliases: ['Monthly client'] }));
   assert.match(w.handle('oscar', term('monthly client', 'Pays a fixed fee each month')), /Added to the draft/);
-  assert.match(w.handle('ryan', { op: 'refine', target: 'Retainer client', definition: 'A customer billed a fixed monthly fee', quote: 'fixed fee', ref: 'm2' }), /Added to the draft/);
+  assert.equal(told.length, 0, 'the same piece of work twice is still one');
+  assert.match(w.handle('ryan', { op: 'refine', target: 'Retainer client', definition: 'A customer billed a fixed monthly fee', quote: 'fixed fee', ref: 'm2' }), /now that more than one piece of work shows it/);
   const rec = w.read();
   assert.equal(rec.drafts.length, 1);
   assert.equal(rec.drafts[0].definition, 'A customer billed a fixed monthly fee', 'an explicit refine replaces the words');
@@ -103,7 +115,7 @@ test('repeats refine one draft and never raise a second card; aliases match', (t
 test('past three a day, candidates wait for one list the next day', (t) => {
   // Value: protects=open question 2; fails_when=a busy day floods Needs you, or held candidates are never raised; why_new=new feature; seam=clock stubbed
   const { w, told, advance } = writer(t);
-  for (const n of ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo']) w.handle('ryan', term(n, `${n} thing`));
+  for (const n of ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo']) twice(w, 'ryan', term(n, `${n} thing`));
   assert.equal(told.length, 3);
   assert.equal(w.read().held.length, 2);
   w.tick();
@@ -126,7 +138,8 @@ test('a member\'s different words for an approved item become a change card; the
   w.handle('ryan', term('Retainer client', 'A customer billed a fixed monthly fee'));
   approveAll(w);
   assert.match(w.handle('ryan', term('Retainer client', 'A customer billed a fixed monthly fee')), /Already in the business dictionary/);
-  assert.match(w.handle('oscar', term('Retainer client', 'A customer on a yearly contract')), /a change to "Retainer client"/);
+  assert.match(w.handle('oscar', term('Retainer client', 'A customer on a yearly contract')), /Kept as a draft: a change to "Retainer client"/);
+  assert.match(w.handle('oscar', term('Retainer client', 'A customer on a yearly contract', { ref: 'card-7' })), /Sent to the owner for approval/);
   const rec = w.read();
   assert.equal(rec.approved[0].definition, 'A customer billed a fixed monthly fee', 'still in force');
   const change = rec.drafts[0];
@@ -151,9 +164,11 @@ test('the owner edits, merges and rejects on the card; a turned down item return
   const client = w.read().approved[0];
   assert.deepEqual(w.decide(customer.id, 'merge', undefined, client.id), { ok: true });
   assert.deepEqual(w.read().approved.map((a) => [a.name, a.aliases]), [['Client', ['Customer']]]);
-  assert.deepEqual(w.decide(lead.id, 'reject'), { ok: true });
+  assert.deepEqual(w.decide(lead.id, 'reject', { why: 'Every business means the same by it.' }), { ok: true });
+  assert.equal(w.read().rejected[0].why, 'Every business means the same by it.');
+  assert.match(w.context(), /Turned down by the owner \(do not propose these or anything like them again\): Lead \(Every business means the same by it\)\./, 'the team learns from the reason');
   assert.match(w.handle('ryan', term('Lead', 'Maybe a buyer')), /turned "Lead" down/);
-  assert.match(w.handle('oscar', term('Lead', 'Someone who asked about us')), /Sent to the owner/);
+  assert.match(twice(w, 'oscar', term('Lead', 'Someone who asked about us')), /Sent to the owner/);
   const again = w.read().drafts[0];
   assert.deepEqual(w.decide(again.id, 'approve', { name: 'Prospect', definition: 'Someone who asked about us', aliases: ['Lead'] }), { ok: true });
   assert.ok(w.read().approved.some((a) => a.name === 'Prospect' && a.aliases[0] === 'Lead'));
@@ -163,12 +178,12 @@ test('the owner edits, merges and rejects on the card; a turned down item return
 test('relationships join two approved terms; rules point at approved terms; retiring a term takes its relationships', (t) => {
   // Value: protects=phase 3; fails_when=a relationship joins an unapproved term, or a retired term leaves a dangling relationship; why_new=new feature; seam=none
   const { w } = writer(t);
-  assert.match(w.handle('ryan', { op: 'add', kind: 'relation', subject: 'Project', verb: 'belongs to', object: 'Customer', quote: 'q', ref: 'r' }), /must be in the business dictionary first/);
+  assert.match(w.handle('ryan', { op: 'add', kind: 'relation', subject: 'Project', verb: 'belongs to', object: 'Customer', need: 'who bills a project', quote: 'q', ref: 'r' }), /must be in the business dictionary first/);
   w.handle('ryan', term('Project', 'Work we do for a customer'));
   w.handle('ryan', term('Customer', 'Someone who buys'));
   approveAll(w);
-  w.handle('ryan', { op: 'add', kind: 'relation', subject: 'project', verb: 'belongs to', object: 'Customer', many: false, quote: 'each project has one client', ref: 'r' });
-  w.handle('ryan', { op: 'add', kind: 'rule', text: 'Quotes over 5,000 need the owner\'s sign off', appliesTo: ['Project'], quote: 'owner said so', ref: 'r' });
+  w.handle('ryan', { op: 'add', kind: 'relation', subject: 'project', verb: 'belongs to', object: 'Customer', many: false, need: 'who bills a project', quote: 'each project has one client', ref: 'r' });
+  w.handle('ryan', { op: 'add', kind: 'rule', text: 'Quotes over 5,000 need the owner\'s sign off', appliesTo: ['Project'], need: 'sending quotes', quote: 'owner said so', ref: 'r' });
   approveAll(w);
   const doc = w.document();
   assert.match(doc, /## Relationships\n- Project belongs to one Customer\./);
@@ -184,7 +199,7 @@ test('relationships join two approved terms; rules point at approved terms; reti
 test('a rule a foundation question asks for goes to Company foundations; a foundation term links, never copies the value (section 11)', (t) => {
   // Value: protects=one home for each fact; fails_when=a value is kept in both stores; why_new=new feature; seam=none
   const { w } = writer(t);
-  assert.match(w.handle('ryan', { op: 'add', kind: 'rule', text: 'Net 30 for all clients', foundation: 'prices', quote: 'q', ref: 'r' }), /belongs in Company foundations/);
+  assert.match(w.handle('ryan', { op: 'add', kind: 'rule', text: 'Net 30 for all clients', foundation: 'prices', need: 'invoicing', quote: 'q', ref: 'r' }), /belongs in Company foundations/);
   w.handle('oscar', term('Financial year', 'The 12 months our books and targets count in'));
   assert.equal(w.read().drafts[0].foundation, 'fiscal_year', 'linked by its name');
   approveAll(w);
@@ -219,19 +234,17 @@ test('the owner adds, edits and merges in Settings at once; the copy is publishe
   assert.equal(F.knowledgeNoticeDue(false, false, [{ tags: ['ontology'] }, { tags: ['foundations'] }]), false);
 });
 
-test('the first fill asks Michael once; F2 asks for the words of answered foundation questions once', (t) => {
-  // Value: protects=open question 3 and F2; fails_when=Michael is asked every launch, or a defined term is asked for; why_new=new feature; seam=members and answers stubbed
-  const { w, told } = writer(t, { members: () => ['ryan', 'oscar'], answeredQuestions: () => ['fiscal_year', 'hours', 'voice'] });
-  w.handle('oscar', term('Opening hours', 'When the shop is open'));
+test('the first fill asks Michael once, with the four checks; nothing asks to define a foundation question\'s word (section 13)', (t) => {
+  // Value: protects=open question 3 and the F2 removal; fails_when=Michael is asked every launch, or the app asks for generic words such as Opening hours; why_new=owner, 2026-12-06; seam=members stubbed
+  const { w, told } = writer(t, { members: () => ['ryan', 'oscar'] });
   w.seed();
   w.seed();
-  assert.equal(told.filter((m) => m.subject === 'Business dictionary: first fill').length, 1);
-  assert.match(told.find((m) => m.subject === 'Business dictionary: first fill').body, /Ryan, Oscar/);
-  const want = told.filter((m) => m.subject === 'Business dictionary: terms to define');
-  assert.equal(want.length, 1);
-  assert.match(want[0].body, /Financial year/);
-  assert.match(want[0].body, /Brand voice/);
-  assert.doesNotMatch(want[0].body, /Opening hours/, 'already drafted');
+  const fill = told.filter((m) => m.subject === 'Business dictionary: first fill');
+  assert.equal(fill.length, 1);
+  assert.match(fill[0].body, /Ryan, Oscar/);
+  assert.match(fill[0].body, /four checks/);
+  assert.equal(told.filter((m) => m.subject === 'Business dictionary: terms to define').length, 0);
+  assert.doesNotMatch(read('src/main/ontology.ts'), /terms to define/);
   const blocked = writer(t, { canTell: () => false, members: () => ['ryan'] });
   blocked.w.seed();
   assert.equal(blocked.told.length, 0, 'waits for the hive');
@@ -320,8 +333,11 @@ test('instructions: members propose with a quote and ref and follow the approved
   // Value: protects=B1 to B4 in the prompts; fails_when=an instruction is lost; why_new=new feature; seam=none
   const src = read('src/main/hive.ts');
   assert.match(src, /Business dictionary: the app gives you the owner's approved business dictionary/);
-  assert.match(src, /Every message needs "quote" and "ref"/);
-  assert.match(src, /A value about this business \(our financial year, our prices\) goes to "foundations"/);
+  assert.match(src, /Every message needs "quote", "ref" and "need"/);
+  assert.match(src, /check four things in order and propose only when all pass/);
+  assert.match(src, /"Opening hours" does not belong \(its content is a value, and its meaning is the same everywhere\)/);
+  assert.match(src, /apply the same four checks team members do/);
+  assert.match(src, /is a value and goes to "foundations", never here/);
   assert.match(src, /'## Business dictionary'/);
   assert.match(src, /never replace it: the app makes a change card/);
   assert.match(src, /Approved rules guide the work; they block nothing by themselves/);

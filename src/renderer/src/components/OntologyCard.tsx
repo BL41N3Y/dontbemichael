@@ -149,7 +149,8 @@ function CandidateBlock({ draft, view, memberName, onDecided }: {
 }) {
   const { t } = useTranslation();
   const day = useDay();
-  const [mode, setMode] = useState<'view' | 'edit' | 'merge'>('view');
+  const [mode, setMode] = useState<'view' | 'edit' | 'merge' | 'reject'>('view');
+  const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [into, setInto] = useState('');
@@ -187,6 +188,11 @@ function CandidateBlock({ draft, view, memberName, onDecided }: {
         {draft.conflict && <span style={{ ...tag, background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)' }}>{t('ontology.card.conflict')}</span>}
       </div>
       <ItemWords draft={draft} target={target} approved={approved} />
+      {draft.need && (
+        <div style={{ marginTop: 6, fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink-2)' }}>
+          <span style={{ color: 'var(--cth-ink-3)' }}>{t('ontology.card.needLabel')}</span>{' '}<span dir="auto">{draft.need}</span>
+        </div>
+      )}
       {match && <div style={muted}>{t('ontology.card.mayMatch', { name: match.name })}</div>}
       <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         {draft.evidence.slice(0, EVIDENCE_SHOWN).map((e, i) => (
@@ -219,7 +225,14 @@ function CandidateBlock({ draft, view, memberName, onDecided }: {
           <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('approve')}>{t('ontology.card.approve')}</PixelButton>
           {draft.op !== 'retire' && <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => { setValues(formFrom(draft)); setMode('edit'); }}>{t('ontology.card.edit')}</PixelButton>}
           {canMerge && <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => { setInto(match?.id ?? ''); setMode('merge'); }}>{t('ontology.card.mergeInto')}</PixelButton>}
-          <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('reject')}>{t('ontology.card.reject')}</PixelButton>
+          <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => { setWhy(''); setMode('reject'); }}>{t('ontology.card.reject')}</PixelButton>
+        </>}
+        {mode === 'reject' && <>
+          <input className="cth-input" value={why} disabled={busy} maxLength={200} onChange={(e) => setWhy(e.target.value)}
+            placeholder={t('ontology.card.whyPlaceholder')} aria-label={t('ontology.card.whyLabel')} style={{ ...selectStyle, flex: '1 1 220px', minWidth: 0 }} />
+          <InfoTip text={t('ontology.card.whyTip')} label={t('ontology.card.whyLabel')} />
+          <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('reject', why.trim() ? { why: why.trim() } : undefined)}>{t('ontology.card.reject')}</PixelButton>
+          <button type="button" disabled={busy} onClick={() => { setMode('view'); setError(null); }} style={quietLink}>{t('ontology.card.cancel')}</button>
         </>}
         {mode === 'edit' && <>
           <PixelButton variant="secondary" size="sm" disabled={busy || !formReady(draft.kind, values)} onClick={() => void decide('approve', fieldsOf(draft.kind, values))}>{t('ontology.card.saveApprove')}</PixelButton>

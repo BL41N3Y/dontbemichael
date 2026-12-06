@@ -30,9 +30,9 @@ As built, where it differs from the plan above:
   only when the approved dictionary has rules on that question's term (`Ontology.rulesFor`). A
   term's meaning holds no value, so a question with no rules on its term is never held. Michael
   checks the answer against those rules.
-- **F2 goes through Michael.** For each foundation question the office has answered whose term is
-  missing, the app asks Michael once to have the member whose job uses it propose a definition.
-  The app never drafts a definition itself.
+- **F2, superseded 2026-12-06 (section 13).** The app no longer asks for the word behind each
+  answered foundation question. A term still links to its foundation question when it passes the
+  four checks.
 - **Card volume.** Michael is told about candidates one at a time, three per local day. Further
   ones wait, and on the next day's first fleet beat Michael gets them as one list card
   (`"ontology": [ids]`).
@@ -421,7 +421,7 @@ Decided by the owner, 2026-12-06: **F1 and F2, in ontology phase 1. F3 is not ad
 | # | Today | Decided |
 | --- | --- | --- |
 | F1 | A learned answer goes live at once, if the question is empty and the answer has a source | Unchanged, except for an answer that contradicts an approved ontology item. That one becomes a card to Michael and does not go live; members keep the approved wording meanwhile |
-| F2 | Foundations stand alone | Each question names its term; a missing term seeds an ontology draft, which still needs the owner's card |
+| F2 | Foundations stand alone | Each question names its term, so a proposed term links to its question. The automatic ask for a missing term was dropped on 2026-12-06 (section 13): it skipped the need check and raised "Opening hours" |
 
 Not adopted: **F3**. This option would have marked learned answers to policy questions "learned,
 not yet confirmed" until the owner confirmed them. Learned foundations answers stay as the
@@ -437,6 +437,62 @@ owner set them on 2026-10-19: live at once, with who, when and where it came fro
 - **Migration.** There is none. Foundations keeps its file, route and cards. The ontology adds
   its own, and the links are new fields on both.
 - **Cost.** Members' context grows by one prompt line, not by the ontology.
+
+## 13. What qualifies: four checks before anything is proposed
+
+On 2026-12-06 the first live card proposed "Opening hours: the days and times the business is open
+for customers". The owner asked why that counts as ontology at all, and asked for agents to decide
+from research, not from a fixed list of words.
+
+The research was a deep research run: 105 agents, each claim checked by three reviewers.
+- **Need sets scope, not completeness** (high confidence). Noy and McGuinness, *Ontology 101*: an
+  ontology "should not contain all the possible information about the domain". Gruber: define only
+  the terms essential to sharing knowledge. TOVE: competency questions set the scope.
+- **Values are not ontology** (medium). An ontology is a vocabulary; facts and values belong in a
+  knowledge base, which here is Company foundations.
+- **Generic is not the disqualifier; not being needed is** (medium).
+- **Terminology research, by analogy** (medium). A real term is used more in its domain than
+  elsewhere, and it recurs across the domain's work (Velardi et al. 2001).
+- **LLM-drafted ontologies over-generate** (high). Studies found roughly 30 to 50% superfluous
+  elements, and precision below recall.
+- **People disagree too** (medium). Human agreement on what counts as a term is about 0.59 F1, so
+  the owner stays the judge.
+- **Worked examples cut noise** (low, one study). **Tools enforce scope in code** (low, vendor docs).
+
+Gaps:
+- Nothing verified survived from data governance practice or from SBVR.
+- No source shows that filtering improves how well agents work.
+- The four checks below are a synthesis of the findings; no source tested them.
+
+### 13.1 The checks, in order (members and Michael, in their instructions)
+
+1. **Value or meaning.** A specific time, number, date, amount, name or setting is a value, and it
+   goes to Company foundations.
+2. **Need.** Name the recurring task, decision, rule or question that someone would get wrong, or
+   could not do, without it. With no need, there is no proposal.
+3. **Ours.** If the meaning would read the same in any business, drop it, unless this business uses
+   the word differently or more narrowly.
+4. **Seen in the work.** It came up in the office's own work, and the proposal cites where.
+
+Worked examples, in the instructions:
+- **Out:** Opening hours and Email.
+- **Invoice:** in only when kinds are told apart, such as a deposit invoice and a final invoice.
+- **In, when defined our own way and decisions turn on it:** Qualified lead and Retainer client.
+- **Project vs Job:** in when the team uses the two differently.
+- **Net 30:** the overdue rule can be a dictionary rule; "30 days" is a value for the foundations.
+
+### 13.2 Enforced in code (`main/ontology.ts`)
+
+- **`need` is required.** A proposal without one is refused, unless the owner's own message is the
+  ref; then the owner's words are the need.
+- **Quiet drafts.** A draft seen in one piece of work stays quiet. It is not shown to the owner and
+  Michael is not told. A second piece of work with a different ref raises it, and so do the
+  owner's words. Changes and retirements of approved items wait the same way.
+- **The card shows "Needed for".** The owner judges why the team needs the item, not only whether
+  the definition is right.
+- **Reject takes an optional reason.** The last 10 items the owner turned down, with their reasons,
+  ride in every agent's dictionary context as examples of what does not belong.
+- **The F2 ask is gone** (see 11.4).
 
 ## 12. Not in scope
 

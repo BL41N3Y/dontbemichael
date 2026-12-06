@@ -73,6 +73,11 @@ export interface DraftItem extends OntologyItem {
   toldAt?: string;
   /** A member's words differ from what the owner approved (B4). */
   conflict?: boolean;
+  /** Gate 2: the recurring task, decision, rule or question that needs it. */
+  need?: string;
+  /** Gate 4: seen in one piece of work only, so no card yet; a second,
+   *  separate piece of work (another ref) or the owner's words raise it. */
+  quiet?: boolean;
 }
 
 export interface PastItem extends OntologyItem {
@@ -88,6 +93,8 @@ export interface RejectedItem {
   at: string;
   /** Who proposed it: new evidence from someone else may raise it again. */
   by: string[];
+  /** The owner's reason, shown to the team as an example of what does not belong. */
+  why?: string;
 }
 
 export interface OntologyRecord {
@@ -117,6 +124,10 @@ export const ONTOLOGY_TITLE = 'Business dictionary';
 /** Candidates told to Michael one by one each day; the rest wait for one daily list. */
 export const ONTOLOGY_SINGLE_PER_DAY = 3;
 export const QUOTE_MAX = 200;
+export const NEED_MAX = 200;
+export const WHY_MAX = 200;
+/** How many of the owner's turned down items the team sees as examples. */
+export const REJECTED_EXAMPLES = 10;
 export const NAME_MAX = 80;
 export const DEFINITION_MAX = 300;
 export const RULE_MAX = 300;
@@ -213,7 +224,8 @@ export function cleanOntology(raw: unknown): OntologyRecord {
     const op = (['add', 'change', 'retire'] as DraftOp[]).includes(o.op as DraftOp) ? (o.op as DraftOp) : null;
     if (f && op && str(o.id) && str(o.createdAt)) {
       out.drafts.push({ ...f, id: o.id, op, evidence: cleanEvidence(o.evidence), createdAt: o.createdAt,
-        ...(str(o.target) ? { target: o.target } : {}), ...(str(o.toldAt) ? { toldAt: o.toldAt } : {}), ...(o.conflict === true ? { conflict: true } : {}) });
+        ...(str(o.target) ? { target: o.target } : {}), ...(str(o.toldAt) ? { toldAt: o.toldAt } : {}), ...(o.conflict === true ? { conflict: true } : {}),
+        ...(str(o.need) ? { need: o.need } : {}), ...(o.quiet === true ? { quiet: true } : {}) });
     }
   }
   for (const o of items(r.history)) {
@@ -222,7 +234,7 @@ export function cleanOntology(raw: unknown): OntologyRecord {
     if (f && why && str(o.id) && str(o.approvedAt) && str(o.until)) out.history.push({ ...f, id: o.id, evidence: cleanEvidence(o.evidence), approvedAt: o.approvedAt, version: typeof o.version === 'number' ? o.version : 1, until: o.until, why });
   }
   for (const o of items(r.rejected)) {
-    if (str(o.key) && str(o.name) && str(o.at)) out.rejected.push({ key: o.key, name: o.name, at: o.at, by: Array.isArray(o.by) ? o.by.filter(str) : [] });
+    if (str(o.key) && str(o.name) && str(o.at)) out.rejected.push({ key: o.key, name: o.name, at: o.at, by: Array.isArray(o.by) ? o.by.filter(str) : [], ...(str(o.why) ? { why: o.why } : {}) });
   }
   if (Array.isArray(r.held)) out.held = r.held.filter(str);
   if (str(r.toldDay)) out.toldDay = r.toldDay;
@@ -288,15 +300,25 @@ export function renderOntology(rec: Pick<OntologyRecord, 'approved'>, questionTe
 /** What every agent carries (beside its foundations): the whole copy while it
  *  is short, else the term names and how to read the copy. Null while nothing
  *  is approved. */
-export function ontologyContext(rec: Pick<OntologyRecord, 'approved' | 'publishedId'>, questionText?: (id: string) => string | undefined): string | null {
-  if (!rec.approved.length) return null;
+export function ontologyContext(rec: Pick<OntologyRecord, 'approved' | 'publishedId'> & Partial<Pick<OntologyRecord, 'rejected'>>, questionText?: (id: string) => string | undefined): string | null {
+  const turned = rejectedExamples(rec.rejected ?? []);
+  if (!rec.approved.length) return turned ? `BUSINESS DICTIONARY. Nothing is approved yet.\n\n${turned}` : null;
   const head = 'BUSINESS DICTIONARY. The owner approved these meanings and rules. Use these words as defined here and follow the rules, above your own notes. When your work shows something missing or wrong, send it to "ontology" (see your instructions); never work from your own version.';
   const doc = renderOntology(rec, questionText);
-  if (head.length + doc.length <= CONTEXT_MAX) return `${head}\n\n${doc}`;
+  const tail = turned ? `\n\n${turned}` : '';
+  if (head.length + doc.length + tail.length <= CONTEXT_MAX) return `${head}\n\n${doc}${tail}`;
   const names = rec.approved.filter((i) => i.kind === 'term').map((t) => t.name).sort((a, b) => a.localeCompare(b));
   const rules = rec.approved.filter((i) => i.kind === 'rule').length;
   const relations = rec.approved.filter((i) => i.kind === 'relation').length;
-  return `${head}\n\nTerms: ${names.join(', ')}. Also ${rules} rules and ${relations} relationships.${rec.publishedId ? ` Read the whole copy with get ${rec.publishedId} in company knowledge before work that depends on a term's meaning or a rule.` : ''}`;
+  return `${head}\n\nTerms: ${names.join(', ')}. Also ${rules} rules and ${relations} relationships.${rec.publishedId ? ` Read the whole copy with get ${rec.publishedId} in company knowledge before work that depends on a term's meaning or a rule.` : ''}${tail}`;
+}
+
+/** The owner's latest turned down items, as examples of what does not belong
+ *  (worked examples cut noise: docs/designs/office-ontology.md, section 13). */
+export function rejectedExamples(rejected: RejectedItem[]): string | null {
+  const last = [...rejected].sort((a, b) => b.at.localeCompare(a.at)).slice(0, REJECTED_EXAMPLES);
+  if (!last.length) return null;
+  return `Turned down by the owner (do not propose these or anything like them again): ${last.map((r) => `${r.name}${r.why ? ` (${r.why.replace(/\.$/, '')})` : ''}`).join('; ')}.`;
 }
 
 /** Whether a company knowledge document is the dictionary's own copy (read only in Settings). */
