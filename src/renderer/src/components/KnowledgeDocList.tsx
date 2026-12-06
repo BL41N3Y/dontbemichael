@@ -4,6 +4,7 @@ import { PixelButton } from './PixelButton';
 import { InfoTip } from './InfoTip';
 import type { KnowledgeDoc } from '../../../preload';
 import { isFoundationsDoc } from '@shared/foundations';
+import { isOntologyDoc } from '@shared/ontology';
 import { fieldLabel, hint } from './fieldText';
 
 /**
@@ -39,7 +40,7 @@ export function KnowledgeDocList({ refreshKey }: { refreshKey: number }) {
     const r = await window.cth.kgOpen?.(d.id).catch(() => null);
     if (!r || !r.ok) setNote({ text: t('settings.memory.docs.openFailed', { title: d.title }), bad: true });
   };
-  const readOnly = (d: KnowledgeDoc): boolean => isFoundationsDoc(d);
+  const readOnly = (d: KnowledgeDoc): boolean => isFoundationsDoc(d) || isOntologyDoc(d);
 
   return (
     <div>

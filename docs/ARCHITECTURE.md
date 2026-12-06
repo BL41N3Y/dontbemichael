@@ -55,6 +55,9 @@ src/
     foundations.ts           Company foundations' one writer (docs/designs/office-foundations.md): the record in the
                              private folder, the members' `foundations` route, the owner's card actions, and the copy
                              it publishes into company knowledge
+    ontology.ts              the business dictionary's one writer (docs/designs/office-ontology.md): drafts from the
+                             members' `ontology` route, Michael's card notes (three a day, then a daily list), the
+                             owner's decisions and edits, the approved items, and the read only copy in company knowledge
     config.ts                harness config persistence + home setup; Claude Code's ~/.claude.json (folder trust,
                              the first-run welcome, an approved API key), written to a copy and swapped in;
                              folder trust is keyed as Claude Code looks it up (forward slashes on Windows, claudeProjectKey);
@@ -331,7 +334,10 @@ src/
                              and its privacy check lists (private/held.jsonl, private/checked.jsonl)
     foundations.ts           Company foundations' questions per job, the record's shape, the document, each member's
                              part, and Pulse's count (docs/designs/office-foundations.md); the list questions, their
-                             seen items and shelf lives (docs/designs/foundation-answers-stay-open.md)
+                             seen items and shelf lives (docs/designs/foundation-answers-stay-open.md); each question's
+                             business dictionary term (FOUNDATION_TERMS)
+    ontology.ts              the business dictionary's record shape, the copy agents read, what each agent carries
+                             beside its foundations, and the ontology card's ask (docs/designs/office-ontology.md)
     caseStudy.ts             the case study page (docs/designs/case-study.md): its facts, the draft prompt and its
                              reading, and the one page renderer the preview and the PDF share; every number is a Pulse figure
     jsonReply.ts             reads a hidden model call's JSON answer the forgiving way (issues 676, 677): the hire check

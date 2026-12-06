@@ -20,6 +20,7 @@ import { YourBusinesses } from './YourBusinesses';
 import { BackupRestore } from './BackupRestore';
 import type { BusinessRow } from '@/shell/businessMenuRows';
 import { KnowledgeDocList } from './KnowledgeDocList';
+import { OntologyList } from './OntologyList';
 import { PixelButton } from './PixelButton';
 import { SettingsHeroCard } from './SettingsHeroCard';
 import { CompanyProfileSettings, type CompanyProfileDraft } from './CompanyProfileSettings';
@@ -1151,6 +1152,16 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                               </div>
                             )}
                           </div>
+                      </div>
+                      {/* The business dictionary (docs/designs/office-ontology.md,
+                          section 4): beside company knowledge, the owner's
+                          approved terms, relationships and rules. */}
+                      <div style={group} data-settings-group="business-dictionary">
+                        <OntologyList onOpenNeedsYou={(taskId) => {
+                          if (dirty && !window.confirm(t('settings.unsavedWarning'))) return;
+                          onClose();
+                          useStore.getState().openNeedsYou({ taskId });
+                        }} />
                       </div>
                     </>
                   )}

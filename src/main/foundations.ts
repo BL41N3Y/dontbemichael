@@ -86,6 +86,9 @@ export interface FoundationsDeps {
   holdsSystem?: (agentId: string, name: string) => boolean;
   /** Whether a note to Michael can be delivered now (the hive is running). */
   canTell?: () => boolean;
+  /** The business dictionary's approved rules on this question's term
+   *  (office-ontology.md, F1): a learned answer must not contradict them. */
+  rulesFor?: (id: FoundationId) => string[];
 }
 
 /** How far back the reports note looks, and how many it lists (R7). */
@@ -797,6 +800,15 @@ export class Foundations {
       }
       this.toMichael('Foundation answer to check', `${this.nameOf(from)} offers this answer to "${q}" (${id}), from ${this.describe(from, src)}: ${text}\n\nIt comes from outside the office or from a source the app could not check, so it waits for you. If it is right, send it to "foundations" with "foundation": {"question": "${id}", "answer": "<the answer>", "source": {"confirmed": "<why you trust it>"}}; otherwise leave it.`);
       return `Sent to ${this.michaelName()} to check first, because the app could not check where it came from.`;
+    }
+    // F1 (office-ontology.md): a member's learned answer on a question the
+    // owner's approved dictionary has rules for waits for Michael, who checks
+    // it does not contradict them; only the owner's and Michael's own go in.
+    let rules: string[] = [];
+    if (level === 'taught' || level === 'file') { try { rules = this.d.rulesFor?.(id) ?? []; } catch (e) { console.error('[foundations] dictionary rules', e); } }
+    if (rules.length) {
+      this.toMichael('Foundation answer to check against the business dictionary', `${this.nameOf(from)} offers this answer to "${q}" (${id}), from ${this.describe(from, src)}: ${text}\n\nThe owner's approved business dictionary has rules on it:\n${rules.map((r) => `- ${r}`).join('\n')}\n\nIf the answer fits them, send it to "foundations" with "foundation": {"question": "${id}", "answer": "<the answer>", "source": {"confirmed": "<why it fits>"}}. If it contradicts them, it does not go in: raise one card on Needs you asking the owner which is right, and if the owner says the dictionary should change, send the change to "ontology".`);
+      return `Sent to ${this.michaelName()} to check against the business dictionary first.`;
     }
     const rec = this.read();
     const had = rec.answers[id];

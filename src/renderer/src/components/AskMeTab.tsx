@@ -29,6 +29,8 @@ import { officeBlockers, refreshNeedsYou, setupCardShown, updateNeedsYouTasks, u
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { useResearchName } from '@/shell/research';
 import { FoundationCard } from './FoundationCard';
+import { OntologyCard } from './OntologyCard';
+import { ontologyAsk } from '@shared/ontology';
 import { foundationAsk, isSettled, isSnoozed } from '@shared/foundations';
 import { updateCardShown } from '@shared/updateState';
 import { UpdateCard } from './UpdateCard';
@@ -92,7 +94,7 @@ export function AskMeTab() {
   const agents = useStore((s) => s.agents);
   const restorable = useStore((s) => s.restorableAgents);
   // One shared read with the pill, the strip and the chips (D3, eng R4).
-  const { tasks, requests: scheduleRequests, researchKept, offers, proposals, githubHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, update, updateLater, cliUpdate, cliUpdateLater, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
+  const { tasks, requests: scheduleRequests, researchKept, offers, proposals, githubHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, update, updateLater, cliUpdate, cliUpdateLater, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
   // Michael's team upgrade card (docs/designs/team-upgrade-card.md) keeps All clear away too.
   const cliShown = cliUpdateToastVisible(cliUpdate, cliUpdateLater);
   // Michael's card for a new version (UpdateCard) keeps All clear away too.
@@ -474,6 +476,23 @@ export function AskMeTab() {
         const { task: t, ask: open } = row;
         const foundationId = foundationAsk(open);
         const isHidden = hidden.has(row.key);
+        // A business dictionary card (office-ontology.md, 2.3): its candidates
+        // and their buttons; answered once every one is decided.
+        const ontologyIds = ontologyAsk(open as { kind?: unknown; ontology?: unknown });
+        if (ontologyIds) {
+          const raiser = raiserOfRow(row);
+          const area = rowDept(row);
+          return (
+            <OntologyCard
+              key={row.key} ids={ontologyIds} rowKey={row.key} taskId={t.id} title={askTitle(t.title)} q={open.q} askedAt={open.askedAt}
+              raiserId={raiser} raiserName={nameFor(raiser)} chipStyle={chipLook(famOf(area))}
+              areaName={area ? deptName(area) : undefined} hidden={isHidden}
+              ontology={ontology}
+              memberName={(mid) => agents.find((a) => a.id === mid)?.name ?? restorable.find((a) => a.id === mid)?.name}
+              onAnswer={(text) => sendAnswer(row, text)}
+            />
+          );
+        }
         if (foundationId) {
           // The member whose work hit it (D11) is named; card and chip wear the
           // area the question is about (design review D2, D3, 3A).

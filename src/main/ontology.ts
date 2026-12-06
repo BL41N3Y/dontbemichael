@@ -1,0 +1,616 @@
+/**
+ * The business dictionary's one writer (docs/designs/office-ontology.md). The
+ * record lives in the app's private folder, out of every member's reach, and
+ * only this class writes it. Members and Michael reach it through the hive
+ * route `ontology`; the owner through the ontology card and the dictionary in
+ * Settings. Nothing enters the approved dictionary without the owner.
+ *
+ *   member ─(add | refine | change | retire, quote, ref)─► handle()
+ *     ├─ source: an owner message the app kept as reaching the sender, Michael, or the member
+ *     ├─ matched on name, aliases or words: refine an open draft, never a second one
+ *     ├─ a rule a foundation question asks for goes to Company foundations instead
+ *     ├─ a new candidate ─► Michael raises its card (three a day one by one, then one daily list)
+ *     └─ approved stays in force; a member's different words become a change card (B4)
+ *   owner ─► decide() | ownerAdd/Edit/Retire/Merge ─► approved ─► publish the read only copy
+ */
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { privateRoot } from '../shared/agentPrivatePaths';
+import { writeFileAtomic } from './atomicFile';
+import { FOUNDATION_QUESTIONS, FOUNDATION_TERMS, isFoundationId, type FoundationId } from '../shared/foundations';
+import {
+  ALIASES_MAX, DEFINITION_MAX, NAME_MAX, ONTOLOGY_SINGLE_PER_DAY, ONTOLOGY_TAG, ONTOLOGY_TITLE, QUOTE_MAX, RULE_MAX, SEED_TYPES,
+  cleanOntology, emptyOntology, isOntologyDoc, itemKey, itemLine, keyOf, line, localDay, ontologyContext, renderOntology, sameContent, termNamed,
+  type ApprovedItem, type DraftItem, type DraftOp, type OntologyEvidence, type OntologyFields, type OntologyKind, type OntologyRecord, type OntologySource, type OntologyView, type PastItem
+} from '../shared/ontology';
+
+export interface OntologyDeps {
+  /** The office's data folder; null while no office is open. */
+  home: () => string | null;
+  now?: () => number;
+  /** Publish the copy into company knowledge, replacing the old one; returns its id. */
+  publish?: (text: string, oldId: string | undefined) => string | undefined;
+  exists?: (docId: string) => boolean;
+  nameOf?: (id: string) => string;
+  godId?: () => string | null;
+  /** Whether a message with this id came from the owner and reached this agent. */
+  ownerSaid?: (messageId: string, recipient: string) => boolean;
+  /** An app message to Michael, sent as `ontology`. */
+  tell?: (to: string, subject: string, body: string) => void;
+  /** Whether a note to Michael can be delivered now (the hive is running). */
+  canTell?: () => boolean;
+  /** The team members (not Michael, not Research), for the first fill. */
+  members?: () => string[];
+  /** Company foundations questions this office answered, for F2. */
+  answeredQuestions?: () => FoundationId[];
+  changed?: () => void;
+  publishDelayMs?: number;
+}
+
+/** What a member sends to `ontology`, as `"ontology": {...}`. */
+export interface OntologyPayload {
+  op?: unknown;
+  kind?: unknown;
+  name?: unknown;
+  definition?: unknown;
+  aliases?: unknown;
+  type?: unknown;
+  foundation?: unknown;
+  subject?: unknown;
+  verb?: unknown;
+  object?: unknown;
+  many?: unknown;
+  text?: unknown;
+  appliesTo?: unknown;
+  /** refine, change, retire: the draft or approved item, by id or name. */
+  target?: unknown;
+  quote?: unknown;
+  ref?: unknown;
+}
+
+/** What the owner may set when approving with edits or editing in Settings. */
+export interface OwnerFields {
+  name?: unknown;
+  definition?: unknown;
+  aliases?: unknown;
+  type?: unknown;
+  verb?: unknown;
+  many?: unknown;
+  text?: unknown;
+}
+
+export type DecideAction = 'approve' | 'reject' | 'merge';
+export type OntologyError = 'no-office' | 'unknown' | 'invalid' | 'gone';
+
+const questionText = (id: string): string | undefined => (isFoundationId(id) ? FOUNDATION_QUESTIONS[id].text : undefined);
+const OWNER_REF = 'owner:dictionary';
+
+export class Ontology {
+  private cache: { home: string; rec: OntologyRecord } | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly d: OntologyDeps) {}
+
+  private now(): number { return this.d.now ? this.d.now() : Date.now(); }
+  private iso(): string { return new Date(this.now()).toISOString(); }
+  private newId(prefix: string): string { return `${prefix}${this.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
+  private nameOf(id: string): string { return id === 'owner' ? 'the owner' : this.d.nameOf ? this.d.nameOf(id) : id; }
+  private godId(): string { return this.d.godId?.() ?? 'god'; }
+  private isMichael(id: string): boolean { return id === this.godId() || id === 'god'; }
+  private michaelName(): string { return this.nameOf(this.godId()); }
+
+  file(): string | null {
+    const home = this.d.home();
+    return home ? join(privateRoot(home), 'ontology.json') : null;
+  }
+
+  read(): OntologyRecord {
+    const home = this.d.home();
+    if (!home) return emptyOntology();
+    if (this.cache?.home === home) return this.cache.rec;
+    const file = this.file()!;
+    let rec = emptyOntology();
+    try { if (existsSync(file)) rec = cleanOntology(JSON.parse(readFileSync(file, 'utf8'))); } catch {
+      // Kept beside it first, so the approved items it held can be put back.
+      try { copyFileSync(file, `${file}.broken-${this.iso().replace(/[:.]/g, '-')}`); } catch { /* best effort */ }
+      console.error('[ontology] ontology.json could not be read; kept a copy beside it and started empty');
+    }
+    this.cache = { home, rec };
+    return rec;
+  }
+
+  private save(rec: OntologyRecord): void {
+    const file = this.file();
+    if (!file) return;
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileAtomic(file, JSON.stringify(rec, null, 2));
+    this.cache = { home: this.d.home()!, rec };
+    try { this.d.changed?.(); } catch { /* the view refreshes on its next read */ }
+  }
+
+  /** The copy agents read. */
+  document(): string { return renderOntology(this.read(), questionText); }
+
+  /** What every agent carries beside its foundations, or null. */
+  context(): string | null { return ontologyContext(this.read(), questionText); }
+
+  view(): OntologyView {
+    const r = this.read();
+    return { approved: r.approved, drafts: r.drafts, history: r.history };
+  }
+
+  /** At launch: the file made, the copy published when it changed, and the
+   *  one time asks (first fill, foundation terms) sent when they can be. */
+  seed(): void {
+    const file = this.file();
+    if (!file) return;
+    if (!existsSync(file)) this.save(this.read());
+    const rec = this.read();
+    const gone = !!rec.publishedId && !!this.d.exists && !this.d.exists(rec.publishedId);
+    if (rec.approved.length && (rec.publishedText !== this.document() || !rec.publishedId || gone)) this.publishSoon(0);
+    this.tick();
+  }
+
+  /** The fleet beat: yesterday's held candidates go to Michael as one list,
+   *  and the one time asks go out once the hive runs. */
+  tick(): void {
+    if (!this.file() || (this.d.canTell && !this.d.canTell())) return;
+    this.flushHeld();
+    this.firstFill();
+    this.wantTerms();
+  }
+
+  // ─── Members and Michael ─────────────────────────────────────────────────
+
+  /** A message to `ontology`. Returns the reply for the sender. */
+  handle(from: string, payload: unknown): string | null {
+    if (!this.file()) return 'The business dictionary is not open. Try again later.';
+    const p = (payload && typeof payload === 'object' ? payload : {}) as OntologyPayload;
+    const op = typeof p.op === 'string' ? p.op : 'add';
+    if (!['add', 'refine', 'change', 'retire'].includes(op)) return `Nothing saved: "op" is one of add, refine, change or retire.`;
+    const quote = line(p.quote, QUOTE_MAX);
+    const ref = line(p.ref, 200);
+    if (!quote || !ref) return 'Nothing saved: every item needs "quote" (the words that showed it, under 200 characters) and "ref" (the message id, card id, file path or company knowledge document id it came from).';
+    const ev: OntologyEvidence = { by: from, source: this.sourceOf(from, ref), ref, quote, at: this.iso() };
+    if (op === 'refine') return this.refine(p, ev);
+    if (op === 'change' || op === 'retire') return this.changeApproved(op, p, ev);
+    return this.add(p, ev);
+  }
+
+  /** The owner's words only when the app's own list shows that owner message
+   *  reaching the sender; otherwise Michael or the member. */
+  private sourceOf(from: string, ref: string): OntologySource {
+    if (this.d.ownerSaid?.(ref, from)) return 'owner';
+    return this.isMichael(from) ? 'michael' : 'member';
+  }
+
+  /** The fields a payload proposes, checked; a string is why not. */
+  private fields(p: OntologyPayload, kind: OntologyKind, rec: OntologyRecord): OntologyFields | string {
+    if (kind === 'term') {
+      const name = line(p.name, NAME_MAX);
+      if (!name) return 'Nothing saved: a term needs "name".';
+      const f: OntologyFields = { kind, name };
+      const definition = line(p.definition, DEFINITION_MAX);
+      if (definition) f.definition = definition;
+      const aliases = this.aliases(p.aliases, name);
+      if (aliases.length) f.aliases = aliases;
+      const type = line(p.type, 40).toLowerCase();
+      f.type = (SEED_TYPES as readonly string[]).includes(type) ? type : 'other';
+      const foundation = typeof p.foundation === 'string' && isFoundationId(p.foundation) ? p.foundation : this.foundationFor(name);
+      if (foundation) f.foundation = foundation;
+      return f;
+    }
+    if (kind === 'rule') {
+      const text = line(p.text, RULE_MAX);
+      if (!text) return 'Nothing saved: a rule needs "text", the rule as one plain sentence.';
+      const f: OntologyFields = { kind, name: line(p.name, NAME_MAX) || text.slice(0, NAME_MAX), text };
+      const applies = (Array.isArray(p.appliesTo) ? p.appliesTo : []).map((n) => this.approvedTerm(rec, n)?.id).filter((x): x is string => !!x);
+      if (applies.length) f.appliesTo = [...new Set(applies)];
+      return f;
+    }
+    const s = this.approvedTerm(rec, p.subject), o = this.approvedTerm(rec, p.object);
+    const verb = line(p.verb, 40);
+    if (!s || !o) return 'Not saved: both terms of a relationship must be in the business dictionary first. Propose the missing term, and send the relationship once the owner approved it.';
+    if (!verb) return 'Nothing saved: a relationship needs "verb", such as "belongs to".';
+    const many = p.many === true;
+    return { kind, name: `${s.name} ${verb} ${many ? 'many' : 'one'} ${o.name}`.slice(0, NAME_MAX), subject: s.id, verb, object: o.id, many };
+  }
+
+  private aliases(v: unknown, name: string): string[] {
+    const k = keyOf(name);
+    const out: string[] = [];
+    for (const a of Array.isArray(v) ? v : []) {
+      const t = line(a, NAME_MAX);
+      if (t && keyOf(t) !== k && !out.some((x) => keyOf(x) === keyOf(t))) out.push(t);
+    }
+    return out.slice(0, ALIASES_MAX);
+  }
+
+  /** The foundation question whose term this is (F2). */
+  private foundationFor(name: string): FoundationId | undefined {
+    const k = keyOf(name);
+    return (Object.keys(FOUNDATION_TERMS) as FoundationId[]).find((id) => keyOf(FOUNDATION_TERMS[id] ?? '') === k);
+  }
+
+  private approvedTerm(rec: OntologyRecord, v: unknown): ApprovedItem | undefined {
+    if (typeof v !== 'string' || !v.trim()) return undefined;
+    return rec.approved.find((i) => i.kind === 'term' && (i.id === v || termNamed(i, v)));
+  }
+
+  /** The approved item a payload means: by id, a term by name or alias, or a rule or relationship by its key. */
+  private approvedMatch(rec: OntologyRecord, f: OntologyFields): ApprovedItem | undefined {
+    if (f.kind === 'term') return rec.approved.find((i) => i.kind === 'term' && (termNamed(i, f.name) || (f.aliases ?? []).some((a) => termNamed(i, a))));
+    const k = itemKey(f);
+    return rec.approved.find((i) => itemKey(i) === k);
+  }
+
+  private draftMatch(rec: OntologyRecord, f: OntologyFields, op: DraftOp, target?: string): DraftItem | undefined {
+    if (op !== 'add') return rec.drafts.find((d) => d.op === op && d.target === target);
+    if (f.kind === 'term') return rec.drafts.find((d) => d.op === 'add' && d.kind === 'term' && (termNamed(d, f.name) || (f.aliases ?? []).some((a) => termNamed(d, a))));
+    const k = itemKey(f);
+    return rec.drafts.find((d) => d.op === 'add' && itemKey(d) === k);
+  }
+
+  private add(p: OntologyPayload, ev: OntologyEvidence): string {
+    const rec = this.read();
+    const kind = (['term', 'relation', 'rule'] as const).find((k) => k === p.kind);
+    if (!kind) return 'Nothing saved: "kind" is term, relation or rule.';
+    // A rule a foundation question asks for has one home: Company foundations.
+    if (kind === 'rule' && typeof p.foundation === 'string' && isFoundationId(p.foundation)) {
+      return `Not saved here: this belongs in Company foundations, under "${FOUNDATION_QUESTIONS[p.foundation].text}". Send it to "foundations" as that question's answer instead.`;
+    }
+    const f = this.fields(p, kind, rec);
+    if (typeof f === 'string') return f;
+    const approved = this.approvedMatch(rec, f);
+    if (approved) {
+      if (sameContent(f, approved) || (f.kind === 'term' && !f.definition)) return `Already in the business dictionary: ${itemLine(approved, rec.approved)}.`;
+      // Different words for what the owner approved: a change card, the approved item stays (B4).
+      return this.proposeChange(rec, 'change', approved, f, ev);
+    }
+    const open = this.draftMatch(rec, f, 'add');
+    if (open) return this.mergeInto(rec, open, f, ev);
+    const key = itemKey(f);
+    const turned = rec.rejected.find((r) => r.key === key);
+    if (turned && turned.by.includes(ev.by)) return `The owner turned "${turned.name}" down on ${turned.at.slice(0, 10)}. Send it again only with new evidence from someone else.`;
+    const draft: DraftItem = { ...f, id: this.newId('o'), op: 'add', evidence: [ev], createdAt: this.iso() };
+    const next = { ...rec, drafts: [...rec.drafts, draft], rejected: turned ? rec.rejected.filter((r) => r !== turned) : rec.rejected };
+    this.save(next);
+    this.announce(draft.id);
+    return `Sent to the owner for approval: ${itemLine(draft, rec.approved)}. It is not in the business dictionary until the owner approves it; keep working from the approved copy.`;
+  }
+
+  /** Refine an open draft: better words, an alias, or more evidence. No new card. */
+  private refine(p: OntologyPayload, ev: OntologyEvidence): string {
+    const rec = this.read();
+    const t = typeof p.target === 'string' ? p.target : typeof p.name === 'string' ? p.name : '';
+    const draft = rec.drafts.find((d) => d.id === t) ?? rec.drafts.find((d) => d.kind === 'term' && termNamed(d, t)) ?? rec.drafts.find((d) => keyOf(d.name) === keyOf(t));
+    if (!draft) return `No open draft "${t.slice(0, 60)}". Use "op": "add" for something new.`;
+    const f: OntologyFields = { kind: draft.kind, name: draft.name };
+    const definition = line(p.definition, DEFINITION_MAX);
+    if (definition) f.definition = definition;
+    const text = line(p.text, RULE_MAX);
+    if (text) f.text = text;
+    const aliases = this.aliases(p.aliases, draft.name);
+    if (aliases.length) f.aliases = aliases;
+    return this.mergeInto(rec, draft, f, ev, true);
+  }
+
+  /** More for a draft already waiting: its evidence grows, and newer words
+   *  replace the older ones only when `replace` (an explicit refine). */
+  private mergeInto(rec: OntologyRecord, draft: DraftItem, f: OntologyFields, ev: OntologyEvidence, replace = false): string {
+    const aliases = this.aliases([...(draft.aliases ?? []), ...(f.aliases ?? []), ...(f.kind === 'term' && keyOf(f.name) !== keyOf(draft.name) ? [f.name] : [])], draft.name);
+    const next: DraftItem = {
+      ...draft,
+      ...(f.definition && (replace || !draft.definition) ? { definition: f.definition } : {}),
+      ...(f.text && (replace || !draft.text) ? { text: f.text } : {}),
+      ...(aliases.length ? { aliases } : {}),
+      evidence: draft.evidence.some((e) => e.by === ev.by && e.quote === ev.quote) ? draft.evidence : [...draft.evidence, ev]
+    };
+    this.save({ ...rec, drafts: rec.drafts.map((d) => (d === draft ? next : d)) });
+    return `Added to the draft waiting for the owner: ${draft.name}.`;
+  }
+
+  private changeApproved(op: 'change' | 'retire', p: OntologyPayload, ev: OntologyEvidence): string {
+    const rec = this.read();
+    const t = typeof p.target === 'string' ? p.target : typeof p.name === 'string' ? p.name : '';
+    const target = rec.approved.find((i) => i.id === t) ?? this.approvedTerm(rec, t) ?? rec.approved.find((i) => keyOf(i.name) === keyOf(t));
+    if (!target) return `No approved item "${t.slice(0, 60)}" in the business dictionary. Use "op": "add" for something new.`;
+    if (op === 'retire') return this.proposeChange(rec, 'retire', target, { kind: target.kind, name: target.name }, ev);
+    const f = this.fields({ ...p, kind: target.kind, name: p.name ?? target.name, subject: p.subject ?? target.subject, object: p.object ?? target.object, verb: p.verb ?? target.verb }, target.kind, rec);
+    if (typeof f === 'string') return f;
+    if (sameContent(f, target) && (f.kind !== 'term' || keyOf(f.definition ?? '') === keyOf(target.definition ?? ''))) return `The business dictionary already says this: ${itemLine(target, rec.approved)}.`;
+    return this.proposeChange(rec, 'change', target, f, ev);
+  }
+
+  /** A change or retirement of an approved item: one draft per item, the
+   *  approved item in force until the owner decides. */
+  private proposeChange(rec: OntologyRecord, op: 'change' | 'retire', target: ApprovedItem, f: OntologyFields, ev: OntologyEvidence): string {
+    const open = this.draftMatch(rec, f, op, target.id);
+    if (open) return this.mergeInto(rec, open, f, ev);
+    const keep = f.kind === 'term' ? { ...(target.foundation ? { foundation: target.foundation } : {}), ...(f.type === 'other' && target.type ? { type: target.type } : {}) } : {};
+    const draft: DraftItem = { ...f, ...keep, id: this.newId('o'), op, target: target.id, evidence: [ev], createdAt: this.iso(), ...(ev.source !== 'owner' ? { conflict: true } : {}) };
+    this.save({ ...rec, drafts: [...rec.drafts, draft] });
+    this.announce(draft.id);
+    return op === 'retire'
+      ? `Sent to the owner: retire "${target.name}". Keep following it until the owner decides.`
+      : `Sent to the owner: a change to "${target.name}". Keep following the approved words until the owner decides.`;
+  }
+
+  // ─── Michael ─────────────────────────────────────────────────────────────
+
+  private toMichael(subject: string, body: string): void {
+    try { this.d.tell?.(this.godId(), subject, body); } catch (e) { console.error('[ontology] tell', e); }
+  }
+
+  /** A new candidate: Michael raises its card, three a day one by one; after
+   *  that they wait for one list the next day (open question 2). */
+  private announce(id: string): void {
+    const rec = this.read();
+    const day = localDay(this.now());
+    const count = rec.toldDay === day ? (rec.toldCount ?? 0) : 0;
+    if (count >= ONTOLOGY_SINGLE_PER_DAY) {
+      if (!rec.held.includes(id)) this.save({ ...rec, held: [...rec.held, id], toldDay: day, toldCount: count });
+      return;
+    }
+    const draft = rec.drafts.find((d) => d.id === id);
+    if (!draft) return;
+    this.save({ ...rec, toldDay: day, toldCount: count + 1, drafts: rec.drafts.map((d) => (d.id === id ? { ...d, toldAt: this.iso() } : d)) });
+    this.toMichael(draft.op === 'add' ? 'Business dictionary candidate' : 'Business dictionary change', `${this.describe(rec, draft)}\n\nRaise one card for it on Needs you: title it "${draft.op === 'add' ? 'New in the business dictionary' : 'Change to the business dictionary'}: ${draft.name.slice(0, 50)}", assign it to ${this.nameOf(draft.evidence[0]?.by ?? this.godId())}, and give it one humanQA entry {"kind": "ontology", "ontology": "${draft.id}", "q": "<one bold sentence on what it would add or change and why it matters to the work>", "askedAt": "<time>", "raisedBy": "${draft.evidence[0]?.by ?? this.godId()}"}. The card shows the owner the words, who said them and where; the app applies what the owner decides, so close the card as done when the answer comes.`);
+  }
+
+  /** Yesterday's held candidates, as one list card. */
+  private flushHeld(): void {
+    const rec = this.read();
+    const day = localDay(this.now());
+    if (!rec.held.length || rec.toldDay === day) return;
+    const ids = rec.held.filter((id) => rec.drafts.some((d) => d.id === id));
+    this.save({ ...rec, held: [], toldDay: day, toldCount: 0, drafts: rec.drafts.map((d) => (ids.includes(d.id) ? { ...d, toldAt: this.iso() } : d)) });
+    if (!ids.length) return;
+    const rows = ids.map((id) => `- ${this.describe(rec, rec.drafts.find((d) => d.id === id)!)}`);
+    this.toMichael('Business dictionary candidates', `${ids.length} more items wait for the owner's approval:\n${rows.join('\n')}\n\nRaise one card for all of them on Needs you: title it "Business dictionary: ${ids.length} to approve", assign it to yourself, and give it one humanQA entry {"kind": "ontology", "ontology": ${JSON.stringify(ids)}, "q": "<one bold sentence naming what they cover>", "askedAt": "<time>", "raisedBy": "${this.godId()}"}. The app applies what the owner decides on each; close the card as done when the answer comes.`);
+  }
+
+  private describe(rec: OntologyRecord, d: DraftItem): string {
+    const target = d.target ? rec.approved.find((i) => i.id === d.target) : undefined;
+    const what = d.op === 'retire' ? `Retire "${target?.name ?? d.name}"` : d.op === 'change' && target ? `Change "${itemLine(target, rec.approved)}" to "${itemLine(d, rec.approved)}"` : `${d.kind === 'term' ? 'Term' : d.kind === 'rule' ? 'Rule' : 'Relationship'}: ${itemLine(d, rec.approved)}`;
+    const e = d.evidence[0];
+    return `${what} (${d.id}). From ${e ? `${this.nameOf(e.by)} (${e.source === 'owner' ? "the owner's words" : e.source === 'michael' ? 'you' : 'seen at work'}), "${e.quote}", ref ${e.ref}` : 'no evidence'}.`;
+  }
+
+  /** Once, after the dictionary ships: Michael asks each member for what it
+   *  already knows (open question 3). */
+  private firstFill(): void {
+    const rec = this.read();
+    if (rec.firstFillAt) return;
+    const members = this.d.members?.() ?? [];
+    if (!members.length) return;
+    this.save({ ...rec, firstFillAt: this.iso() });
+    this.toMichael('Business dictionary: first fill', `The office now keeps a business dictionary: what words mean in this business, how they relate, and the rules that hold, each approved by the owner. Ask each team member once (${members.map((m) => this.nameOf(m)).join(', ')}) to send "ontology" the terms and rules their work already relies on, from their own memory and files, each with its quote and source, as their instructions say. One message to each; no reply is needed. The app sends the candidates to you as they come.`);
+  }
+
+  /** F2: a foundation question the office answered whose word the dictionary
+   *  lacks: Michael asks the member whose job uses it for a definition, once. */
+  private wantTerms(): void {
+    const rec = this.read();
+    const missing = (this.d.answeredQuestions?.() ?? []).filter((id) => {
+      const term = FOUNDATION_TERMS[id];
+      if (!term || rec.wanted[id]) return false;
+      const has = (i: OntologyFields): boolean => i.kind === 'term' && (i.foundation === id || termNamed(i, term));
+      return !rec.approved.some(has) && !rec.drafts.some(has);
+    });
+    if (!missing.length) return;
+    const at = this.iso();
+    const wanted = { ...rec.wanted };
+    for (const id of missing) wanted[id] = at;
+    this.save({ ...rec, wanted });
+    const rows = missing.map((id) => `- ${FOUNDATION_TERMS[id]}: "${FOUNDATION_QUESTIONS[id].text}" (${id})`);
+    this.toMichael('Business dictionary: terms to define', `These Company foundations questions are answered, but the business dictionary has no meaning yet for the word each relies on:\n${rows.join('\n')}\n\nAsk the team member whose job uses each to send "ontology" what the word means in this business, with "kind": "term", the name above, "foundation": "<question id>", a quote and a ref. The value stays in the foundations; the dictionary holds only the meaning.`);
+  }
+
+  // ─── The owner ───────────────────────────────────────────────────────────
+
+  /** The owner's decision on a card. `fields` are the owner's edits; `into` the term a merge joins. */
+  decide(draftId: unknown, action: unknown, fields?: OwnerFields, into?: unknown): { ok: true } | { ok: false; error: OntologyError } {
+    if (!this.file()) return { ok: false, error: 'no-office' };
+    const rec = this.read();
+    const draft = rec.drafts.find((d) => d.id === draftId);
+    if (!draft) return { ok: false, error: 'gone' };
+    const drafts = rec.drafts.filter((d) => d !== draft);
+    const held = rec.held.filter((h) => h !== draft.id);
+    const at = this.iso();
+    if (action === 'reject') {
+      const key = itemKey(draft);
+      const by = [...new Set(draft.evidence.map((e) => e.by))];
+      this.save({ ...rec, drafts, held, rejected: [...rec.rejected.filter((r) => r.key !== key), { key, name: draft.name, at, by }] });
+      return { ok: true };
+    }
+    if (action === 'merge') {
+      const target = rec.approved.find((i) => i.id === into && i.kind === 'term');
+      if (draft.kind !== 'term' || draft.op !== 'add' || !target) return { ok: false, error: 'invalid' };
+      const aliases = this.aliases([...(target.aliases ?? []), draft.name, ...(draft.aliases ?? [])], target.name);
+      this.save(this.replaceApproved({ ...rec, drafts, held }, target, { ...target, aliases, evidence: [...target.evidence, ...draft.evidence] }, 'changed'));
+      this.publishSoon();
+      return { ok: true };
+    }
+    if (action !== 'approve') return { ok: false, error: 'invalid' };
+    const edited = this.ownerEdits(draft, fields);
+    if (typeof edited === 'string') return { ok: false, error: 'invalid' };
+    let next: OntologyRecord = { ...rec, drafts, held };
+    if (draft.op === 'add') {
+      if (draft.kind === 'relation' && !(rec.approved.some((i) => i.id === draft.subject) && rec.approved.some((i) => i.id === draft.object))) return { ok: false, error: 'invalid' };
+      const { op: _op, target: _t, createdAt: _c, toldAt: _told, conflict: _conf, ...item } = { ...draft, ...edited };
+      next = { ...next, approved: [...next.approved, { ...item, id: this.newId('a'), approvedAt: at, version: 1 }] };
+    } else {
+      const target = rec.approved.find((i) => i.id === draft.target);
+      if (!target) return { ok: false, error: 'gone' };
+      if (draft.op === 'retire') next = this.retire(next, target);
+      else {
+        const { op: _op, target: _t, createdAt: _c, toldAt: _told, conflict: _conf, id: _id, ...fresh } = { ...draft, ...edited };
+        next = this.replaceApproved(next, target, { ...target, ...fresh, evidence: [...target.evidence, ...draft.evidence] }, 'changed');
+      }
+    }
+    this.save(next);
+    this.publishSoon();
+    return { ok: true };
+  }
+
+  /** The owner's edits, checked against the item's kind; a string is why not. */
+  private ownerEdits(item: OntologyFields, f?: OwnerFields): Partial<OntologyFields> | string {
+    if (!f) return {};
+    const out: Partial<OntologyFields> = {};
+    if (f.name !== undefined) { const n = line(f.name, NAME_MAX); if (!n) return 'empty'; out.name = n; }
+    if (item.kind === 'term') {
+      if (f.definition !== undefined) { const d = line(f.definition, DEFINITION_MAX); if (d) out.definition = d; else out.definition = undefined; }
+      if (f.aliases !== undefined) out.aliases = this.aliases(f.aliases, out.name ?? item.name);
+      if (f.type !== undefined) { const t = line(f.type, 40).toLowerCase(); out.type = (SEED_TYPES as readonly string[]).includes(t) ? t : 'other'; }
+    }
+    if (item.kind === 'rule' && f.text !== undefined) { const t = line(f.text, RULE_MAX); if (!t) return 'empty'; out.text = t; if (f.name === undefined) out.name = t.slice(0, NAME_MAX); }
+    if (item.kind === 'relation') {
+      if (f.verb !== undefined) { const v = line(f.verb, 40); if (!v) return 'empty'; out.verb = v; }
+      if (typeof f.many === 'boolean') out.many = f.many;
+    }
+    return out;
+  }
+
+  private replaceApproved(rec: OntologyRecord, target: ApprovedItem, next: ApprovedItem, why: PastItem['why']): OntologyRecord {
+    const past: PastItem = { ...target, until: this.iso(), why };
+    return { ...rec, approved: rec.approved.map((i) => (i.id === target.id ? { ...next, id: target.id, approvedAt: this.iso(), version: target.version + 1 } : i)), history: [...rec.history, past] };
+  }
+
+  /** Retire an item; relationships and rules that only stood on a retired term go with it. */
+  private retire(rec: OntologyRecord, target: ApprovedItem): OntologyRecord {
+    const until = this.iso();
+    const gone = new Set([target.id]);
+    if (target.kind === 'term') {
+      for (const i of rec.approved) if (i.kind === 'relation' && (i.subject === target.id || i.object === target.id)) gone.add(i.id);
+    }
+    const approved = rec.approved
+      .filter((i) => !gone.has(i.id))
+      .map((i) => (i.kind === 'rule' && i.appliesTo?.includes(target.id) ? { ...i, appliesTo: i.appliesTo.filter((x) => x !== target.id) } : i));
+    const past = rec.approved.filter((i) => gone.has(i.id)).map((i): PastItem => ({ ...i, until, why: 'retired' }));
+    // A draft about a retired item has nothing left to change.
+    const drafts = rec.drafts.filter((d) => !(d.target && gone.has(d.target)) && !(d.kind === 'relation' && (gone.has(d.subject ?? '') || gone.has(d.object ?? ''))));
+    return { ...rec, approved, drafts, history: [...rec.history, ...past] };
+  }
+
+  /** The owner adds an item in Settings: approved at once (the owner is the approver). */
+  ownerAdd(kind: unknown, fields: OwnerFields & { subject?: unknown; object?: unknown; appliesTo?: unknown; foundation?: unknown }): { ok: true; id: string } | { ok: false; error: OntologyError } {
+    if (!this.file()) return { ok: false, error: 'no-office' };
+    const k = (['term', 'relation', 'rule'] as const).find((x) => x === kind);
+    if (!k) return { ok: false, error: 'invalid' };
+    const rec = this.read();
+    const f = this.fields({ ...fields, kind: k }, k, rec);
+    if (typeof f === 'string') return { ok: false, error: 'invalid' };
+    if (this.approvedMatch(rec, f)) return { ok: false, error: 'invalid' };
+    const id = this.newId('a');
+    const ev: OntologyEvidence = { by: 'owner', source: 'owner', ref: OWNER_REF, quote: 'Added by the owner', at: this.iso() };
+    this.save({ ...rec, approved: [...rec.approved, { ...f, id, evidence: [ev], approvedAt: this.iso(), version: 1 }] });
+    this.publishSoon();
+    return { ok: true, id };
+  }
+
+  /** The owner edits or renames an approved item in Settings. */
+  ownerEdit(id: unknown, fields: OwnerFields): { ok: true } | { ok: false; error: OntologyError } {
+    if (!this.file()) return { ok: false, error: 'no-office' };
+    const rec = this.read();
+    const target = rec.approved.find((i) => i.id === id);
+    if (!target) return { ok: false, error: 'gone' };
+    const edited = this.ownerEdits(target, fields);
+    if (typeof edited === 'string') return { ok: false, error: 'invalid' };
+    const next = { ...target, ...edited };
+    if (target.kind === 'relation') next.name = `${this.approvedTerm(rec, next.subject)?.name ?? ''} ${next.verb} ${next.many ? 'many' : 'one'} ${this.approvedTerm(rec, next.object)?.name ?? ''}`.trim().slice(0, NAME_MAX);
+    if (target.kind === 'term' && rec.approved.some((i) => i.id !== target.id && i.kind === 'term' && termNamed(i, next.name))) return { ok: false, error: 'invalid' };
+    this.save(this.replaceApproved(rec, target, next, 'changed'));
+    this.publishSoon();
+    return { ok: true };
+  }
+
+  ownerRetire(id: unknown): { ok: true } | { ok: false; error: OntologyError } {
+    if (!this.file()) return { ok: false, error: 'no-office' };
+    const rec = this.read();
+    const target = rec.approved.find((i) => i.id === id);
+    if (!target) return { ok: false, error: 'gone' };
+    this.save(this.retire(rec, target));
+    this.publishSoon();
+    return { ok: true };
+  }
+
+  /** Two terms are one: `from` becomes an alias of `into`, and what pointed at it points at `into`. */
+  ownerMerge(fromId: unknown, intoId: unknown): { ok: true } | { ok: false; error: OntologyError } {
+    if (!this.file()) return { ok: false, error: 'no-office' };
+    const rec = this.read();
+    const from = rec.approved.find((i) => i.id === fromId && i.kind === 'term');
+    const into = rec.approved.find((i) => i.id === intoId && i.kind === 'term');
+    if (!from || !into || from === into) return { ok: false, error: 'invalid' };
+    const until = this.iso();
+    const swap = (x?: string): string | undefined => (x === from.id ? into.id : x);
+    let next: OntologyRecord = {
+      ...rec,
+      approved: rec.approved.filter((i) => i !== from).map((i) => ({
+        ...i,
+        ...(i.subject ? { subject: swap(i.subject) } : {}),
+        ...(i.object ? { object: swap(i.object) } : {}),
+        ...(i.appliesTo ? { appliesTo: [...new Set(i.appliesTo.map((x) => swap(x)!))] } : {})
+      })),
+      drafts: rec.drafts.filter((d) => d.target !== from.id),
+      history: [...rec.history, { ...from, until, why: 'merged' }]
+    };
+    const target = next.approved.find((i) => i.id === into.id)!;
+    const aliases = this.aliases([...(into.aliases ?? []), from.name, ...(from.aliases ?? [])], into.name);
+    next = this.replaceApproved(next, target, { ...target, aliases, evidence: [...into.evidence, ...from.evidence], ...(!into.foundation && from.foundation ? { foundation: from.foundation } : {}) }, 'changed');
+    this.save(next);
+    this.publishSoon();
+    return { ok: true };
+  }
+
+  // ─── Company foundations (F1) ────────────────────────────────────────────
+
+  /** The approved words a foundation question's answer must not contradict:
+   *  the rules on its term. A term's meaning alone holds no value, so a
+   *  question with no rules is never held. */
+  rulesFor(question: FoundationId): string[] {
+    const rec = this.read();
+    const terms = rec.approved.filter((i) => i.kind === 'term' && (i.foundation === question || (FOUNDATION_TERMS[question] && termNamed(i, FOUNDATION_TERMS[question]!))));
+    if (!terms.length) return [];
+    const ids = new Set(terms.map((t) => t.id));
+    return rec.approved.filter((i) => i.kind === 'rule' && (i.appliesTo ?? []).some((x) => ids.has(x))).map((r) => r.text || r.name);
+  }
+
+  // ─── The copy ────────────────────────────────────────────────────────────
+
+  publishSoon(delay = this.d.publishDelayMs ?? 5000): void {
+    if (!this.d.publish) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => { this.timer = null; this.publishNow(); }, delay);
+    (this.timer as { unref?: () => void }).unref?.();
+  }
+
+  publishNow(): void {
+    if (!this.d.publish || !this.file()) return;
+    const rec = this.read();
+    const text = this.document();
+    const present = !rec.publishedId || !this.d.exists || this.d.exists(rec.publishedId);
+    if (rec.publishedId && rec.publishedText === text && present) return;
+    try {
+      const id = this.d.publish(text, rec.publishedId);
+      if (id) this.save({ ...this.read(), publishedId: id, publishedText: text });
+    } catch (e) { console.error('[ontology] publish', e); }
+  }
+}
+
+/** What publishing the copy needs from company knowledge. */
+export interface OntologyCopyStore {
+  ingestText: (text: string, opts: { title?: string; tags?: string[] }) => { docId?: string } | unknown;
+  list: () => Array<{ id: string; tags?: unknown }>;
+  remove: (id: string) => unknown;
+}
+
+/** Publish the Business dictionary copy: one copy in the store, every older one removed. */
+export function publishOntologyCopy(store: OntologyCopyStore, text: string, changed?: () => void): string | undefined {
+  const r = store.ingestText(text, { title: ONTOLOGY_TITLE, tags: [ONTOLOGY_TAG] }) as { docId?: string } | undefined;
+  for (const d of store.list()) {
+    if (d.id !== r?.docId && isOntologyDoc(d)) { try { store.remove(d.id); } catch { /* gone already */ } }
+  }
+  try { changed?.(); } catch { /* the next pass indexes it */ }
+  return r?.docId;
+}

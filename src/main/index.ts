@@ -24,6 +24,7 @@ import { OutgoingFiles, parseAttachPaths, readerLaunch, realWalls, type ReaderWa
 import { readOneFile } from './fileReader';
 import { attachmentKind } from '../shared/attachmentKind';
 import { Foundations, publishCopy } from './foundations';
+import { Ontology, publishOntologyCopy } from './ontology';
 import { KnowledgeEdits } from './knowledgeEdits';
 import { FOUNDATION_JOBS, FOUNDATION_QUESTIONS, holdsSystem, isFoundationId, jobOf, jobsAsking, knowledgeNoticeDue, michaelFoundations, namedFolders, readFoldersFor, sectionFor, settledAnswers, type FoundationId, type FoundationJob } from '../shared/foundations';
 import type { DepartmentSource } from '../shared/officeRoles';
@@ -950,7 +951,23 @@ const foundations = new Foundations({
       ...Object.values(hive.registry().agents).filter((a) => !a.isGod && !a.isAssistant && a.cwd).map((a) => a.cwd)];
     return { userHome: homedir(), business: cfg.businessFolder ? expandTilde(cfg.businessFolder) : undefined, team: team.filter((f): f is string => typeof f === 'string' && !!f).map(expandTilde) };
   },
-  reportsFor: (id, since) => foundationReports(id, since)
+  reportsFor: (id, since) => foundationReports(id, since),
+  // F1 (office-ontology.md): the owner's approved rules on a question's term.
+  rulesFor: (id): string[] => ontology.rulesFor(id)
+});
+/** The business dictionary's one writer (main/ontology.ts, office-ontology.md). */
+const ontology: Ontology = new Ontology({
+  home: () => { const h = readConfig().harnessHome; return h ? expandTilde(h) : null; },
+  publish: (text) => publishOntologyCopy(knowledge, text, () => memory.companyKnowledgeChanged()),
+  exists: (id) => !!knowledge.get(id),
+  nameOf: (id) => foundationsNameOf(id),
+  godId: () => hive.registry().godId ?? null,
+  ownerSaid: (id, recipient) => hive.ownerSaid(id, recipient),
+  tell: (to, subject, body) => { if (hive.enabled()) hive.send({ to, act: 'inform', subject, body }, 'ontology'); },
+  canTell: () => hive.enabled(),
+  members: () => Object.entries(hive.registry().agents).filter(([id, a]) => !a.archived && !a.isGod && !a.isAssistant && id !== RESEARCH_ID).map(([id]) => id),
+  answeredQuestions: (): FoundationId[] => Object.keys(settledAnswers(foundations.read(), Date.now())) as FoundationId[],
+  changed: () => { try { liveWebContents()?.send('ontology:changed'); } catch { /* window gone */ } }
 });
 /** App upkeep replies a member sends Michael, never a report (eng review,
  *  outside voice 3): closing time and the like. */
@@ -987,8 +1004,12 @@ function foundationReadFolders(agentId: string): string[] {
  *  Michael. Research is left out by the hook itself. */
 function foundationsForAgent(agentId: string): string | null {
   const team = foundationsTeam();
-  if (agentId === team.godId || agentId === 'god') return michaelFoundations(foundations.read(), team.office, team.nameOf);
-  return sectionFor(foundations.read(), team.jobs[agentId] ?? [], team.nameOf);
+  const own = agentId === team.godId || agentId === 'god' ? michaelFoundations(foundations.read(), team.office, team.nameOf) : sectionFor(foundations.read(), team.jobs[agentId] ?? [], team.nameOf);
+  // The owner's approved business dictionary rides beside it (office-ontology.md),
+  // delivered and refreshed with it.
+  let dictionary: string | null = null;
+  try { dictionary = ontology.context(); } catch (e) { console.error('[ontology] context', e); }
+  return [own, dictionary].filter(Boolean).join('\n\n') || null;
 }
 // Whether points are flowing, for the batch log and the stall warning (T9).
 const pulseHealth = new PulseHealth();
@@ -6720,6 +6741,14 @@ ipcMain.handle('foundations:answerFolder', (_evt, id: unknown, path: unknown, wo
 ipcMain.handle('foundations:answerFile', (_evt, id: unknown, docId: unknown, words: unknown, added: unknown) => foundations.answerFile(id, docId, words, added));
 ipcMain.handle('foundations:draft', (_evt, id: unknown, memberId: unknown) => foundations.requestDraft(id, memberId));
 ipcMain.handle('foundations:snooze', (_evt, id: unknown) => foundations.snooze(id));
+// The business dictionary (office-ontology.md): the ontology card and the
+// dictionary in Settings. Only the owner's decisions change the approved items.
+ipcMain.handle('ontology:get', () => ontology.view());
+ipcMain.handle('ontology:decide', (_evt, draftId: unknown, action: unknown, fields: unknown, into: unknown) => ontology.decide(draftId, action, (fields && typeof fields === 'object' ? fields : undefined) as never, into));
+ipcMain.handle('ontology:add', (_evt, kind: unknown, fields: unknown) => ontology.ownerAdd(kind, (fields && typeof fields === 'object' ? fields : {}) as never));
+ipcMain.handle('ontology:edit', (_evt, id: unknown, fields: unknown) => ontology.ownerEdit(id, (fields && typeof fields === 'object' ? fields : {}) as never));
+ipcMain.handle('ontology:retire', (_evt, id: unknown) => ontology.ownerRetire(id));
+ipcMain.handle('ontology:merge', (_evt, fromId: unknown, intoId: unknown) => ontology.ownerMerge(fromId, intoId));
 ipcMain.handle('pulse:snapshot', (_evt, period: unknown, compare: unknown) => {
   // Opening Pulse starts the backfill too, not only the 30 s beat, so a first
   // look right after an update gets the past weeks (the view refreshes when
@@ -7246,6 +7275,8 @@ function bootstrapHiveServices(): void {
   });
   hive.onFoundations((actor, payload) => foundations.handle(actor, payload));
   try { foundations.seed(); } catch (e) { console.error('[foundations] seed', e); }
+  hive.onOntology((actor, payload) => ontology.handle(actor, payload));
+  try { ontology.seed(); } catch (e) { console.error('[ontology] seed', e); }
   hive.setTrustLayer(trustLayer);
   hive.setResearchEnabled(() => !!readConfig().research?.on);
   hive.setResearchName(() => readConfig().research?.name);
@@ -7536,6 +7567,8 @@ function armAlwaysOnBeats(): void {
     try { silentBeat(); } catch (e) { console.error('[silent beat]', e); }
     // Whole lists past their shelf life, at most once an hour (R5).
     try { foundations.checkExpiry(); } catch (e) { console.error('[foundations] expiry', e); }
+    // Yesterday's held dictionary candidates and its one time asks (office-ontology.md).
+    try { ontology.tick(); } catch (e) { console.error('[ontology] tick', e); }
     try { if (hive.enabled()) hive.refreshOwnerRequests(); } catch (e) { console.error('[owner requests]', e); }
     ownerAnswerRetry.tick(Date.now());
   };

@@ -16,9 +16,28 @@ Decided the same day, after the research below:
 > 4. so for referring agents can only refer approved copy of ontology which no one can modify
 >    directly unless approved by owner.
 
-Status: plan, not built. Sections 9 and 10 list what still needs the owner. Section 11 (how
-the ontology links to Company foundations) was decided 2026-12-06: the two stay separate and
-linked, with foundations changes F1 and F2.
+Status: phases 1 to 3 built 2026-12-06 on the running branch, not yet shipped. Every question in
+sections 9, 10 and 11 is decided: the owner took each recommendation, so behavior changes B1 to B4
+apply, and the dictionary stays separate from Company foundations but linked, with foundations
+changes F1 and F2.
+
+As built, where it differs from the plan above:
+- **Delivery.** Agents get the approved dictionary through the hook that already delivers their
+  foundations section, sent at session start and again when it changes. Up to `CONTEXT_MAX`
+  (4000 characters) they get the whole copy. Above that they get the term names and the copy's id,
+  and look the rest up in company knowledge.
+- **F1 is narrow.** A member's learned foundations answer goes to Michael instead of going live
+  only when the approved dictionary has rules on that question's term (`Ontology.rulesFor`). A
+  term's meaning holds no value, so a question with no rules on its term is never held. Michael
+  checks the answer against those rules.
+- **F2 goes through Michael.** For each foundation question the office has answered whose term is
+  missing, the app asks Michael once to have the member whose job uses it propose a definition.
+  The app never drafts a definition itself.
+- **Card volume.** Michael is told about candidates one at a time, three per local day. Further
+  ones wait, and on the next day's first fleet beat Michael gets them as one list card
+  (`"ontology": [ids]`).
+- **First fill.** Once the hive runs, Michael is asked a single time to ask each member for what it
+  already knows.
 
 ## 0. Research behind it
 
@@ -300,6 +319,9 @@ The screen uses the less-verbose-UI rule: fields only, and explanations behind a
 | B4 | The newer fact usually wins | A member's observation never overrides an approved item; it becomes a conflict card and the approved item stays in force | Every member and Michael | Conflict cards showing both versions |
 
 ## 10. Open questions for the owner
+
+Decided by the owner, 2026-12-06: take every recommendation below and build phases 1 to 3.
+That also approves behavior changes B1 to B4. Phase 4 stays "later, if asked".
 
 1. **Name on screen.** Is "Ontology" the word owners see, or something plainer like
    "Business dictionary"? Recommendation: "Business dictionary" on screen, with "ontology"

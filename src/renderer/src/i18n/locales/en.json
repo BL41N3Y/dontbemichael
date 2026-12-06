@@ -3120,5 +3120,112 @@
     "readyLater": "Later",
     "tab": "Case study",
     "closeTab": "Close the case study"
+  },
+  "ontology": {
+    "you": "You",
+    "kind": {
+      "term": "Term",
+      "relation": "Relationship",
+      "rule": "Rule"
+    },
+    "card": {
+      "op": {
+        "change": "Change",
+        "retire": "Retire"
+      },
+      "youSaid": "You said this",
+      "conflict": "Differs from what you approved",
+      "now": "Now",
+      "proposed": "Proposed",
+      "retireLine": "Would be retired.",
+      "mayMatch": "May be the same as {{name}}",
+      "saidBy": "{{name}}, {{date}}",
+      "quote": "“{{quote}}”",
+      "refLabel": "Where it came from",
+      "refTip": "From: {{ref}}",
+      "moreSources": "{{count}} more sources",
+      "oneSource": "Suggested from one source. Check before approving.",
+      "approve": "Approve",
+      "edit": "Edit",
+      "mergeInto": "Merge into",
+      "reject": "Reject",
+      "saveApprove": "Save and approve",
+      "merge": "Merge",
+      "cancel": "Cancel",
+      "pickTerm": "Pick a term",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "merged": "Merged into {{name}}",
+      "elsewhere": "Already decided",
+      "unnamed": "This item",
+      "loading": "Loading…",
+      "allDone": "All decided.",
+      "tellGod": "Tell {{godName}}",
+      "sendFailed": "Could not tell {{godName}}. Try again.",
+      "failed": "Not saved. Try again.",
+      "invalid": "Not saved. Check the words.",
+      "answer": {
+        "approved": "Approved: {{name}}",
+        "rejected": "Rejected: {{name}}",
+        "merged": "Merged {{name}} into {{into}}",
+        "elsewhere": "Already decided: {{name}}"
+      }
+    },
+    "fields": {
+      "name": "Name",
+      "definition": "Meaning",
+      "type": "Type",
+      "aliases": "Other words",
+      "aliasesTip": "Other words the office uses for it. Separate them with commas.",
+      "text": "Rule",
+      "subject": "Term",
+      "verb": "Joined by",
+      "verbPlaceholder": "belongs to",
+      "howMany": "How many",
+      "one": "One",
+      "many": "Many",
+      "object": "Other term"
+    },
+    "list": {
+      "title": "Business dictionary",
+      "tip": "The office's ontology: what words mean here, how they relate, and the rules, approved by you. The team works from it.",
+      "waiting": "{{count}} waiting",
+      "waitingOpen": "Open the {{count}} waiting in Needs you",
+      "terms": "Terms",
+      "relations": "Relationships",
+      "rules": "Rules",
+      "addButton": "Add",
+      "add": {
+        "term": "Add a term",
+        "relation": "Add a relationship",
+        "rule": "Add a rule"
+      },
+      "none": "None yet.",
+      "needTerms": "Add a term first.",
+      "edit": "Edit",
+      "editAria": "Edit {{name}}",
+      "merge": "Merge into",
+      "mergeAria": "Merge {{name}} into another term",
+      "retire": "Retire",
+      "retireAria": "Retire {{name}}",
+      "retireConfirm": "Retire {{name}}?",
+      "retireTermTip": "Relationships that use this term are retired with it.",
+      "retireYes": "Retire",
+      "save": "Save",
+      "cancel": "Cancel",
+      "history": "History ({{count}})",
+      "until": "Until {{date}}, {{why}}:",
+      "why": {
+        "changed": "changed",
+        "retired": "retired",
+        "merged": "merged"
+      },
+      "whoLabel": "Who said {{name}}",
+      "saidBy": "{{name}}, {{date}}: “{{quote}}”.",
+      "ourValue": "Our value is in Company foundations.",
+      "invalid": "Not saved. Check the words, or it may be here already.",
+      "gone": "This changed meanwhile. The list is up to date now.",
+      "failed": "Not saved. Try again."
+    }
   }
 }
