@@ -119,7 +119,7 @@ export interface MailProposal {
   sentVia?: 'office' | 'phone';
   /** Why the last Send from the office did not go, shown on the card. */
   sendError?: string;
-  /** The kind of that failure, so a balance refusal offers Add balance in Bird. */
+  /** The kind of that failure, so a balance refusal offers Add funds in Bird. */
   sendErrorKind?: BirdErrorKind;
 }
 
@@ -128,7 +128,7 @@ export function isWhatsApp(p: Pick<MailProposal, 'channel'>): boolean {
   return p.channel === 'whatsapp';
 }
 
-/** Whether a WhatsApp card offers Add balance in Bird: its last Send was
+/** Whether a WhatsApp card offers Add funds in Bird: its last Send was
  *  refused for balance (docs/designs/whatsapp-setup-review.md, E3). */
 export function showsAddBalance(p: Pick<MailProposal, 'channel' | 'sendErrorKind'>): boolean {
   return isWhatsApp(p) && p.sendErrorKind === 'wallet';

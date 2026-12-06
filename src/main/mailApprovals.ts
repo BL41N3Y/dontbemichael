@@ -505,7 +505,7 @@ export class MailApprovals implements ProposalStore {
   }
 
   /** Bird did not take it: back on the card with why and its kind (a balance
-   *  refusal offers Add balance in Bird), the owner's text kept. */
+   *  refusal offers Add funds in Bird), the owner's text kept. */
   whatsappSendFailed(id: string, words: string, kind?: BirdErrorKind): void {
     this.write(this.read().map((x) => {
       if (x.id !== id || x.state !== 'sending') return x;

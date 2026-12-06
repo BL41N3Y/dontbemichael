@@ -19,7 +19,7 @@ test('allowed schemes open; others are blocked; a system refusal answers ok:fals
   t.mock.method(console, 'error', () => {});
   const opened = [];
   const ok = async (u) => { opened.push(u); };
-  for (const u of ['https://app.bird.com/', 'http://example.com', 'mailto:a@b.co', 'x-apple.systempreferences:com.apple.preference.security', 'ms-settings:privacy']) {
+  for (const u of ['https://bird.com/dashboard/', 'http://example.com', 'mailto:a@b.co', 'x-apple.systempreferences:com.apple.preference.security', 'ms-settings:privacy']) {
     assert.deepEqual(await openExternalGuarded(u, ok), { ok: true }, u);
   }
   assert.equal(opened.length, 5);
@@ -27,7 +27,7 @@ test('allowed schemes open; others are blocked; a system refusal answers ok:fals
     assert.deepEqual(await openExternalGuarded(u, ok), { ok: false, error: 'blocked url' }, String(u));
   }
   assert.equal(opened.length, 5, 'nothing blocked was opened');
-  assert.deepEqual(await openExternalGuarded('https://app.bird.com/', async () => { throw new Error('no handler'); }), { ok: false, error: 'open failed' });
+  assert.deepEqual(await openExternalGuarded('https://bird.com/dashboard/', async () => { throw new Error('no handler'); }), { ok: false, error: 'open failed' });
 });
 
 test('the IPC handler goes through the guard', () => {

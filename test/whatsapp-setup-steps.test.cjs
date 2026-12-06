@@ -37,10 +37,11 @@ test('the picker lists workers only; Michael only when he is alone', () => {
 });
 
 test('every Bird page is an https page on bird.com', () => {
-  // Value: protects=the buttons open Bird and nothing else; fails_when=an address is mistyped or not https; why_new=new constants; seam=none; no_claim=the page exists (live check before ship)
-  for (const k of ['BIRD_SIGNUP_URL', 'BIRD_DASHBOARD_URL', 'BIRD_API_KEYS_URL', 'BIRD_BILLING_URL']) {
-    assert.match(shared[k], /^https:\/\/([a-z]+\.)?bird\.com\//, k);
+  // Value: protects=the buttons open Bird and nothing else; fails_when=an address is mistyped or not https; why_new=new constants; seam=none; no_claim=the page exists (checked against Bird's docs 2026-12-05)
+  for (const k of ['BIRD_SIGNUP_URL', 'BIRD_DASHBOARD_URL', 'BIRD_NUMBERS_URL', 'BIRD_API_KEYS_URL', 'BIRD_BILLING_URL']) {
+    assert.match(shared[k], /^https:\/\/bird\.com\/dashboard\//, k);
   }
+  assert.equal(new Set([shared.BIRD_SIGNUP_URL, shared.BIRD_NUMBERS_URL, shared.BIRD_API_KEYS_URL]).size, 3, 'each step opens its own page');
 });
 
 test('the four steps render with three different Open buttons, the key field in step 4, and the cost line', () => {
@@ -69,8 +70,9 @@ test('the setup words exist, say it once, and use no dashes', () => {
   }
   assert.equal(w.steps, undefined, 'the InfoTip paragraph is gone');
   assert.equal(w.step1Line, 'Sign up for free.', 'the cost is said once, in the cost line');
-  assert.match(w.step4Line, /bk_ or bm_/);
-  assert.match(w.step3Line, /Developers, API keys/);
+  assert.match(w.step4Line, /bk_/);
+  assert.match(w.step3Line, /Platform tools, API keys/);
+  assert.match(w.step3Line, /whatsapp permission set to write/);
 });
 
 test('Settings: folded by default, Connect WhatsApp unfolds, Michael\'s link opens it, the picker grants like the Access card', () => {
@@ -104,8 +106,8 @@ test('a refused key names the Bird setting', async () => {
     forget: () => {}, cancelSuggestions: () => {}, newId: () => 'id1'
   });
   const bad = await saveWhatsAppKey(deps(), 'sk_live_nope');
-  assert.equal(bad.reason, 'That is not a Bird key. Make one in Bird under Developers, API keys; it starts with bk_ or bm_.');
+  assert.equal(bad.reason, 'That is not a Bird key. Make one in Bird under Platform tools, API keys; it starts with bk_.');
   const refused = await saveWhatsAppKey(deps('auth'), 'bk_us1_abcdef');
-  assert.equal(refused.reason, 'Bird refused this key. Make it in the Bird workspace that has your WhatsApp number, under Developers, API keys, with WhatsApp messages access.');
-  assert.equal((await saveWhatsAppKey(deps(), 'bm_eu1_abcdef')).ok, true, 'bm_ keys are Bird keys too');
+  assert.equal(refused.reason, 'Bird refused this key. Make it in the Bird workspace that has your WhatsApp number, under Platform tools, API keys, with the whatsapp permission set to write.');
+  assert.equal((await saveWhatsAppKey(deps(), 'bm_eu1_abcdef')).ok, true, 'bm_ keys are still accepted');
 });

@@ -81,10 +81,10 @@ test('a refused send goes back on the card with why, keeping the owner\'s text',
   const { s, out } = store(t);
   const p = suggest(s);
   s.takeWhatsApp(p.id, 'send', 'Edited text');
-  s.whatsappSendFailed(p.id, 'Add balance in Bird to send from the office.');
+  s.whatsappSendFailed(p.id, 'Add funds in Bird to send from the office.');
   const back = s.get(p.id);
   assert.equal(back.state, 'waiting');
-  assert.equal(back.sendError, 'Add balance in Bird to send from the office.');
+  assert.equal(back.sendError, 'Add funds in Bird to send from the office.');
   assert.equal(back.approved.body, 'Edited text');
   assert.equal(out.msgs.length, 0, 'the member hears nothing yet');
   // Copy after a failed send uses the owner's text and clears the error.

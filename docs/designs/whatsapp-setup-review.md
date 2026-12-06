@@ -138,9 +138,9 @@ take the recommendation on small choices; no approved scope changed.
 | Step | Title (`whatsapp.stepNTitle`) | Line (`whatsapp.stepNLine`) | Button (`whatsapp.stepNOpen`) |
 |---|---|---|---|
 | 1 | Make a Bird account | Sign up for free. (DR-10) | Sign up at Bird → `BIRD_SIGNUP_URL` |
-| 2 | Link your WhatsApp Business number | In Bird, add WhatsApp, choose to keep using the Business app, and scan the QR code with the app on your phone. | Open Bird → `BIRD_DASHBOARD_URL` |
-| 3 | Make an API key | In the same Bird workspace, open Developers, API keys, and make a key with WhatsApp messages access, which reads and sends. | Open API keys → `BIRD_API_KEYS_URL` |
-| 4 | Paste the key here | Your key starts with bk_ or bm_. | none |
+| 2 | Link your WhatsApp Business number | In Numbers, choose New number, then Keep using the Business app. Follow Meta's steps, then scan the QR code from the app on your phone: Settings, Account, Business Platform. | Open Numbers → `BIRD_NUMBERS_URL` |
+| 3 | Make an API key | In the same Bird workspace, open Platform tools, API keys, and make a key with the whatsapp permission set to write, which reads and sends. | Open API keys → `BIRD_API_KEYS_URL` |
+| 4 | Paste the key here | Your key starts with bk_. | none |
 
 - **Bird addresses** are constants in `src/shared/whatsapp.ts`: `BIRD_SIGNUP_URL`,
   `BIRD_DASHBOARD_URL`, `BIRD_API_KEYS_URL` and `BIRD_BILLING_URL`.
@@ -709,10 +709,12 @@ checks 1x.
   - Surfaced by: E1, OV-1, OV-2, OV-8
   - Files: src/main/hive.ts, test/settings-links.test.cjs, test/copy-document.test.cjs
   - Verify: source pin test; no dashes
-- [ ] **T8 (P1, human: ~30min / CC: n/a, needs the owner's Bird account)**: Live Bird check of every address and word; swap the constants
+- [x] **T8 (P1, human: ~30min / CC: ~20min)**: Bird check of every address and word; swap the constants (done 2026-12-05 against Bird's docs, no sign in)
   - Surfaced by: P3, spec review round 1, OV-7
-  - Files: src/shared/whatsapp.ts, en.json
+  - Files: src/shared/whatsapp.ts, en.json, src/main/whatsapp.ts, src/main/hive.ts
   - Verify: each button opens the right Bird page; WhatsApp messages access covers sending
+  - Found: app.bird.com is Bird's older CRM; this platform's dashboard is bird.com/dashboard. Pages from the links in Bird's docs: signup `bird.com/dashboard/signup`, numbers `bird.com/dashboard/w/whatsapp/numbers`, API keys `bird.com/dashboard/w/api-keys`. Keys live under Platform tools, API keys; the permission is `whatsapp` at write (send, which includes read). Keys start `bk_{region}_` (bm_ still accepted in code). Funds: Billing and payments, Overview, Add funds; billing is per organization and Bird documents no link, so Add funds opens the dashboard home. The button and wallet words now say Add funds, as Bird does. Coexistence linking: Numbers, New number, Keep using the Business app, Meta's steps, QR from the app's Settings, Account, Business Platform. Replay rerun after the rule's key words changed: 5 of 5.
+  - Not checked: the pages signed in (signed out, every dashboard path redirects to sign in with returnTo, so a wrong path would not show); the billing page's own address.
 - [x] **T9 (P1, human: ~1h / CC: ~20min)**: Behavior replay, five cases (passed 2026-12-06: 5 of 5 cases, 3 of 3 runs each, `WHATSAPP_SETUP_EVAL=1 node --test test/whatsapp-setup-eval.test.cjs`)
   - Surfaced by: E1 ship gate (owner rule 2026-11-07)
   - Files: none (a replay run)

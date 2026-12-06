@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BIRD_API_KEYS_URL, BIRD_DASHBOARD_URL, BIRD_SIGNUP_URL } from '@shared/whatsapp';
+import { BIRD_API_KEYS_URL, BIRD_NUMBERS_URL, BIRD_SIGNUP_URL } from '@shared/whatsapp';
 import { PixelButton } from './PixelButton';
 import { Step } from './SetupStep';
 import { hint } from './fieldText';
@@ -13,7 +13,7 @@ import { hint } from './fieldText';
  */
 export function WhatsAppSetupSteps({ id, open, keyField }: { id?: string; open: (url: string) => void; keyField: ReactNode }) {
   const { t } = useTranslation();
-  const pages = [BIRD_SIGNUP_URL, BIRD_DASHBOARD_URL, BIRD_API_KEYS_URL];
+  const pages = [BIRD_SIGNUP_URL, BIRD_NUMBERS_URL, BIRD_API_KEYS_URL];
   return (
     <div id={id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <ol style={{ listStyle: 'none', margin: '2px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>

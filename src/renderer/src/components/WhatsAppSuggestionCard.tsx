@@ -43,7 +43,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f }: 
   const [error, setError] = useState<string | null>(null);
   const canSend = windowOpen(p.lastInboundAt, Date.now());
   const shown = error ?? p.sendError ?? null;
-  // A Send refused for balance: Add balance in Bird leads and Send steps back
+  // A Send refused for balance: Add funds in Bird leads and Send steps back
   // until the next Send or Copy (docs/designs/whatsapp-setup-review.md, E3, DR-9).
   const addBalance = showsAddBalance(p);
   const [openFailed, setOpenFailed] = useState(false);
