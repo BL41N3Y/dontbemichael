@@ -11,7 +11,7 @@
  */
 import type { SendingMode } from './mailboxes';
 import { unfoundedWhen, unfoundedWhenLine } from './standingFacts';
-import { maskPhone } from './whatsapp';
+import { maskPhone, type BirdErrorKind } from './whatsapp';
 
 /** `messageId`: the referenced email's own Message-ID, kept when a forward or
  *  attachment is proposed, so the send still finds it once it is archived. */
@@ -119,11 +119,19 @@ export interface MailProposal {
   sentVia?: 'office' | 'phone';
   /** Why the last Send from the office did not go, shown on the card. */
   sendError?: string;
+  /** The kind of that failure, so a balance refusal offers Add balance in Bird. */
+  sendErrorKind?: BirdErrorKind;
 }
 
 /** Whether a proposal is a WhatsApp suggestion. */
 export function isWhatsApp(p: Pick<MailProposal, 'channel'>): boolean {
   return p.channel === 'whatsapp';
+}
+
+/** Whether a WhatsApp card offers Add balance in Bird: its last Send was
+ *  refused for balance (docs/designs/whatsapp-setup-review.md, E3). */
+export function showsAddBalance(p: Pick<MailProposal, 'channel' | 'sendErrorKind'>): boolean {
+  return isWhatsApp(p) && p.sendErrorKind === 'wallet';
 }
 
 /** The owner's choices on a WhatsApp card. */

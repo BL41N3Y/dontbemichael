@@ -15,7 +15,7 @@
 import type Database from 'better-sqlite3';
 import {
   WHATSAPP_TOOL_OPS, birdRegionOf, contactKey, maskPhone, secretRefForWhatsApp, whatsappAccess, whatsappHolder, whatsappToolsJustAttached, windowOpenUntil,
-  type WhatsAppAccessConfig, type WhatsAppAccount
+  type BirdErrorKind, type WhatsAppAccessConfig, type WhatsAppAccount
 } from '../shared/whatsapp';
 import type { AgentCapabilities } from '../shared/mailboxes';
 import { FLAGGED_NOTE, UNTRUSTED_NOTE, flagInstructionLike, markUntrustedMessage } from '../shared/untrustedText';
@@ -55,7 +55,7 @@ export interface BirdMessage {
 
 export interface BirdPage { data: BirdMessage[]; next_cursor?: string | null; prev_cursor?: string | null; refresh_cursor?: string | null }
 
-export type BirdErrorKind = 'auth' | 'wallet' | 'window' | 'rate' | 'not-found' | 'bad-request' | 'network' | 'unknown';
+export type { BirdErrorKind };
 
 export class BirdError extends Error {
   constructor(public readonly kind: BirdErrorKind, message: string, public readonly status?: number, public readonly code?: string, public readonly retryAfterMs?: number) {
@@ -703,12 +703,12 @@ export type WhatsAppSaveResult = { ok: true; account: WhatsAppAccount } | { ok: 
 export async function saveWhatsAppKey(deps: WhatsAppAdminDeps, rawKey: unknown): Promise<WhatsAppSaveResult> {
   const key = typeof rawKey === 'string' ? rawKey.trim() : '';
   const region = key ? birdRegionOf(key) : null;
-  if (!region || key.length > 500 || /\s/.test(key)) return { ok: false, reason: 'That is not a Bird key. A Bird API key starts with bk_ and your region, like bk_us1_.' };
+  if (!region || key.length > 500 || /\s/.test(key)) return { ok: false, reason: 'That is not a Bird key. Make one in Bird under Developers, API keys; it starts with bk_ or bm_.' };
   try {
     await deps.client(key, region).listMessages({ limit: 1 });
   } catch (e) {
     const kind = e instanceof BirdError ? e.kind : 'unknown';
-    if (kind === 'auth') return { ok: false, reason: 'Bird refused this key. Check it is the API key of the workspace with your WhatsApp number, with access to messages.' };
+    if (kind === 'auth') return { ok: false, reason: 'Bird refused this key. Make it in the Bird workspace that has your WhatsApp number, under Developers, API keys, with WhatsApp messages access.' };
     if (kind === 'network') return { ok: false, reason: 'Bird could not be reached. Check the internet and try again.' };
     return { ok: false, reason: BIRD_ERROR_WORDS[kind] };
   }

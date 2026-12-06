@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { MailProposal } from '@shared/mailProposals';
-import { maskPhone, windowOpen } from '@shared/whatsapp';
+import { showsAddBalance, type MailProposal } from '@shared/mailProposals';
+import { BIRD_BILLING_URL, maskPhone, windowOpen } from '@shared/whatsapp';
 import { useStore } from '@/store/store';
 import { AgentAvatar } from './AgentAvatar';
 import type { MemberLook } from './askMeFilter';
@@ -9,6 +9,7 @@ import { FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } 
 import { GrowingTextarea } from './GrowingTextarea';
 import { PixelButton } from './PixelButton';
 import { InfoTip } from './InfoTip';
+import { OpenFailed } from './WhatsAppSetupSteps';
 
 const isolate = (s: string): string => `⁨${s}⁩`;
 
@@ -42,6 +43,15 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f }: 
   const [error, setError] = useState<string | null>(null);
   const canSend = windowOpen(p.lastInboundAt, Date.now());
   const shown = error ?? p.sendError ?? null;
+  // A Send refused for balance: Add balance in Bird leads and Send steps back
+  // until the next Send or Copy (docs/designs/whatsapp-setup-review.md, E3, DR-9).
+  const addBalance = showsAddBalance(p);
+  const [openFailed, setOpenFailed] = useState(false);
+  const openBilling = (): void => {
+    setOpenFailed(false);
+    const failed = (): void => { console.warn('[whatsapp] open page failed'); setOpenFailed(true); };
+    window.cth.openExternal(BIRD_BILLING_URL).then((r) => { if (!r?.ok) failed(); }, failed);
+  };
 
   const decide = async (how: 'send' | 'copy' | 'changes' | 'decline'): Promise<void> => {
     setBusy(true);
@@ -90,7 +100,13 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f }: 
             placeholder={t('askMe.mailNote')} aria-label={t('askMe.mailNote')} style={field}
           />
         )}
-        {shown && <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{shown}</div>}
+        {shown && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{shown}</div>
+            {addBalance && <PixelButton variant="primary" size="sm" onClick={openBilling}>{t('askMe.waAddBalance')}</PixelButton>}
+          </div>
+        )}
+        {addBalance && openFailed && <OpenFailed url={BIRD_BILLING_URL} />}
         <div style={{ display: 'flex', gap: 7, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           {asking ? (
             <>
@@ -102,7 +118,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f }: 
               <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => void decide('decline')}>{t('askMe.mailDecline')}</PixelButton>
               <PixelButton variant="secondary" size="sm" disabled={busy} onClick={() => setAsking(true)}>{t('askMe.mailChanges')}</PixelButton>
               <PixelButton variant={canSend ? 'secondary' : 'primary'} size="sm" disabled={busy || !text.trim()} onClick={() => void decide('copy')}>{t('askMe.waCopy')}</PixelButton>
-              {canSend && <PixelButton variant="primary" size="sm" disabled={busy || !text.trim()} onClick={() => void decide('send')}>{t('askMe.waSend')}</PixelButton>}
+              {canSend && <PixelButton variant={addBalance ? 'secondary' : 'primary'} size="sm" disabled={busy || !text.trim()} onClick={() => void decide('send')}>{t('askMe.waSend')}</PixelButton>}
             </>
           )}
         </div>

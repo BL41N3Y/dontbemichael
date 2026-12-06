@@ -36,6 +36,7 @@ import {
 } from '../shared/mailProposals';
 import { localDay } from '../shared/messageView';
 import type { SendingMode } from '../shared/mailboxes';
+import type { BirdErrorKind } from '../shared/whatsapp';
 import type { PromisedSend, ProposalStore } from './mail';
 import { emailLinkFor } from '../shared/emailLink';
 
@@ -489,6 +490,7 @@ export class MailApprovals implements ProposalStore {
     const body = typeof rawBody === 'string' ? rawBody.slice(0, WHATSAPP_TEXT_MAX) : (p.approved?.body ?? p.body);
     const next: MailProposal = { ...p, state: how === 'send' ? 'sending' : 'handed', decidedAt: this.now(), approved: { subject: '', body } };
     delete next.sendError;
+    delete next.sendErrorKind;
     this.write(list.map((x) => (x.id === id ? next : x)));
     if (this.get(id)?.state !== next.state) return { ok: false, error: 'not recorded' };
     return { ok: true, proposal: next };
@@ -502,9 +504,15 @@ export class MailApprovals implements ProposalStore {
     this.toldSent(p, 'sent-office');
   }
 
-  /** Bird did not take it: back on the card with why, the owner's text kept. */
-  whatsappSendFailed(id: string, words: string): void {
-    this.write(this.read().map((x) => (x.id === id && x.state === 'sending' ? { ...x, state: 'waiting' as const, sendError: words.slice(0, 300) } : x)));
+  /** Bird did not take it: back on the card with why and its kind (a balance
+   *  refusal offers Add balance in Bird), the owner's text kept. */
+  whatsappSendFailed(id: string, words: string, kind?: BirdErrorKind): void {
+    this.write(this.read().map((x) => {
+      if (x.id !== id || x.state !== 'sending') return x;
+      const next: MailProposal = { ...x, state: 'waiting' as const, sendError: words.slice(0, 300) };
+      if (kind) next.sendErrorKind = kind; else delete next.sendErrorKind;
+      return next;
+    }));
   }
 
   /**

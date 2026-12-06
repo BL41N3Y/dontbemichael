@@ -11,6 +11,7 @@
  * (Settings, Capabilities, the Needs you card).
  */
 import type { AgentCapabilities } from './mailboxes';
+import { RESEARCH_ID } from './research';
 
 /** The connected Bird account. Metadata only: the key lives in the secret store. */
 export interface WhatsAppAccount {
@@ -35,6 +36,28 @@ export interface WhatsAppCapability {
 }
 
 export type WhatsAppOp = 'read' | 'suggest' | 'organize';
+
+/** Why Bird refused a call (src/main/whatsapp.ts classifies it). Shared so a
+ *  WhatsApp card can keep the kind of its last failed Send. */
+export type BirdErrorKind = 'auth' | 'wallet' | 'window' | 'rate' | 'not-found' | 'bad-request' | 'network' | 'unknown';
+
+/** The Bird pages the setup steps and the Add balance button open
+ *  (docs/designs/whatsapp-setup-review.md). Pages Bird has only per workspace
+ *  use the dashboard, where the owner signs in or signs up; the live Bird check
+ *  before ship swaps in exact pages it confirms. */
+export const BIRD_DASHBOARD_URL = 'https://app.bird.com/';
+export const BIRD_SIGNUP_URL = BIRD_DASHBOARD_URL;
+export const BIRD_API_KEYS_URL = BIRD_DASHBOARD_URL;
+export const BIRD_BILLING_URL = BIRD_DASHBOARD_URL;
+
+/** Who Settings offers to check WhatsApp: workers only. Research holds no office
+ *  data and the prep assistant only forwards, so neither is listed; Michael is
+ *  listed only when he is the only member, because records follow roles. */
+export function pickableMembers<A extends { id: string; isGod?: boolean; isAssistant?: boolean }>(agents: readonly A[]): A[] {
+  const workers = agents.filter((a) => !a.isGod && !a.isAssistant && a.id !== RESEARCH_ID);
+  if (workers.length) return workers;
+  return agents.filter((a) => a.isGod);
+}
 
 /** Each md-whatsapp tool and the access it needs. The broker and the
  *  PreToolUse hook both check tools against this one map. No prototype, so a

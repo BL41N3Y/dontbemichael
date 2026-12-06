@@ -129,6 +129,7 @@ import { EMAIL_IPC, gmailMessageUrl, parseEmailHref, type OpenAttachmentResult, 
 import { fetchableUrl, frameNavigationAllowed, remotePictureUrls } from '../shared/emailFrame';
 import { fetchPictures } from './emailPictures';
 import { MailApprovals } from './mailApprovals';
+import { openExternalGuarded } from './openExternal';
 import { standingFitCheck } from './standingCheck';
 import { fileFitCheck } from './fileFitCheck';
 import { terminalOverflowEvent } from '../shared/terminalOverflow';
@@ -5164,7 +5165,7 @@ ipcMain.handle('whatsapp:decide', async (evt, id: unknown, how: unknown, body: u
     const kind = e instanceof BirdError ? e.kind : 'unknown';
     // A timeout may have gone out all the same.
     const words = kind === 'network' ? 'Bird did not answer, so it may or may not have gone out. Check the chat in WhatsApp before you send again.' : BIRD_ERROR_WORDS[kind];
-    mailApprovals.whatsappSendFailed(id, words);
+    mailApprovals.whatsappSendFailed(id, words, kind);
     if (kind === 'auth') markWhatsAppStatus('needs-attention', BIRD_ERROR_WORDS.auth);
     console.log(`[whatsapp] owner send failed ${kind}`);
     return { ok: false, error: words };
@@ -7168,13 +7169,7 @@ ipcMain.handle('app:setNotifications', (_evt, val) => writeConfig({ notification
  *  clickable opens (Codex review, third ship). macOS uses `x-apple.systempreferences:`, Windows uses `ms-settings:`
  *  (Linux has no universal settings URI, so the renderer never sends one there).
  *  Used by the onboarding "Permissions & reliability" step. */
-ipcMain.handle('app:openExternal', async (_evt, url: unknown) => {
-  if (typeof url !== 'string' || !/^(x-apple\.systempreferences:|ms-settings:|https?:\/\/|mailto:)/i.test(url)) {
-    return { ok: false, error: 'blocked url' };
-  }
-  await shell.openExternal(url);
-  return { ok: true };
-});
+ipcMain.handle('app:openExternal', (_evt, url: unknown) => openExternalGuarded(url, (u) => shell.openExternal(u)));
 /** Toggle macOS "Open at Login" — fully programmatic, no permission prompt.
  *  Returns the resulting state so the renderer toggle reflects reality. */
 ipcMain.handle('app:setLoginItem', (_evt, enabled: unknown) => {

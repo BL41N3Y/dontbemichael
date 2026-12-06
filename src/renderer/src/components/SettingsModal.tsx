@@ -1187,7 +1187,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                         {/* WhatsApp through Bird (docs/designs/whatsapp-channel.md). */}
                         {SHOW_WHATSAPP && (
                           <div data-settings-group="whatsapp" style={{ scrollMarginTop: 8 }}>
-                            <WhatsAppSettings />
+                            <WhatsAppSettings focus={groupFocus?.group === 'whatsapp' ? groupFocus : undefined} />
                           </div>
                         )}
 

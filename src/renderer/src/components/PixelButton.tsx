@@ -18,6 +18,9 @@ export interface PixelButtonProps {
   type?: 'button' | 'submit' | 'reset';
   /** Takes the focus when its dialog opens (useDialog looks for [autofocus]). */
   autoFocus?: boolean;
+  /** For a button that shows or hides a region (Connect WhatsApp's steps). */
+  ariaExpanded?: boolean;
+  ariaControls?: string;
 }
 
 // Design system v2 (branding/DESIGN.md 7.7): 28 in cards, 32 in bars, 36 in dialogs.
@@ -35,7 +38,9 @@ export function PixelButton({
   title,
   ariaLabel,
   type = 'button',
-  autoFocus
+  autoFocus,
+  ariaExpanded,
+  ariaControls
 }: PixelButtonProps) {
   const [pressed, setPressed] = useState(false);
   const [hover, setHover] = useState(false);
@@ -65,6 +70,8 @@ export function PixelButton({
       autoFocus={autoFocus}
       title={title}
       aria-label={ariaLabel}
+      aria-expanded={ariaExpanded}
+      aria-controls={ariaControls}
       onClick={disabled ? undefined : onClick}
       onMouseDown={() => setPressed(true)}
       onMouseUp={() => setPressed(false)}

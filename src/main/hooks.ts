@@ -103,7 +103,7 @@ import { mcpIntegrationId } from '../shared/integrations';
 import { localGitContext } from '../shared/localGit';
 import { cleanGitHubCapability, githubAccess, githubContext, githubToolName, isGitHubConnectorUrl, namesGitHub, type VisibilityNow } from '../shared/github';
 import type { GitHubHeldStore } from './githubConnector';
-import { accessLine, unheldMailboxesLine, agentAccessSummary } from '../shared/agentAccess';
+import { accessLine, unheldMailboxesLine, agentAccessSummary, whatsappLineDelivery, whatsappSetupLine, type WhatsAppLineDelivered } from '../shared/agentAccess';
 import { MAIL_TOOL_OPS, mailAccess } from '../shared/mailboxes';
 import { WHATSAPP_TOOL_OPS, whatsappAccess } from '../shared/whatsapp';
 import { WEB_SETTINGS_UNREADABLE, WEB_TOOLS, webAccess } from '../shared/webAccess';
@@ -204,6 +204,8 @@ export class HookServer {
   /** Whether Michael's last roster carried the solo rules, per session, so the
    *  first hire revokes them with one line (eng review E1, 2026-11-07). */
   private soloByAgent = new Map<string, { sessionId: string | null; solo: boolean }>();
+  /** Michael's WhatsApp setup line, last delivered (whatsappLineDelivery). */
+  private deliveredWhatsAppLineByAgent = new Map<string, WhatsAppLineDelivered>();
   /** The session each agent was last given its memory index in. */
   private deliveredMemoryByAgent = new Map<string, string | null>();
   /** Whether Michael's last turn showed open owner requests, per session, so
@@ -1056,6 +1058,17 @@ export class HookServer {
       if (solo && (!sameSession || !was.solo || roster)) roster = roster ? `${roster}\n${SOLO_RULES}` : SOLO_RULES;
       else if (!solo && sameSession && was.solo) roster = roster ? `${roster}\n${SOLO_ENDED}` : SOLO_ENDED;
       this.soloByAgent.set(agentId!, { sessionId, solo });
+    }
+    // WhatsApp not connected (docs/designs/whatsapp-setup-review.md, E1): one
+    // line, team or solo business office, once per session and when it changes; after
+    // connecting, one closing line, as SOLO_ENDED.
+    //   line set,  new session or changed  -> send the line
+    //   line gone, this session had it     -> send WHATSAPP_CONNECTED_LINE
+    //   otherwise                          -> nothing
+    if (wantsRoster && this.getConfig().businessFolder) {
+      const d = whatsappLineDelivery(this.deliveredWhatsAppLineByAgent.get(agentId!), whatsappSetupLine(this.getConfig()), p.session_id ?? null, event === 'SessionStart');
+      if (d.text) roster = roster ? `${roster}\n${d.text}` : d.text;
+      this.deliveredWhatsAppLineByAgent.set(agentId!, d.next);
     }
 
     // Standing goal (hire Briefing) — durable roster field, re-read every cycle so
