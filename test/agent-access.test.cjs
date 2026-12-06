@@ -72,15 +72,28 @@ test('WhatsApp shows on its holder\'s profile only while it is connected and in 
   assert.deepEqual(agentAccessSummary(cfg, 'ana', false, undefined, false), [], 'build without WhatsApp');
 });
 
-test('the office floor puts WhatsApp in the post row with who checks it, and its activity on its own post', () => {
-  // Value: protects=a visual answer to "who manages WhatsApp" on the floor, like a mailbox; fails_when=the post row is mailboxes only again, a WhatsApp tool call lands on the member's mailbox post, or the post gains a logo colour; why_new=WhatsApp had no floor presence; seam=none
+test('the office floor gives each holder one spot: mailbox, then a phone stand for WhatsApp, one tag (owner, 2026-12-06)', () => {
+  // Value: protects=email and messaging look different and one person's channels never scatter into separate tags; fails_when=WhatsApp is drawn as a mailbox again, gets its own spot while its holder has a mailbox, or takes a brand colour; why_new=docs/designs/floor-channel-posts.md replaced the a1b16819 post; seam=none
+  const L = loadTs('src/renderer/src/scene/studio/layout.ts');
+  const spots = L.channelSpots([
+    { id: 'ceo', kind: 'mail', ownerId: 'pam' },
+    { id: 'support', kind: 'mail', ownerId: 'kelly' },
+    { id: 'billing', kind: 'mail' },
+    { id: 'wa', kind: 'chat', ownerId: 'kelly' }
+  ]);
+  assert.deepEqual(spots.map((s) => s.items.map((i) => i.channel.id)), [['ceo'], ['support', 'wa'], ['billing']], 'WhatsApp stands beside its holder\'s mailbox');
+  assert.ok(Math.abs(spots[1].items[1].gx - spots[1].items[0].gx - L.PAIR_GAP) < 1e-9);
+  assert.ok(Math.abs(spots[1].gx - (spots[1].items[0].gx + spots[1].items[1].gx) / 2) < 1e-9, 'the tag sits under the middle of the spot');
+  const alone = L.channelSpots([{ id: 'ceo', kind: 'mail', ownerId: 'pam' }, { id: 'wa', kind: 'chat', ownerId: 'nick' }, { id: 'x', kind: 'chat' }]);
+  assert.deepEqual(alone.map((s) => s.items.length), [1, 1, 1], 'a holder without a mailbox, or nobody, gets a spot of its own after the mailboxes');
+
   const root = path.resolve(__dirname, '..', 'src/renderer/src/scene/studio');
   const stage = fs.readFileSync(path.join(root, 'StudioStage.tsx'), 'utf8');
+  const art = fs.readFileSync(path.join(root, 'StudioArt.tsx'), 'utf8');
   const life = fs.readFileSync(path.join(root, 'life.tsx'), 'utf8');
-  assert.match(stage, /whatsappHolder\(config\.agentCapabilities\)/);
-  assert.match(stage, /kind: 'chat' as const/);
-  assert.match(stage, /chat=\{m\.kind === 'chat'\}/);
-  assert.match(life, /mcp__md-whatsapp__/);
-  assert.match(life, /p\.kind === kind && p\.ownerId === agentId/);
-  assert.doesNotMatch(stage + life, /wa-green|#25D366/i);
+  assert.match(stage, /m\.kind === 'chat'\n\s*\? <PhoneStand/);
+  assert.match(stage, /<ChannelTag key=\{posts\[0\]\.id\}/);
+  assert.match(life, /p\.kind === kind && p\.ownerId === agentId/, 'WhatsApp activity never lands on the mailbox');
+  assert.match(life, /kind === 'chat' \? \(/, 'a chat travels as a speech bubble');
+  assert.doesNotMatch(stage + art + life, /#25D366|#128C7E|wa-green/i, 'no WhatsApp green (9.24)');
 });

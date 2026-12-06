@@ -501,7 +501,7 @@ The v1 "no radius" rule is retired.
 
 ### 6.3 Borders
 
-Hairlines only: 1 px. The exceptions are the 2.5 px top rule on mailbox tags (§7.18) and
+Hairlines only: 1 px. The exceptions are the 2.5 px top rule on channel tags (§7.18) and
 the 1.5 px coral ring and 700 title and
 button of the Danger zone card in Settings, General, which is loud on purpose because
 Reset deletes the office (owner, 2026-10-02). Edit agent's Danger zone (§7.26) is the one
@@ -1038,13 +1038,24 @@ The hub card: 212 px wide (so the five board labels never touch), `r-2xl`, `shad
   opens Tasks.
 - Context meter: label, 5 px bar with the indigo gradient (§3.8), mono percent.
 
-### 7.18 Mailbox tag
+### 7.18 Channel tag
 
-Beside each mailbox post on the stage. 36 px tall, `card`, `line` border, `r-lg`,
-`shadow-md`, a 2.5 px top rule in the owner's department `acc`. Mono address (11 px 600)
-over the owner's name (`t-micro` 400 `ink-3`). Broken mailbox: coral soft fill, `#FFC7C9`
-border, coral top rule, a second line "Password stopped working" in `coral` text 600, and
-a small "Fix" coral pill that opens Settings, Connections, Mailboxes.
+Under each channel spot on the stage (§8.7), one tag per spot (owner, 2026-12-06,
+`docs/designs/floor-channel-posts.md`). `card`, `line` border, `r-lg`, `shadow-md`, a
+2.5 px top rule in the holder's department `acc`. One line per channel: a 10 px icon in
+`ink-2` (an envelope for a mailbox, a speech bubble for WhatsApp), then the mailbox's
+local part in mono 11 px 600 or "WhatsApp" in the UI face 11 px 600. A one channel spot
+puts the holder's name on the same line; a spot with more puts it once under the lines.
+The name is `t-micro` 400 `ink-3`, "Nobody yet" when nobody holds it. Its accessible name
+says the channels and the holder ("support@harborpine.com and WhatsApp +1 555 0142,
+Kelly").
+
+Broken: coral soft fill, `#FFC7C9` border, coral top rule, the broken channel's icon in
+`coral` text, and a last line in `coral` text 600, "Password stopped working" or
+"WhatsApp stopped working" ("Both stopped working" when two are), with a small "Fix"
+coral pill that opens Settings, Connections at that channel (Mailboxes or WhatsApp; just
+Connections when both are). A broken tag draws on top of its neighbours, so Fix is never
+covered.
 
 ### 7.19 Bottom bar
 
@@ -1218,7 +1229,7 @@ Centered overlay over the stage (never over the right column), 528 px wide, `r-2
   leave the pod's chip and card; a pod with nobody left loses its chip, fading out with the
   lights over 1.4 s (none with reduced motion), and nothing on it opens anyone. They open
   from no view until closing is cancelled; a panel open on them closes (Needs you if anything
-  waits) and focus goes to the closing bar. Their mailbox tag and post dim to 45%. Michael
+  waits) and focus goes to the closing bar. Their channel tag and spot dim to 45%. Michael
   stays usable until closing completes. Cancel brings everything back at once.
 - Dialogs (Settings, hire wizard, edit person, add mailbox; `shell/Dialog.tsx`): `card`,
   `r-2xl`, `shadow-lg`, title row with a close, an optional footer for the actions,
@@ -1822,18 +1833,35 @@ As §3.5. In addition:
 - Tokens are small isometric cards or glyph circles in the act color (§3.3), white ring,
   traveling along paths, 2.2 s each with ease in out. At most 16 in flight; past that the
   oldest leave first.
-- Flow rules, which mirror the product: each mailbox post feeds the person who watches it
-  (a team member reads its own mailbox; mail does not pass through Michael); Michael feeds everyone; teammates exchange `query` tokens directly;
+- Flow rules, which mirror the product: each channel feeds the person who holds it (a
+  team member reads its own mailbox and WhatsApp; neither passes through Michael); Michael feeds everyone; teammates exchange `query` tokens directly;
   a teammate who is stuck sends a `query` to Michael; only Michael sends `act-you` tokens,
   which leave the stage toward the right column.
 - A `done` message travels as a green check token; a task reaching Done bursts a check over
   its owner's pod and pops a sticky onto Michael's board (§8.12).
 
-### 8.7 Mailbox posts
+### 8.7 Channel spots
 
-Small isometric posts at the platform's front left edge, one per mailbox, in white and
-lavender with a slot and a flag, each with a mailbox tag (§7.18). A broken mailbox's post
-is coral tinted with a blinking red "!" above it (there is no path to carry it, §8.6).
+The office's outside channels stand in a row at the platform's front left edge, one
+**spot** per holder (owner, 2026-12-06: WhatsApp drawn as a second mailbox could not be
+told from email, and one person's channels scattered into separate tags). Each spot has
+one tag (§7.18).
+
+- **Mailbox post:** a small isometric post in white and lavender with a slot and a flag,
+  its box in the holder's family colours.
+- **Phone stand** (WhatsApp): a slim pole and a tall slab, `acc` front and `d` top and
+  side, with a white screen showing a short chat (one bubble in the family's `m`, one in
+  `acc` at 85%) and a dark earpiece line. No WhatsApp logo and no WhatsApp green (§9.24).
+- A holder with both stands them side by side, mailbox first, 0.55 grid apart, on one low
+  shared base (the post base's colours, 3 high). A channel whose holder has no mailbox, or
+  that nobody holds, is a spot of its own after the mailboxes, in lavender with "Nobody
+  yet".
+- The row starts at the corner (grid x −4.6) and ends left of Michael's hub card (x 0.8):
+  1.3 between spots, plus 0.5 for each extra line on a spot's tag, shrinking evenly when it
+  would pass the end (`channelSpots` in `scene/studio/layout.ts`).
+- Broken: that object alone is coral tinted (the stand's screen blank) with a blinking red
+  "!" above it (there is no path to carry it, §8.6).
+- None in the compact grid (§8.9).
 
 ### 8.8 Idle quote bubble
 
@@ -1922,6 +1950,7 @@ Every effect starts from a real event or state; nothing is decorative noise.
 | Hive message between people | The token travels its wire with a bright trail, a puff where it leaves and a ping where it lands (2.2 s, eased) |
 | Message from the scheduler (a scheduled run) | The clock on Michael's left wall (real time) rings, then an amber clock token travels to the pod; the job's name shows in front of the pod for 4.5 s |
 | Mail tool call (`md-mail` search or read, draft or send) | The watcher's mailbox hops and raises its flag, its wire flows, and an envelope travels in (read) or out (draft, send) |
+| WhatsApp tool call (`md-whatsapp` read, suggest a reply, mark handled) | The holder's phone stand hops and a screen bubble lights in `acc`, its wire flows, and a speech bubble token travels in (read) or out (suggest, mark handled) |
 | Any other tool call | A 26 px glyph rises off the desk: web, terminal, file, search, books, or a spark (one per person per 1.4 s) |
 | A task reaches Done | A green check bursts over its owner's pod; a new sticky pops onto Michael's board |
 | Counts change | Michael's numbers tick up into place |

@@ -1809,7 +1809,9 @@
     "nothingNow": "Nothing right now",
     "noOwner": "Nobody yet",
     "mailboxBroken": "Password stopped working",
-    "whatsappBroken": "Stopped working",
+    "whatsappBroken": "WhatsApp stopped working",
+    "channelsBroken": "Both stopped working",
+    "channelTag": "{{channels}}, {{name}}",
     "fix": "Fix",
     "dept": {
       "front-desk": "Front desk",

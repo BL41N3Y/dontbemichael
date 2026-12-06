@@ -160,10 +160,11 @@ moving, and brings you only the decisions that need you.
   Needs you, each with Send from the office or Copy to WhatsApp to send it from your phone; the card
   closes when your reply shows up from either place. Message text stays in Bird. Connect WhatsApp in
   Settings unfolds the steps, each with a button to the right Bird page.
-- On the office floor WhatsApp has its own post beside the mailboxes, tagged with the member who
-  checks it and in their colours, so you can see who handles each channel at a glance. Reading a
-  chat or suggesting a reply moves along that post's wire. The member's profile lists WhatsApp
-  under Uses.
+- The office floor shows who handles each channel. Mailboxes stand as posts at the front edge and
+  WhatsApp as a phone stand, in the colours of the member who checks it. One member's channels
+  stand side by side with one tag (support@, WhatsApp, Kelly). Reading a chat or suggesting a
+  reply lights the phone and sends a speech bubble along its wire; a broken one turns coral with
+  Fix. The member's profile lists WhatsApp under Uses.
 
 ### 4. Jobs on a clock
 - Each team member's schedules sit on its Access tab. Name the job ("Check the support

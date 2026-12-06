@@ -137,14 +137,53 @@ export function cardRect(slot: Slot, members: number): { left: number; top: numb
   return { left, top, w, h, stem };
 }
 
-/* ── Mailbox posts ────────────────────────────────────────────────────────── */
+/* ── Channel spots (docs/designs/floor-channel-posts.md) ───────────────────── */
 
 export const POST_GY = 4.4;
 
-/** Grid x of each mailbox post, along the platform's front left edge. */
-export function postGx(i: number, n: number): number {
-  const span = Math.min(3.4, 1.2 * Math.max(n - 1, 0));
-  return -4 + (n > 1 ? (span * i) / (n - 1) : 0);
+/** The channel row along the platform's front left edge, in grid x: it starts
+ *  at the corner and ends left of Michael's hub card. */
+export const ROW_START = -4.6;
+export const ROW_END = 0.8;
+/** Between two spots, and between two objects in one spot. */
+export const SPOT_GAP = 1.3;
+export const PAIR_GAP = 0.55;
+/** More room after a spot for each extra line on its tag (another channel, or
+ *  the "stopped working" line), so a taller tag never runs into the next one. */
+export const TAG_LINE_GAP = 0.5;
+
+export interface ChannelIn { id: string; kind: 'mail' | 'chat'; ownerId?: string; broken?: boolean }
+export interface ChannelSpot<C extends ChannelIn = ChannelIn> {
+  /** The spot's center, where its tag goes. */
+  gx: number;
+  /** Its objects left to right, email first. */
+  items: { channel: C; gx: number }[];
+}
+
+/**
+ * One spot per holder at the front edge (owner, 2026-12-06): every mailbox in
+ * Settings order, each with the channels its watcher also holds beside it on
+ * one base, then any channel whose holder has no mailbox, or that nobody holds,
+ * on its own. The row shrinks evenly when it would pass ROW_END, as the
+ * mailbox posts always have.
+ */
+export function channelSpots<C extends ChannelIn>(channels: readonly C[]): ChannelSpot<C>[] {
+  const groups: C[][] = [];
+  for (const c of channels.filter((x) => x.kind === 'mail')) groups.push([c]);
+  for (const c of channels.filter((x) => x.kind !== 'mail')) {
+    const home = c.ownerId ? groups.find((g) => g[0].kind === 'mail' && g[0].ownerId === c.ownerId) : undefined;
+    if (home) home.push(c); else groups.push([c]);
+  }
+  const after = (g: C[]): number => SPOT_GAP + TAG_LINE_GAP * (g.length - 1 + (g.some((c) => c.broken) ? 1 : 0));
+  const length = groups.reduce((n, g, i) => n + PAIR_GAP * (g.length - 1) + (i < groups.length - 1 ? after(g) : 0), 0);
+  const k = length > ROW_END - ROW_START ? (ROW_END - ROW_START) / length : 1;
+  let at = ROW_START;
+  return groups.map((g) => {
+    const items = g.map((channel, j) => ({ channel, gx: at + PAIR_GAP * k * j }));
+    const spot = { gx: (items[0].gx + items[items.length - 1].gx) / 2, items };
+    at = items[items.length - 1].gx + after(g) * k;
+    return spot;
+  });
 }
 
 export const HUB: Pt = [0, 0];

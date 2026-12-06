@@ -602,13 +602,10 @@ function NamePlate({ at: [x, y], name, busy, lit, T, dark }: { at: Pt; name: str
 
 /* ── Mailbox post ─────────────────────────────────────────────────────────── */
 
-export function MailPost({ gx, gy, broken, c, T, active, chat = false }: {
+export function MailPost({ gx, gy, broken, c, T, active }: {
   gx: number; gy: number; broken: boolean; c: Family | null; T: SceneTokens;
   /** Mail moving right now: in (being read) or out (being sent). */
   active?: 'in' | 'out';
-  /** WhatsApp's post: a chat bubble in the slot instead of an envelope. No
-   *  logo and no WhatsApp green (spec 9.24): the owner's colours only. */
-  chat?: boolean;
 }) {
   const [top, left, right] = broken || !c ? T.bill : [c.m, T.boxFront, c.d];
   const acc = broken || !c ? T.coral : c.acc;
@@ -623,11 +620,8 @@ export function MailPost({ gx, gy, broken, c, T, active, chat = false }: {
         <Box gx={gx - 0.27} gy={gy - 0.2} w={0.54} d={0.4} h={20} z0={30} top={top} left={left} right={right} T={T} />
         <Poly ps={[P(gx - 0.27, gy + 0.2, 30), P(gx + 0.27, gy + 0.2, 30), P(gx + 0.27, gy + 0.2, 34), P(gx - 0.27, gy + 0.2, 34)]} fill={acc} opacity={0.85} />
         <line x1={sa[0]} y1={sa[1]} x2={sb[0]} y2={sb[1]} stroke={active ? acc : T.slot} strokeWidth={2.4} strokeLinecap="round" />
-        {!broken && !chat && (
+        {!broken && (
           <polygon points={pts([P(gx - 0.1, gy + 0.2, 43), P(gx + 0.1, gy + 0.2, 43), P(gx + 0.1, gy + 0.2, 50), P(gx - 0.1, gy + 0.2, 50)])} fill={T.env} stroke={acc} strokeWidth={1} />
-        )}
-        {!broken && chat && (
-          <polygon points={pts([P(gx - 0.12, gy + 0.2, 44), P(gx + 0.12, gy + 0.2, 44), P(gx + 0.12, gy + 0.2, 53), P(gx - 0.04, gy + 0.2, 53), P(gx - 0.1, gy + 0.2, 57), P(gx - 0.09, gy + 0.2, 53), P(gx - 0.12, gy + 0.2, 53)])} fill={T.env} stroke={acc} strokeWidth={1} strokeLinejoin="round" />
         )}
         {/* The flag: raised while mail moves. */}
         <g className={active ? 'cth-st-flag' : undefined}>
@@ -643,6 +637,57 @@ export function MailPost({ gx, gy, broken, c, T, active, chat = false }: {
       )}
     </g>
   );
+}
+
+/* ── Phone stand (docs/designs/floor-channel-posts.md) ─────────────────────── */
+
+/** WhatsApp at the front edge: a slim pole and a tall slab in the holder's
+ *  colours with a short chat on its screen. Words only elsewhere: no logo and
+ *  no WhatsApp green (9.24). Coral with a blinking "!" when it stopped working. */
+export function PhoneStand({ gx, gy, broken, c, T, active }: {
+  gx: number; gy: number; broken: boolean; c: Family | null; T: SceneTokens;
+  /** A chat moving right now: in (being read) or out (a suggested reply). */
+  active?: 'in' | 'out';
+}) {
+  const [top, left, right] = broken || !c ? T.bill : [c.d, c.acc, c.d];
+  const acc = broken || !c ? T.coral : c.acc;
+  const soft = c?.m ?? T.postB[1];
+  const w = 0.52, d = 0.12, z0 = 22, h = 50;
+  const x0 = gx - w / 2, y0 = gy - d / 2, fy = y0 + d;
+  // A rectangle on the slab's front face: a to b across, za to zb up.
+  const face = (a: number, b: number, za: number, zb: number): Pt[] => [P(x0 + a, fy, z0 + za), P(x0 + b, fy, z0 + za), P(x0 + b, fy, z0 + zb), P(x0 + a, fy, z0 + zb)];
+  const [wx, wy] = P(gx, gy, 88);
+  return (
+    <g>
+      <EllipseAt gx={gx} gy={gy} z={0} r={0.34} fill={T.papSh} opacity={0.1} />
+      <Box gx={gx - 0.22} gy={gy - 0.22} w={0.44} d={0.44} h={4} z0={0} top={T.postB[0]} left={T.postB[1]} right={T.postB[2]} T={T} />
+      <Box gx={gx - 0.05} gy={gy - 0.05} w={0.1} d={0.1} h={18} z0={4} top={T.postP[0]} left={T.postP[1]} right={T.postP[2]} rim={false} T={T} />
+      <g className={active ? 'cth-st-hop' : undefined}>
+        <Box gx={x0} gy={y0} w={w} d={d} h={h} z0={z0} top={top} left={left} right={right} T={T} />
+        <Poly ps={face(0.05, w - 0.05, 4, h - 5)} fill={T.env} />
+        {!broken && (
+          <>
+            <Poly ps={face(0.09, 0.32, 31, 39)} fill={active ? acc : soft} />
+            <Poly ps={face(0.2, 0.43, 19, 27)} fill={acc} opacity={0.85} />
+            <Poly ps={face(0.09, 0.28, 9, 14)} fill={soft} />
+          </>
+        )}
+        <Poly ps={face(0.17, w - 0.17, h - 3, h - 1.6)} fill={T.slot} opacity={0.5} />
+      </g>
+      {broken && (
+        <g className="cth-st-blink">
+          <line x1={wx} y1={wy + 10} x2={wx} y2={wy + 18} stroke={T.coral} strokeWidth={1.5} />
+          <path d={`M${wx},${wy - 9} L${wx + 9.5},${wy + 7} L${wx - 9.5},${wy + 7} Z`} fill={T.coral} stroke={T.coral} strokeWidth={2} strokeLinejoin="round" />
+          <text x={wx} y={wy + 5.5} textAnchor="middle" fontFamily="Sora, sans-serif" fontWeight={700} fontSize={10} fill="#fff">!</text>
+        </g>
+      )}
+    </g>
+  );
+}
+
+/** The low base a holder's channels share when they have more than one. */
+export function ChannelBase({ gx0, gx1, gy, T }: { gx0: number; gx1: number; gy: number; T: SceneTokens }) {
+  return <Box gx={gx0 - 0.36} gy={gy - 0.32} w={gx1 - gx0 + 0.72} d={0.64} h={3} z0={0} top={T.postB[0]} left={T.postB[1]} right={T.postB[2]} T={T} />;
 }
 
 /* ── Paths on the floor ───────────────────────────────────────────────────── */
