@@ -113,7 +113,7 @@ export class Ontology {
   read(): OntologyRecord {
     const home = this.d.home();
     if (!home) return emptyOntology();
-    if (this.cache?.home === home) return this.cache.rec;
+    if (this.cache?.home === home) { this.unreadable = false; return this.cache.rec; }
     const file = this.file()!;
     let rec = emptyOntology();
     let text: string | null = null;
@@ -143,6 +143,10 @@ export class Ontology {
     return rec;
   }
 
+  /** True while this office's file cannot be read: nothing is saved, told or
+   *  published, and every caller says so instead of reporting success. */
+  private unreadableNow(): boolean { this.read(); return this.unreadable; }
+
   private save(rec: OntologyRecord): void {
     const file = this.file();
     if (!file) return;
@@ -171,6 +175,7 @@ export class Ontology {
     const file = this.file();
     if (!file) return;
     if (!existsSync(file)) this.save(this.read());
+    if (this.unreadableNow()) return;
     const rec = this.read();
     const gone = !!rec.publishedId && !!this.d.exists && !this.d.exists(rec.publishedId);
     if (rec.approved.length && (rec.publishedText !== this.document() || !rec.publishedId || gone)) this.publishSoon(0);
@@ -180,7 +185,7 @@ export class Ontology {
   /** The fleet beat: yesterday's held candidates go to Michael as one list,
    *  and the first fill goes out once the hive runs. */
   tick(): void {
-    if (!this.file() || (this.d.canTell && !this.d.canTell())) return;
+    if (!this.file() || (this.d.canTell && !this.d.canTell()) || this.unreadableNow()) return;
     this.flushHeld();
     this.firstFill();
   }
@@ -190,6 +195,7 @@ export class Ontology {
   /** A message to `ontology`. Returns the reply for the sender. */
   handle(from: string, payload: unknown): string | null {
     if (!this.file()) return 'The business dictionary is not open. Try again later.';
+    if (this.unreadableNow()) return 'Nothing saved: the business dictionary could not be read just now. Send it again later.';
     const p = (payload && typeof payload === 'object' ? payload : {}) as OntologyPayload;
     const op = typeof p.op === 'string' ? p.op : 'add';
     if (!['add', 'refine', 'change', 'retire'].includes(op)) return `Nothing saved: "op" is one of add, refine, change or retire.`;
@@ -303,7 +309,8 @@ export class Ontology {
     // Gate 4: one piece of work is not enough; the owner's own words are.
     const quiet = ev.source !== 'owner';
     const draft: DraftItem = { ...f, id: this.newId('o'), op: 'add', evidence: [ev], createdAt: this.iso(), need, ...(quiet ? { quiet: true } : {}) };
-    const next = { ...rec, drafts: [...rec.drafts, draft], rejected: turned ? rec.rejected.filter((r) => r !== turned) : rec.rejected };
+    // The turned down entry stays until the draft is raised to the owner.
+    const next = { ...rec, drafts: [...rec.drafts, draft], rejected: turned && !quiet ? rec.rejected.filter((r) => r !== turned) : rec.rejected };
     this.save(next);
     if (quiet) return `Kept as a draft: ${itemLine(draft, rec.approved)}. It goes to the owner once a second, separate piece of work shows it too; then send it again with that work's quote and ref. Keep working from the approved copy.`;
     this.announce(draft.id);
@@ -341,7 +348,8 @@ export class Ontology {
     // Gate 4: a second, separate piece of work (another ref), or the owner's words, raises a quiet draft.
     const raise = !!draft.quiet && (ev.source === 'owner' || !draft.evidence.some((e) => e.ref === ev.ref));
     if (raise) delete next.quiet;
-    this.save({ ...rec, drafts: rec.drafts.map((d) => (d === draft ? next : d)) });
+    const key = itemKey(draft);
+    this.save({ ...rec, drafts: rec.drafts.map((d) => (d === draft ? next : d)), rejected: raise ? rec.rejected.filter((r) => r.key !== key) : rec.rejected });
     if (raise) { this.announce(draft.id); return `Sent to the owner for approval: ${draft.name}, now that more than one piece of work shows it.`; }
     return draft.quiet ? `Added to the draft: ${draft.name}. It goes to the owner once a separate piece of work shows it too.` : `Added to the draft waiting for the owner: ${draft.name}.`;
   }
@@ -432,6 +440,7 @@ export class Ontology {
   /** The owner's decision on a card. `fields` are the owner's edits; `into` the term a merge joins. */
   decide(draftId: unknown, action: unknown, fields?: OwnerFields, into?: unknown): { ok: true } | { ok: false; error: OntologyError } {
     if (!this.file()) return { ok: false, error: 'no-office' };
+    if (this.unreadableNow()) return { ok: false, error: 'unknown' };
     const rec = this.read();
     const draft = rec.drafts.find((d) => d.id === draftId);
     if (!draft) return { ok: false, error: 'gone' };
@@ -472,6 +481,7 @@ export class Ontology {
       if (draft.op === 'retire') next = this.retire(next, target);
       else {
         const { op: _op, target: _t, createdAt: _c, toldAt: _told, conflict: _conf, id: _id, ...fresh } = { ...draft, ...edited };
+        if (target.kind === 'term' && fresh.name && rec.approved.some((i) => i.id !== target.id && i.kind === 'term' && termNamed(i, fresh.name))) return { ok: false, error: 'invalid' };
         next = this.replaceApproved(next, target, { ...target, ...fresh, evidence: [...target.evidence, ...draft.evidence] }, 'changed');
       }
     }
@@ -522,6 +532,7 @@ export class Ontology {
   /** The owner adds an item in Settings: approved at once (the owner is the approver). */
   ownerAdd(kind: unknown, fields: OwnerFields & { subject?: unknown; object?: unknown; appliesTo?: unknown; foundation?: unknown }): { ok: true; id: string } | { ok: false; error: OntologyError } {
     if (!this.file()) return { ok: false, error: 'no-office' };
+    if (this.unreadableNow()) return { ok: false, error: 'unknown' };
     const k = (['term', 'relation', 'rule'] as const).find((x) => x === kind);
     if (!k) return { ok: false, error: 'invalid' };
     const rec = this.read();
@@ -538,6 +549,7 @@ export class Ontology {
   /** The owner edits or renames an approved item in Settings. */
   ownerEdit(id: unknown, fields: OwnerFields): { ok: true } | { ok: false; error: OntologyError } {
     if (!this.file()) return { ok: false, error: 'no-office' };
+    if (this.unreadableNow()) return { ok: false, error: 'unknown' };
     const rec = this.read();
     const target = rec.approved.find((i) => i.id === id);
     if (!target) return { ok: false, error: 'gone' };
@@ -553,6 +565,7 @@ export class Ontology {
 
   ownerRetire(id: unknown): { ok: true } | { ok: false; error: OntologyError } {
     if (!this.file()) return { ok: false, error: 'no-office' };
+    if (this.unreadableNow()) return { ok: false, error: 'unknown' };
     const rec = this.read();
     const target = rec.approved.find((i) => i.id === id);
     if (!target) return { ok: false, error: 'gone' };
@@ -564,6 +577,7 @@ export class Ontology {
   /** Two terms are one: `from` becomes an alias of `into`, and what pointed at it points at `into`. */
   ownerMerge(fromId: unknown, intoId: unknown): { ok: true } | { ok: false; error: OntologyError } {
     if (!this.file()) return { ok: false, error: 'no-office' };
+    if (this.unreadableNow()) return { ok: false, error: 'unknown' };
     const rec = this.read();
     const from = rec.approved.find((i) => i.id === fromId && i.kind === 'term');
     const into = rec.approved.find((i) => i.id === intoId && i.kind === 'term');
@@ -578,7 +592,12 @@ export class Ontology {
         ...(i.object ? { object: swap(i.object) } : {}),
         ...(i.appliesTo ? { appliesTo: [...new Set(i.appliesTo.map((x) => swap(x)!))] } : {})
       })),
-      drafts: rec.drafts.filter((d) => d.target !== from.id),
+      drafts: rec.drafts.filter((d) => d.target !== from.id).map((d) => ({
+        ...d,
+        ...(d.subject ? { subject: swap(d.subject) } : {}),
+        ...(d.object ? { object: swap(d.object) } : {}),
+        ...(d.appliesTo ? { appliesTo: [...new Set(d.appliesTo.map((x) => swap(x)!))] } : {})
+      })),
       history: [...rec.history, { ...from, until, why: 'merged' }]
     };
     const target = next.approved.find((i) => i.id === into.id)!;
@@ -595,6 +614,9 @@ export class Ontology {
    *  the rules on its term. A term's meaning alone holds no value, so a
    *  question with no rules is never held. */
   rulesFor(question: FoundationId): string[] {
+    // Throws while the file cannot be read, so Foundations holds the answer
+    // for Michael instead of reading "no rules" (ship review).
+    if (this.unreadableNow()) throw new Error('the business dictionary could not be read');
     const rec = this.read();
     const terms = rec.approved.filter((i) => i.kind === 'term' && (i.foundation === question || (FOUNDATION_TERMS[question] && termNamed(i, FOUNDATION_TERMS[question]!))));
     if (!terms.length) return [];
@@ -612,7 +634,7 @@ export class Ontology {
   }
 
   publishNow(): void {
-    if (!this.d.publish || !this.file()) return;
+    if (!this.d.publish || !this.file() || this.unreadableNow()) return;
     const rec = this.read();
     const text = this.document();
     const present = !rec.publishedId || !this.d.exists || this.d.exists(rec.publishedId);

@@ -232,6 +232,8 @@ test('every proposal kind under every owner decision (ship review state matrix)'
   assert.deepEqual(w.decide(draft().id, 'reject'), { ok: true });
   assert.equal(w.read().rejected.at(-1).key.startsWith('rule:'), true);
   owner({ op: 'add', kind: 'relation', subject: 'Client', verb: 'refers', object: 'Client', many: true });
+  assert.deepEqual(w.decide(draft().id, 'merge', undefined, id('Client')), { ok: false, error: 'invalid' }, 'a relationship never merges');
+  assert.ok(w.read().drafts.some((d) => d.kind === 'relation'), 'the draft stays');
   assert.deepEqual(w.decide(draft().id, 'reject'), { ok: true });
   assert.equal(w.read().rejected.at(-1).key.startsWith('relation:'), true);
 
@@ -240,6 +242,12 @@ test('every proposal kind under every owner decision (ship review state matrix)'
   assert.deepEqual(w.decide(draft().id, 'approve', { name: 'Project' }), { ok: false, error: 'invalid' });
   assert.equal(w.read().approved.filter((a) => a.name === 'Project').length, 1);
   assert.deepEqual(w.decide(draft().id, 'reject'), { ok: true });
+  // So is approving a change that renames a term to another approved term's name.
+  owner({ op: 'change', target: 'Client', name: 'Project', definition: 'Anyone we invoice' });
+  assert.deepEqual(w.decide(draft().id, 'approve'), { ok: false, error: 'invalid' });
+  assert.deepEqual(w.decide(draft().id, 'approve', { name: 'Customer' }), { ok: true }, 'a free name is fine');
+  assert.ok(w.read().approved.some((a) => a.name === 'Customer'));
+  assert.deepEqual(w.ownerEdit(id('Customer'), { name: 'Client' }), { ok: true });
 
   // Approve a retirement on the card: the term goes to history with its relationships.
   owner({ op: 'retire', target: 'Client' });
@@ -371,12 +379,19 @@ test('rulesFor finds the rules on a foundation question\'s term', (t) => {
 });
 
 test('a file that cannot be read is never written over; a failed publish keeps the last copy; hundreds of terms stay within the context budget', (t) => {
-  // Value: protects=the owner's approved dictionary and its copy survive a bad read or a failed publish, and every turn's context stays bounded; fails_when=a read error or an uncopyable broken file is followed by a save over it, a publish with no new copy removes the old one, or the names list grows past CONTEXT_MAX; why_new=ship review (outside voice); seam=none; no_claim=a real disk error (a folder stands in for an unreadable file)
-  const { w, home } = writer(t);
+  // Value: protects=the owner's approved dictionary and its copy survive a bad read or a failed publish, and every turn's context stays bounded; fails_when=a read error or an uncopyable broken file is followed by a save over it, a caller reports success or tells Michael while nothing was saved, an empty copy is published, rulesFor reads "no rules", a publish with no new copy removes the old one, or the names list grows past CONTEXT_MAX; why_new=ship review (outside voice, round 2); seam=none; no_claim=a real disk error (a folder stands in for an unreadable file)
+  const { w, home, told, published } = writer(t, { members: () => ['ryan'] });
   const file = path.join(home, 'private', 'ontology.json');
   fs.mkdirSync(file, { recursive: true }); // reading a folder throws, like a locked file
   assert.deepEqual(w.read().approved, []);
-  w.ownerAdd('term', { name: 'Client', definition: 'Someone who buys' });
+  assert.deepEqual(w.ownerAdd('term', { name: 'Client', definition: 'Someone who buys' }), { ok: false, error: 'unknown' }, 'the owner hears it was not saved');
+  assert.match(w.handle('ryan', term('Lead', 'Maybe a buyer', { ref: 'msg-owner' })), /^Nothing saved/);
+  assert.equal(told.length, 0, 'Michael is not asked to raise a card for a draft that was never kept');
+  for (let i = 0; i < 3; i++) w.tick();
+  assert.equal(told.length, 0, 'no first fill while it cannot be read');
+  w.publishNow();
+  assert.deepEqual(published, [], 'no empty copy published over the last good one');
+  assert.throws(() => w.rulesFor('prices'), /could not be read/, 'Foundations holds the answer for Michael');
   assert.ok(fs.statSync(file).isDirectory(), 'nothing written over it');
   fs.rmSync(file, { recursive: true });
   assert.deepEqual(w.ownerAdd('term', { name: 'Client', definition: 'Someone who buys' }).ok, true, 'saves again once it reads');
@@ -483,4 +498,25 @@ test('every live foundation question with a term maps to a dictionary word', () 
     if (F.questionOf(id).retired) continue;
     assert.ok(F.termOf(id), `${id} names its term`);
   }
+});
+
+test('a turned down item stays turned down until a repeat is raised; a merge carries open relationship drafts along', (t) => {
+  // Value: protects=the owner's rejection keeps teaching until new evidence actually reaches the owner, and a merge never strands a draft; fails_when=one quiet repeat drops the rejection, or an open relationship draft still points at the merged away term; why_new=ship review round 2; seam=none
+  const { w } = writer(t);
+  w.handle('ryan', term('Lead', 'Maybe a buyer', { ref: 'msg-owner' }));
+  w.decide(w.read().drafts[0].id, 'reject', { why: 'Every business means the same by it.' });
+  w.handle('oscar', term('Lead', 'Maybe a buyer'));
+  assert.equal(w.read().rejected.length, 1, 'one quiet repeat is not enough');
+  assert.match(w.context(), /Turned down/);
+  w.handle('oscar', term('Lead', 'Maybe a buyer', { ref: 'card-2', quote: 'another lead came in' }));
+  assert.equal(w.read().rejected.length, 0, 'raised to the owner, so the owner decides again');
+
+  const { w: m } = writer(t);
+  for (const n of ['Client', 'Customer', 'Project']) m.ownerAdd('term', { name: n, definition: 'x' });
+  const id = (name) => m.read().approved.find((a) => a.name === name).id;
+  m.handle('ryan', { op: 'add', kind: 'relation', subject: 'Project', verb: 'belongs to', object: 'Customer', many: true, need: 'billing', quote: 'q', ref: 'msg-owner' });
+  assert.deepEqual(m.ownerMerge(id('Customer'), id('Client')), { ok: true });
+  const rel = m.read().drafts.find((d) => d.kind === 'relation');
+  assert.equal(rel.object, id('Client'));
+  assert.deepEqual(m.decide(rel.id, 'approve'), { ok: true }, 'still approvable');
 });

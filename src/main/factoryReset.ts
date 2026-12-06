@@ -161,16 +161,16 @@ export function businessDataFolder(userData: string, officeId: string): string {
   return join(userData, 'offices', officeId);
 }
 
-/** Erase the office's data. `extra` adds folders that live elsewhere (the
- *  hive and palace where they resolve, Research's and the checks' Claude Code
- *  conversations). Returns the paths it could not remove; a reset carries on
- *  past them rather than stopping half way. */
 /** The copies of Company foundations and the Business dictionary that could
  *  not be read, kept beside them. */
 function brokenCopies(dir: string): string[] {
   try { return readdirSync(dir).filter((n) => /^(foundations|ontology)\.json\.broken-/.test(n)).map((n) => join(dir, n)); } catch { return []; }
 }
 
+/** Erase the office's data. `extra` adds folders that live elsewhere (the
+ *  hive and palace where they resolve, Research's and the checks' Claude Code
+ *  conversations). Returns the paths it could not remove; a reset carries on
+ *  past them rather than stopping half way. */
 export function eraseOfficeData(p: { home: string | null; userData: string; extra?: string[]; knowledgeRoot?: string | null; officeId?: string | null }): string[] {
   const home = p.home && isOfficeFolder(p.home) ? p.home : null;
   // Company knowledge the owner moved out of the app's data folder: its store's
