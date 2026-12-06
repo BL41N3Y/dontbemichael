@@ -1857,8 +1857,10 @@ one tag (§7.18).
   that nobody holds, is a spot of its own after the mailboxes, in lavender with "Nobody
   yet".
 - The row starts at the corner (grid x −4.6) and ends left of Michael's hub card (x 0.8):
-  1.3 between spots, plus 0.5 for each extra line on a spot's tag, shrinking evenly when it
-  would pass the end (`channelSpots` in `scene/studio/layout.ts`).
+  1.3 from one spot's last object to the next spot, the same after a shared spot as after a
+  single one (owner, 2026-12-06), plus 0.5 after a spot whose tag has the broken line;
+  shrinking evenly when it would pass the end (`channelSpots` in `scene/studio/layout.ts`).
+  A tag sits under its spot's first object.
 - Broken: that object alone is coral tinted (the stand's screen blank) with a blinking red
   "!" above it (there is no path to carry it, §8.6).
 - None in the compact grid (§8.9).

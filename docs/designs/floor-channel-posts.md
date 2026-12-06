@@ -1,9 +1,11 @@
 # Channels on the office floor: one spot per person
 
 Status: design approved by the owner 2026-12-06 (plan design review, round 2, direction C).
-Built 2026-12-06. Where the build differs from this plan: a spot gets 0.5 more room
-for each extra line on its tag (another channel, or the broken line), and a tag with a
-broken channel draws on top of its neighbours. With two broken channels and a row that
+Built 2026-12-06. Where the build differs from this plan: the gap after a shared spot
+is the same 1.3 as after a single one (owner, after the first build left a wider gap),
+with the shared tag under the spot's first object so it clears the next tag; a spot
+whose tag has the broken line gets 0.5 more room, and a tag with a broken channel draws
+on top of its neighbours. With two broken channels and a row that
 has to shrink, a coral tag can still overlap its neighbour; its Fix stays visible.
 Replaces the WhatsApp post shipped in a1b16819 (a second mailbox in the post row).
 

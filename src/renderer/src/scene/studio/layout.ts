@@ -148,13 +148,15 @@ export const ROW_END = 0.8;
 /** Between two spots, and between two objects in one spot. */
 export const SPOT_GAP = 1.3;
 export const PAIR_GAP = 0.55;
-/** More room after a spot for each extra line on its tag (another channel, or
- *  the "stopped working" line), so a taller tag never runs into the next one. */
+/** More room after a spot whose tag carries the "stopped working" line, so
+ *  the taller coral tag clears the next one. Between objects of different
+ *  spots the gap is otherwise always SPOT_GAP (owner, 2026-12-06). */
 export const TAG_LINE_GAP = 0.5;
 
 export interface ChannelIn { id: string; kind: 'mail' | 'chat'; ownerId?: string; broken?: boolean }
 export interface ChannelSpot<C extends ChannelIn = ChannelIn> {
-  /** The spot's center, where its tag goes. */
+  /** Where its tag goes: under the spot's first object, so a taller shared
+   *  tag reaches back toward the corner instead of into the next spot's tag. */
   gx: number;
   /** Its objects left to right, email first. */
   items: { channel: C; gx: number }[];
@@ -174,13 +176,13 @@ export function channelSpots<C extends ChannelIn>(channels: readonly C[]): Chann
     const home = c.ownerId ? groups.find((g) => g[0].kind === 'mail' && g[0].ownerId === c.ownerId) : undefined;
     if (home) home.push(c); else groups.push([c]);
   }
-  const after = (g: C[]): number => SPOT_GAP + TAG_LINE_GAP * (g.length - 1 + (g.some((c) => c.broken) ? 1 : 0));
+  const after = (g: C[]): number => SPOT_GAP + (g.some((c) => c.broken) ? TAG_LINE_GAP : 0);
   const length = groups.reduce((n, g, i) => n + PAIR_GAP * (g.length - 1) + (i < groups.length - 1 ? after(g) : 0), 0);
   const k = length > ROW_END - ROW_START ? (ROW_END - ROW_START) / length : 1;
   let at = ROW_START;
   return groups.map((g) => {
     const items = g.map((channel, j) => ({ channel, gx: at + PAIR_GAP * k * j }));
-    const spot = { gx: (items[0].gx + items[items.length - 1].gx) / 2, items };
+    const spot = { gx: items[0].gx, items };
     at = items[items.length - 1].gx + after(g) * k;
     return spot;
   });

@@ -83,7 +83,8 @@ test('the office floor gives each holder one spot: mailbox, then a phone stand f
   ]);
   assert.deepEqual(spots.map((s) => s.items.map((i) => i.channel.id)), [['ceo'], ['support', 'wa'], ['billing']], 'WhatsApp stands beside its holder\'s mailbox');
   assert.ok(Math.abs(spots[1].items[1].gx - spots[1].items[0].gx - L.PAIR_GAP) < 1e-9);
-  assert.ok(Math.abs(spots[1].gx - (spots[1].items[0].gx + spots[1].items[1].gx) / 2) < 1e-9, 'the tag sits under the middle of the spot');
+  assert.equal(spots[1].gx, spots[1].items[0].gx, 'the tag sits under the spot\'s first object');
+  assert.ok(Math.abs(spots[2].items[0].gx - spots[1].items[1].gx - (spots[1].items[0].gx - spots[0].items[0].gx)) < 1e-9, 'a shared spot leaves the same gap after it as a single one (owner, 2026-12-06)');
   const alone = L.channelSpots([{ id: 'ceo', kind: 'mail', ownerId: 'pam' }, { id: 'wa', kind: 'chat', ownerId: 'nick' }, { id: 'x', kind: 'chat' }]);
   assert.deepEqual(alone.map((s) => s.items.length), [1, 1, 1], 'a holder without a mailbox, or nobody, gets a spot of its own after the mailboxes');
 
