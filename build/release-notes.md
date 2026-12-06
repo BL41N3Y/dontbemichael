@@ -1,3 +1,3 @@
-- **A new install opens cleanly.** The first launch from Finder no longer reports an error.
-- A git check that cannot run is no longer taken as git missing.
-- Leftover temp files are cleared when the app quits or restarts.
+- **WhatsApp Business, read and suggest.** Connect your number through your own Bird account in Settings.
+- A team member reads new chats and suggests replies on Needs you.
+- Send from the office, or Copy to WhatsApp and send from your phone.

@@ -1,6 +1,7 @@
 import { agentMailboxes, grantPaused, sendOnlyGrant, sendingMode, sendingWords, type MailAccessConfig, type SendingMode } from './mailboxes';
 import { isQuickBooksKey, usableConnectors, type ConnectorConfig } from './claudeConnectors';
 import { quickbooksCapability } from './quickbooks';
+import { SHOW_WHATSAPP } from './buildFeatures';
 
 /** One thing an agent can really reach. */
 export type AccessItem =
@@ -60,6 +61,34 @@ export function unheldMailboxesLine(cfg: {
   const free = (cfg.mailboxes ?? []).filter((m) => !held.has(m.id)).map((m) => m.address);
   if (!free.length) return null;
   return `Mailboxes nobody reads yet: ${free.join(', ')}. Only the owner gives one to a member, on their Access tab, Email: link it as [<name>, Access, Email](dbm:member/<id>/access/email).`;
+}
+
+/** Michael's roster line while WhatsApp is not connected
+ *  (docs/designs/whatsapp-setup-review.md, E1), so he can answer "how do I
+ *  connect WhatsApp" with the steps. Null once it is connected, and always null
+ *  in a build without WhatsApp. */
+export function whatsappSetupLine(cfg: { whatsapp?: unknown }, show: boolean = SHOW_WHATSAPP): string | null {
+  if (!show || cfg.whatsapp) return null;
+  return 'WhatsApp: not connected (Settings, Connections, WhatsApp).';
+}
+
+/** Ends the setup line in a session that had it, the way SOLO_ENDED ends the solo rules. */
+export const WHATSAPP_CONNECTED_LINE = 'WhatsApp is connected now: the WhatsApp setup line no longer applies.';
+
+export interface WhatsAppLineDelivered { sessionId: string | null; line: string | null }
+
+/**
+ * Whether the setup line goes out on this prompt (eng review ENG-1, OVE-6): once
+ * per session and again when it changes, for team and solo offices alike. When
+ * WhatsApp gets connected in a session that had the line, the closing line goes
+ * out once. Returns the text to append (or null) and the record to keep.
+ */
+export function whatsappLineDelivery(prev: WhatsAppLineDelivered | undefined, line: string | null, sessionId: string | null, sessionStart: boolean): { text: string | null; next: WhatsAppLineDelivered } {
+  const same = !!prev && prev.sessionId === sessionId && !sessionStart;
+  let text: string | null = null;
+  if (line) text = !same || prev!.line !== line ? line : null;
+  else if (same && prev!.line) text = WHATSAPP_CONNECTED_LINE;
+  return { text, next: { sessionId, line } };
 }
 
 export function accessLine(items: AccessItem[]): string | null {

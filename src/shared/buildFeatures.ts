@@ -53,6 +53,11 @@ export const SHOW_SIMPLE_MODE_SWITCH = false;
  *  On in this build (docs/designs/multi-mailbox.md, plan section 9). */
 export const SHOW_MAILBOXES = true;
 
+/** WhatsApp through Bird (docs/designs/whatsapp-channel.md): the WhatsApp
+ *  block in Settings, Can check WhatsApp on Capabilities and suggestion cards.
+ *  While off, no member is started with md-whatsapp and nothing polls Bird. */
+export const SHOW_WHATSAPP = true;
+
 /** Import hire in Add Agent: the "import hire…" button, its explainer and the
  *  "generate one with AI…" prompt. Hidden (owner, 2026-09-27); adding a team
  *  member is the form alone. The import code stays for when it comes back. */

@@ -17,7 +17,8 @@ import { authTypeNeedsSecret, integrationLevel, type IntegrationLevel } from '@s
 import { integrationsClient, type IntegrationRecordView } from '@/integrations/registryClient';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { InfoTip } from './InfoTip';
-import { SHOW_MAILBOXES } from '@shared/buildFeatures';
+import { SHOW_MAILBOXES, SHOW_WHATSAPP } from '@shared/buildFeatures';
+import { WhatsAppAccessCard } from './WhatsAppAccessCard';
 import type { AccessSection } from '@shared/settingsPlaces';
 import { useResearchName } from '@/shell/research';
 import { fieldLabel } from './fieldText';
@@ -456,6 +457,9 @@ export function CapabilitiesTab({ agent }: { agent: Agent }) {
             </div>
           )}
         </TriggerCard></div>}
+
+        {/* WhatsApp (docs/designs/whatsapp-channel.md): one member checks it. */}
+        {SHOW_WHATSAPP && <WhatsAppAccessCard agent={agent} name={name} />}
 
         <div ref={connectorsRef} data-connectors-group style={{ scrollMarginTop: 8 }}>
         <TriggerCard

@@ -14,6 +14,7 @@ import { Icon } from './Icon';
 import { InfoTip } from './InfoTip';
 import { sizeWords } from './EmailTabView';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
+import { WhatsAppSuggestionCard } from './WhatsAppSuggestionCard';
 
 /** Rows shown before "Show all" on a card with many files. */
 const FILES_SHOWN = 5;
@@ -38,7 +39,10 @@ export function MailProposalCards({ proposals, refresh, look, hiddenIds, fold }:
   /** Folding under the board's one open card rule; open when not given. */
   fold?: (id: string) => FoldControl;
 }) {
-  return <>{proposals.map((p) => <ProposalCard key={p.id} p={p} refresh={refresh} look={look?.(p.agentId)} hide={!!hiddenIds?.has(p.id)} fold={fold?.(p.id) ?? ALWAYS_OPEN} />)}</>;
+  // A WhatsApp suggestion has its own card (docs/designs/whatsapp-channel.md).
+  return <>{proposals.map((p) => p.channel === 'whatsapp'
+    ? <WhatsAppSuggestionCard key={p.id} p={p} refresh={refresh} look={look?.(p.agentId)} hide={!!hiddenIds?.has(p.id)} fold={fold?.(p.id) ?? ALWAYS_OPEN} />
+    : <ProposalCard key={p.id} p={p} refresh={refresh} look={look?.(p.agentId)} hide={!!hiddenIds?.has(p.id)} fold={fold?.(p.id) ?? ALWAYS_OPEN} />)}</>;
 }
 
 /** Wraps text in a bidi isolate (FSI ... PDI) for use inside a translated line. */

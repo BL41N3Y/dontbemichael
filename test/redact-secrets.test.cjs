@@ -26,7 +26,7 @@ function redactSecrets(text) {
   //    (xoxb/xoxp/xoxa/xoxr/xoxs-, xapp-), GitHub (ghp_/gho_/ghu_/ghs_/ghr_,
   //    github_pat_), AWS access-key ids (AKIA…), Google API keys (AIza…).
   s = s.replace(
-    /(?:sk-(?:ant-)?[A-Za-z0-9_-]{16,}|xox[bpaors]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,}|gh[posru]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{20,})/g,
+    /(?:sk-(?:ant-)?[A-Za-z0-9_-]{16,}|xox[bpaors]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,}|gh[posru]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{20,}|\bb[km]_[a-z]+[0-9]+_[A-Za-z0-9]{8,})/g,
     '[redacted]'
   );
   // 4. Bearer tokens — keep the label, drop the credential.
@@ -71,6 +71,9 @@ const SECRETS = [
   ['GitHub fine-grained', 'github_pat_11ABCDEFG0aBcDeFgHiJkLmNoPqRsTuVwXyZ z', 'github_pat_11ABCDEFG0aBcDeFgHiJkLmNoPqRsTuVwXyZ'],
   ['AWS access key', 'AKIAIOSFODNN7EXAMPLE is the id', 'AKIAIOSFODNN7EXAMPLE'],
   ['Google API key', 'AIzaSyA1234567890_abcdefghijklmnopqrst go', 'AIzaSyA1234567890_abcdefghijklmnopqrst'],
+  // Bird keys (WhatsApp), built at runtime so no key shaped literal is committed.
+  ['Bird key', 'my key ' + ['bk', 'us1', 'MadeUpKeyNotReal0000'].join('_') + ' ok', ['bk', 'us1', 'MadeUpKeyNotReal0000'].join('_')],
+  ['Bird key, older prefix', ['bm', 'eu1', 'MadeUpKeyNotReal0000'].join('_') + ' end', ['bm', 'eu1', 'MadeUpKeyNotReal0000'].join('_')],
   ['JWT', 'jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJ here', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJ'],
   ['api_key assignment', 'config api_key=sk_live_thisIsASecretValue123 stored', 'sk_live_thisIsASecretValue123'],
   ['password assignment', 'login password: hunter2password now', 'hunter2password'],

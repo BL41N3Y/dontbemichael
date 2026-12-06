@@ -155,6 +155,11 @@ moving, and brings you only the decisions that need you.
 - When an email tells someone the office will do or send something later, Michael keeps a card
   for each promise once it is sent, until the follow up goes out. An email waiting on Ask me lists
   what it promises.
+- WhatsApp Business through your own Bird account, and you keep the WhatsApp Business app on your
+  phone. The team member you choose reads new chats when a customer writes and suggests replies on
+  Needs you, each with Send from the office or Copy to WhatsApp to send it from your phone; the card
+  closes when your reply shows up from either place. Message text stays in Bird. Connect WhatsApp in
+  Settings unfolds the steps, each with a button to the right Bird page.
 
 ### 4. Jobs on a clock
 - Each team member's schedules sit on its Access tab. Name the job ("Check the support
@@ -351,6 +356,12 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.5.1 (2026-12-06)
+- WhatsApp Business, read and suggest, through the owner's own Bird account: the member who holds
+  WhatsApp is nudged when a customer writes, reads the chat and suggests a reply on Needs you with
+  Send and Copy to WhatsApp. Guided Bird setup in Settings, Michael's setup answers, and Add funds
+  in Bird when the balance runs out. A page that will not open shows its address.
 
 ### 0.5.0 (2026-12-04)
 - A new install opened from Finder starts without an error before setup (issue 758): the git check

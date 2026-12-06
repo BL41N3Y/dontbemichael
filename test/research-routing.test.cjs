@@ -1544,8 +1544,9 @@ test('a verdict reached before the owner changed what stays private is never use
 
 test('a web or mail link that shows as clickable in a reply opens; other schemes stay blocked', () => {
   // Value: protects=named links for http and mail open instead of failing silently, and nothing else is shelled; fails_when=app:openExternal accepts only https, or accepts any scheme; why_new=Codex review, third ship; seam=source pin (index.ts needs Electron)
-  const idx = fs.readFileSync(path.join(__dirname, '..', 'src/main/index.ts'), 'utf8');
-  const m = idx.match(/ipcMain\.handle\('app:openExternal'[\s\S]*?!\/(\^\(x-apple[^\n]*?)\/i\.test\(url\)/);
+  // The handler goes through openExternalGuarded (src/main/openExternal.ts; app-open-external.test.cjs).
+  const idx = fs.readFileSync(path.join(__dirname, '..', 'src/main/openExternal.ts'), 'utf8');
+  const m = idx.match(/const ALLOWED = \/(\^\(x-apple[^\n]*?)\/i;/);
   assert.ok(m, 'the opener keeps an allow list');
   const re = new RegExp(m[1], 'i');
   for (const ok of ['https://example.com', 'http://example.com', 'mailto:a@example.com', 'x-apple.systempreferences:com.apple']) assert.ok(re.test(ok), ok);

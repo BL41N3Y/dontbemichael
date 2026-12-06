@@ -22,6 +22,7 @@ import type { OpenAttachmentResult, OriginalResult } from '../shared/emailLink';
 import type { ClaudeConnectorsState } from '../shared/claudeConnectors';
 import type { ScheduledMission, ScheduleRequest } from '../shared/missions';
 import type { MailProposal, ProposalDecision, StandingApproval } from '../shared/mailProposals';
+import type { WhatsAppAccount } from '../shared/whatsapp';
 import type { GitHubCapability, HeldWrite } from '../shared/github';
 import type { OwnerDock } from '../shared/ownerRequests';
 import type { AgentProvider } from '../shared/agentProvider';
@@ -288,6 +289,7 @@ export interface HarnessConfig {
   godProvider?: AgentProvider;
   godModel?: string;
   mailboxes?: MailboxRecord[];
+  whatsapp?: WhatsAppAccount;
   agentCapabilities?: { [agentId: string]: AgentCapabilities };
   /** The QuickBooks row's switch under Settings > Connections > Claude connectors.
    *  Off or absent refuses everyone. Mirrors src/main/config.ts. */
@@ -1399,6 +1401,17 @@ const api = {
     ipcRenderer.invoke('mailProposals:decide', id, decision, edit, note, standing),
   /** One file on an email card, opened in its own app from the copy the app kept (agent-attach-files.md). */
   openMailProposalFile: (id: string, index: number): Promise<{ ok: boolean; reason?: 'gone' | 'failed' }> => ipcRenderer.invoke('mailProposals:openFile', id, index),
+  /** The owner's choice on a WhatsApp suggestion (docs/designs/whatsapp-channel.md). */
+  decideWhatsApp: (id: string, how: 'send' | 'copy' | 'changes' | 'decline', body?: string, note?: string): Promise<{ ok: boolean; error?: string; opened?: boolean }> =>
+    ipcRenderer.invoke('whatsapp:decide', id, how, body, note),
+  /** The WhatsApp account (no key) and who holds it. */
+  whatsappGet: (): Promise<{ account: WhatsAppAccount | null; holder: string | null }> => ipcRenderer.invoke('whatsapp:get'),
+  /** Tests a Bird key and saves it. */
+  whatsappSave: (key: string): Promise<{ ok: true; account: WhatsAppAccount } | { ok: false; reason: string }> => ipcRenderer.invoke('whatsapp:save', key),
+  whatsappRemove: (): Promise<{ ok: boolean; affected: string[] }> => ipcRenderer.invoke('whatsapp:remove'),
+  /** "Can check WhatsApp" for one member; one holder per office. */
+  whatsappSetCapability: (agentId: string, enabled: boolean, move?: boolean): Promise<{ ok: boolean; restartNeeded: boolean; heldBy?: string; movedFrom?: string; reason?: string }> =>
+    ipcRenderer.invoke('whatsapp:setCapability', agentId, enabled, move),
   /** Standing approvals: kinds of email an agent may send without asking. */
   listMailStanding: (agentId: string): Promise<StandingApproval[]> => ipcRenderer.invoke('mailStanding:list', agentId),
   /** A Send only member's latest sends from that mailbox, newest first (at most 5). */

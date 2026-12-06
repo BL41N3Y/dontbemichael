@@ -68,6 +68,9 @@ extraResources:
     to: md-mail-mcp.cjs
   - from: resources/md-git-mcp.cjs
     to: md-git-mcp.cjs
+  # md-whatsapp: the WhatsApp tools for the member who holds WhatsApp.
+  - from: resources/md-whatsapp-mcp.cjs
+    to: md-whatsapp-mcp.cjs
   # md-integrations: the same for the integrations the owner gives a member.
   - from: resources/md-integrations-mcp.cjs
     to: md-integrations-mcp.cjs

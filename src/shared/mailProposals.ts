@@ -11,6 +11,7 @@
  */
 import type { SendingMode } from './mailboxes';
 import { unfoundedWhen, unfoundedWhenLine } from './standingFacts';
+import { maskPhone, quotedName, type BirdErrorKind } from './whatsapp';
 
 /** `messageId`: the referenced email's own Message-ID, kept when a forward or
  *  attachment is proposed, so the send still finds it once it is archived. */
@@ -50,8 +51,14 @@ export function approvedFiles(p: MailProposal): number[] | undefined {
 /** `cancelled`: withdrawn by the app, never by the owner's no: its grant ended
  *  or was set to Draft only, or it names mail from another mailbox
  *  (shared-mailboxes.md, ER6). `sending`: recorded before the email goes out,
- *  so if the app stops before it is marked sent it is never sent again. */
-export type ProposalState = 'waiting' | 'approved' | 'changes' | 'declined' | 'sending' | 'sent' | 'cancelled';
+ *  so if the app stops before it is marked sent it is never sent again.
+ *  `handed`: a WhatsApp reply the owner copied to WhatsApp on the phone; it
+ *  becomes sent when the owner's reply shows up (docs/designs/whatsapp-channel.md). */
+export type ProposalState = 'waiting' | 'approved' | 'changes' | 'declined' | 'sending' | 'sent' | 'cancelled' | 'handed';
+
+/** The WhatsApp chat a suggestion answers: its contact key (E.164 phone or
+ *  bsuid:<id>), the phone when there is one, and the name the customer set. */
+export interface ProposalContact { key: string; phone?: string; name?: string }
 
 /** Threading headers for a reply built from the member's own send record, so
  *  nothing is fetched from a mailbox it sends only from (E1b). */
@@ -99,6 +106,86 @@ export interface MailProposal {
    *  November statement will follow"): shown on the owner's card, and each
    *  becomes a card for Michael once it is sent (owner, 2026-11-27). */
   promises?: string[];
+  /** WhatsApp suggestions (docs/designs/whatsapp-channel.md): absent means
+   *  email. A WhatsApp card has mailbox "whatsapp", `to` its contact key, no
+   *  subject, and the reply as its body. */
+  channel?: 'email' | 'whatsapp';
+  contact?: ProposalContact;
+  /** The member's one line for the owner on why this reply. */
+  why?: string;
+  /** The customer's last message when it was suggested, for the 24 hour window. */
+  lastInboundAt?: number;
+  /** How a WhatsApp reply went: from the office (Bird) or from the phone. */
+  sentVia?: 'office' | 'phone';
+  /** Why the last Send from the office did not go, shown on the card. */
+  sendError?: string;
+  /** The kind of that failure, so a balance refusal offers Add funds in Bird. */
+  sendErrorKind?: BirdErrorKind;
+}
+
+/** Whether a proposal is a WhatsApp suggestion. */
+export function isWhatsApp(p: Pick<MailProposal, 'channel'>): boolean {
+  return p.channel === 'whatsapp';
+}
+
+/** Whether a WhatsApp card offers Add funds in Bird: its last Send was
+ *  refused for balance (docs/designs/whatsapp-setup-review.md, E3). */
+export function showsAddBalance(p: Pick<MailProposal, 'channel' | 'sendErrorKind'>): boolean {
+  return isWhatsApp(p) && p.sendErrorKind === 'wallet';
+}
+
+/** The owner's choices on a WhatsApp card. */
+export type WhatsAppDecision = 'send' | 'copy' | 'changes' | 'decline';
+
+/** The chat as the member and the owner read it: the name and the last 4 digits. */
+export function whatsappWho(c: ProposalContact | undefined): string {
+  const masked = maskPhone(c?.key);
+  return c?.name ? `${quotedName(c.name)} (${masked})` : masked || 'a WhatsApp chat';
+}
+
+/** The message the member gets about a WhatsApp suggestion. Fixed subjects:
+ *  subjects go to the office log. */
+export function whatsappMessage(
+  p: MailProposal,
+  outcome: 'sent-office' | 'sent-phone' | 'answered-phone' | 'changes' | 'decline',
+  edits = '',
+  note = '',
+  edited?: string
+): { act: 'request' | 'inform'; subject: string; body: string } {
+  const who = whatsappWho(p.contact);
+  const learn = edits ? ['What the owner changed, so you can write it their way next time (it is in your memory notes):', edits] : [];
+  if (outcome === 'sent-office') {
+    return { act: 'inform', subject: 'WhatsApp reply sent', body: [`The owner sent your WhatsApp reply to ${who} from the office${edits ? ', with changes' : ''}. Nothing more to do for it.`, ...learn].join('\n') };
+  }
+  if (outcome === 'sent-phone') {
+    return { act: 'inform', subject: 'WhatsApp reply sent', body: [`The owner sent your WhatsApp reply to ${who} from the phone. They may have changed it there: read_chat shows what went.`, ...learn].join('\n') };
+  }
+  if (outcome === 'answered-phone') {
+    return { act: 'inform', subject: 'WhatsApp answered from the phone', body: `The owner answered ${who} from the phone, so your suggestion is closed and nothing was sent from the office. read_chat shows what they wrote.` };
+  }
+  if (outcome === 'changes') {
+    return {
+      act: 'request',
+      subject: 'Changes asked',
+      body: [
+        `The owner asked for changes to your WhatsApp reply to ${who}: ${note || '(no note)'}`,
+        ...(edited !== undefined ? ['The owner also edited the reply on the card. Start your new version from the owner\'s wording below, keep it word for word, and change only what the note asks:', edited.trim() ? edited : CLEARED] : []),
+        `Suggest a new version with suggest_reply. Nothing was sent. The note is in your memory notes.`
+      ].join('\n')
+    };
+  }
+  return { act: 'inform', subject: 'WhatsApp reply not sent', body: `The owner chose not to send your WhatsApp reply to ${who}. Nothing was sent; do not send it another way.${note ? ` Note: ${note}` : ''}` };
+}
+
+/** The member's memory line for the owner's decision on a WhatsApp reply.
+ *  Memory notes are committed with the office, so the chat is named by its
+ *  last 4 digits only. Null when there is nothing to learn. */
+export function whatsappMemoryLine(p: MailProposal, outcome: 'sent' | 'changes' | 'decline', edits: string, note: string, today: string): string | null {
+  const one = (s: string): string => s.replace(/\s+/g, ' ').trim();
+  const what = `your WhatsApp reply in a chat (${maskPhone(p.contact?.key) || 'WhatsApp'})`;
+  if (outcome === 'sent') return edits ? `- From the owner (${today}), sending ${what} after editing it: ${one(edits)}\n` : `- From the owner (${today}): sent ${what} unchanged.\n`;
+  if (outcome === 'changes') return `- From the owner (${today}), asking for changes to ${what}: ${one(note) || '(no note)'}${edits ? `. They had edited it first: ${one(edits)}` : ''}\n`;
+  return `- From the owner (${today}): do not send ${what}.${note ? ` ${one(note)}` : ''}\n`;
 }
 
 /**
@@ -316,7 +403,7 @@ export function recipientDomains(to: string): string {
 
 /** Why a send with this proposal id can't go out, or null when it can. */
 export function proposalSendProblem(p: MailProposal | undefined, agentId: string, mailbox: string): string | null {
-  if (!p || p.agentId !== agentId || p.mailbox !== mailbox) return 'No proposal of yours from this mailbox has that id. Use propose to put the email on Needs you.';
+  if (!p || p.agentId !== agentId || p.mailbox !== mailbox || isWhatsApp(p)) return 'No proposal of yours from this mailbox has that id. Use propose to put the email on Needs you.';
   // Only an approved email (or one already sent, which repeats) goes; any
   // other state is refused, so a new state can never fall through (EV2).
   if (p.state === 'sent') return null;

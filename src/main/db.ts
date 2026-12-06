@@ -213,13 +213,40 @@ const MIGRATIONS: Array<(db: Database.Database) => void> = [
         PRIMARY KEY (office, mailbox, uid_validity, uid)
       );
     `);
+  },
+  // → user_version 9: WhatsApp messages the poller has seen
+  // (docs/designs/whatsapp-channel.md). Ids, who and when only, never text:
+  // Bird keeps the messages. `handled` is set when the member deals with a
+  // chat, so the next nudge counts only newer messages. The poller's cursor
+  // lives in whatsapp_state.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS whatsapp_seen (
+        office     TEXT NOT NULL,
+        id         TEXT NOT NULL,
+        contact    TEXT NOT NULL,
+        name       TEXT,
+        direction  TEXT NOT NULL,
+        origin     TEXT,
+        created_at INTEGER NOT NULL,
+        handled    INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (office, id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_wa_contact ON whatsapp_seen (office, contact, created_at);
+      CREATE TABLE IF NOT EXISTS whatsapp_state (
+        office TEXT NOT NULL PRIMARY KEY,
+        cursor TEXT,
+        at     INTEGER NOT NULL
+      );
+    `);
   }
 ];
 
 /** The tables whose rows belong to one office (the `office` column). */
 export const OFFICE_TABLES = [
   'telemetry_events', 'telemetry_runs', 'telemetry_daily', 'telemetry_failures', 'telemetry_dismissed',
-  'telemetry_applied', 'telemetry_safety', 'cost_ledger', 'owner_notes', 'mail_handled'
+  'telemetry_applied', 'telemetry_safety', 'cost_ledger', 'owner_notes', 'mail_handled',
+  'whatsapp_seen', 'whatsapp_state'
 ] as const;
 
 /** kv keys that end in the office they belong to (the cost ledger's import

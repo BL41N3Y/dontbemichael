@@ -13,6 +13,10 @@ import {
   describeEdits,
   fileProposal,
   heldFileBytes,
+  isWhatsApp,
+  whatsappMemoryLine,
+  whatsappMessage,
+  whatsappWho,
   liveFileKeys,
   memoryLine,
   promiseMessage,
@@ -25,12 +29,14 @@ import {
   STANDING_KIND_MAX,
   STANDING_SENDS_KEPT,
   type MailProposal,
+  type ProposalContact,
   type ProposalDecision,
   type SendRecord,
   type StandingApproval
 } from '../shared/mailProposals';
 import { localDay } from '../shared/messageView';
 import type { SendingMode } from '../shared/mailboxes';
+import type { BirdErrorKind } from '../shared/whatsapp';
 import type { PromisedSend, ProposalStore } from './mail';
 import { emailLinkFor } from '../shared/emailLink';
 
@@ -38,7 +44,7 @@ export interface MailApprovalDeps {
   path: string;
   /** A hive message from the app (sender "mail"). Returns false when it could
    *  not go out (no hive), so nothing is recorded as told. */
-  send(msg: { to: string; act: 'request' | 'inform'; subject: string; body: string }): boolean | void;
+  send(msg: { to: string; act: 'request' | 'inform'; subject: string; body: string; from?: 'whatsapp' }): boolean | void;
   /** A note for the agent's memory, with the Why the app built for it: the
    *  channel, an id and the date, never email text (memory evidence, D6). */
   remember(agentId: string, line: string, why: string): void;
@@ -77,6 +83,8 @@ interface StoreFile {
 }
 
 const SUBJECT_MAX = 500;
+/** WhatsApp's limit for one text message. */
+const WHATSAPP_TEXT_MAX = 4096;
 const BODY_MAX = 200_000;
 const NOTE_MAX = 2000;
 const STORE_UNREADABLE =
@@ -391,6 +399,7 @@ export class MailApprovals implements ProposalStore {
     const p = list.find((x) => x.id === id);
     if (!p) return { ok: false, error: 'not found' };
     if (p.state !== 'waiting') return { ok: false, error: 'already decided' };
+    if (isWhatsApp(p)) return decision === 'approve' ? { ok: false, error: 'use send or copy' } : this.decideWhatsApp(p, decision, edit.body, rawNote);
     const note = typeof rawNote === 'string' ? rawNote.trim().slice(0, NOTE_MAX) : '';
     if (decision === 'changes' && !note) return { ok: false, error: 'note needed' };
     // An edit the owner emptied is refused, never quietly replaced by the
@@ -441,6 +450,128 @@ export class MailApprovals implements ProposalStore {
     const line = memoryLine(p, decision, edits, note, this.today(), cleared);
     if (line) { try { this.deps.remember(p.agentId, line, `you decided proposal ${p.id} on Needs you, ${this.today()}`); } catch { /* the decision stands */ } }
     if (standing) { try { this.deps.remember(p.agentId, standingMemoryLine(standing, true, this.today()), `you granted standing approval ${standing.id} on Needs you, ${this.today()}`); } catch { /* the approval stands */ } }
+    return { ok: true };
+  }
+
+  // ── WhatsApp suggestions (docs/designs/whatsapp-channel.md) ─────────────
+
+  /** A member's suggested WhatsApp reply, on Needs you. One waiting per chat:
+   *  a new one replaces it. */
+  fileWhatsApp(input: { agentId: string; contact: string; name: string | null; text: string; why?: string; lastInboundAt: number | null }): MailProposal {
+    const contact: ProposalContact = { key: input.contact, ...(input.contact.startsWith('bsuid:') ? {} : { phone: input.contact }), ...(input.name ? { name: input.name } : {}) };
+    const list = this.read();
+    const draft: MailProposal = {
+      id: `wp_${this.now().toString(36)}_${randomBytes(3).toString('hex')}`,
+      agentId: input.agentId, mailbox: 'whatsapp', to: input.contact, subject: '', body: input.text.slice(0, WHATSAPP_TEXT_MAX),
+      createdAt: this.now(), state: 'waiting', channel: 'whatsapp', contact,
+      ...(input.why ? { why: input.why } : {}),
+      ...(input.lastInboundAt !== null ? { lastInboundAt: input.lastInboundAt } : {})
+    };
+    const next = fileProposal(list, draft);
+    const replaced = list.find((x) => x.state === 'waiting' && !next.some((y) => y.id === x.id));
+    const proposal: MailProposal = replaced ? { ...draft, replaces: replaced.id } : draft;
+    this.write(next.map((x) => (x.id === draft.id ? proposal : x)));
+    this.deps.toast(`${this.deps.agentName(input.agentId)} has a WhatsApp reply for you in ASK ME.`);
+    return proposal;
+  }
+
+  /**
+   * The owner chose Send or Copy to WhatsApp on a waiting card. The text as
+   * the owner left it is kept; Send moves to sending (the app then sends it
+   * through Bird), Copy to handed (the app copies it and opens the chat; it is
+   * sent when the owner's reply shows up).
+   */
+  takeWhatsApp(id: string, how: 'send' | 'copy', rawBody: unknown): { ok: true; proposal: MailProposal } | { ok: false; error: string } {
+    const list = this.read();
+    const p = list.find((x) => x.id === id);
+    if (!p || !isWhatsApp(p)) return { ok: false, error: 'not found' };
+    if (p.state !== 'waiting') return { ok: false, error: 'already decided' };
+    if (typeof rawBody === 'string' && !rawBody.trim()) return { ok: false, error: 'text needed' };
+    const body = typeof rawBody === 'string' ? rawBody.slice(0, WHATSAPP_TEXT_MAX) : (p.approved?.body ?? p.body);
+    const next: MailProposal = { ...p, state: how === 'send' ? 'sending' : 'handed', decidedAt: this.now(), approved: { subject: '', body } };
+    delete next.sendError;
+    delete next.sendErrorKind;
+    this.write(list.map((x) => (x.id === id ? next : x)));
+    if (this.get(id)?.state !== next.state) return { ok: false, error: 'not recorded' };
+    return { ok: true, proposal: next };
+  }
+
+  /** Bird took the reply: it is sent from the office. The member hears, and learns the owner's edits. */
+  whatsappSent(id: string, messageId: string): void {
+    const p = this.get(id);
+    if (!p || !isWhatsApp(p) || p.state !== 'sending') return;
+    this.write(this.read().map((x) => (x.id === id ? { ...x, state: 'sent' as const, sentAt: this.now(), messageId, sentVia: 'office' as const } : x)));
+    this.toldSent(p, 'sent-office');
+  }
+
+  /** Bird did not take it: back on the card with why and its kind (a balance
+   *  refusal offers Add funds in Bird), the owner's text kept. */
+  whatsappSendFailed(id: string, words: string, kind?: BirdErrorKind): void {
+    this.write(this.read().map((x) => {
+      if (x.id !== id || x.state !== 'sending') return x;
+      const next: MailProposal = { ...x, state: 'waiting' as const, sendError: words.slice(0, 300) };
+      if (kind) next.sendErrorKind = kind; else delete next.sendErrorKind;
+      return next;
+    }));
+  }
+
+  /**
+   * The owner wrote to a contact from the phone (an echo Bird reported at
+   * `at`). A copied reply is now sent; a card still waiting is closed, since
+   * the owner answered without it. Returns how many cards it closed.
+   */
+  whatsappEcho(contact: string, at: number): number {
+    const list = this.read();
+    const hit = list.filter((p) => isWhatsApp(p) && p.to === contact && (p.state === 'handed' || p.state === 'waiting') && at >= p.createdAt);
+    if (!hit.length) return 0;
+    const ids = new Set(hit.map((p) => p.id));
+    this.write(list.map((p) => (ids.has(p.id) ? { ...p, state: 'sent' as const, sentAt: at, sentVia: 'phone' as const, ...(p.state === 'waiting' ? { decidedAt: at } : {}) } : p)));
+    for (const p of hit) {
+      if (p.state === 'handed') this.toldSent(p, 'sent-phone');
+      else {
+        try { this.deps.send({ to: p.agentId, from: 'whatsapp', ...whatsappMessage(p, 'answered-phone') }); } catch (e) { console.error('[whatsapp] answered message:', e); }
+        try { this.deps.onDecision?.(p.agentId, 'cancelled'); } catch { /* best-effort */ }
+      }
+    }
+    return hit.length;
+  }
+
+  /** WhatsApp was removed (every member) or one member lost it: their open
+   *  suggestions are withdrawn and each hears once. */
+  cancelWhatsApp(reason: string, agentId?: string): number {
+    const list = this.read();
+    // A reply being sent finishes as sent or back on the card; only waiting ones go.
+    const open = list.filter((p) => isWhatsApp(p) && p.state === 'waiting' && (!agentId || p.agentId === agentId));
+    if (!open.length) return 0;
+    const ids = new Set(open.map((p) => p.id));
+    this.write(list.map((p) => (ids.has(p.id) ? { ...p, state: 'cancelled' as const, decidedAt: this.now(), cancelReason: reason } : p)));
+    for (const agentId of new Set(open.map((p) => p.agentId))) {
+      const mine = open.filter((p) => p.agentId === agentId);
+      try { this.deps.send({ to: agentId, from: 'whatsapp', act: 'inform', subject: mine.length === 1 ? 'WhatsApp reply withdrawn' : `${mine.length} WhatsApp replies withdrawn`, body: `Not sent, and not to be sent another way: ${reason}\n${mine.map((p) => `${whatsappWho(p.contact)} (${p.id})`).join('\n')}` }); } catch (e) { console.error('[whatsapp] cancel message:', e); }
+    }
+    return open.length;
+  }
+
+  private toldSent(p: MailProposal, outcome: 'sent-office' | 'sent-phone'): void {
+    const edits = describeEdits({ subject: '', body: p.body }, { subject: '', body: p.approved?.body ?? p.body });
+    try { this.deps.send({ to: p.agentId, from: 'whatsapp', ...whatsappMessage(p, outcome, edits) }); } catch (e) { console.error('[whatsapp] sent message:', e); }
+    try { this.deps.onDecision?.(p.agentId, edits ? 'approve-edited' : 'approve'); } catch { /* best-effort */ }
+    const line = whatsappMemoryLine(p, 'sent', edits, '', this.today());
+    if (line) { try { this.deps.remember(p.agentId, line, `you sent WhatsApp suggestion ${p.id}, ${this.today()}`); } catch { /* the send stands */ } }
+  }
+
+  /** Ask for changes or Not now on a WhatsApp card. */
+  private decideWhatsApp(p: MailProposal, decision: 'changes' | 'decline', rawBody: unknown, rawNote: unknown): { ok: true } | { ok: false; error: string } {
+    const note = typeof rawNote === 'string' ? rawNote.trim().slice(0, NOTE_MAX) : '';
+    if (decision === 'changes' && !note) return { ok: false, error: 'note needed' };
+    const edited = decision === 'changes' && typeof rawBody === 'string' && rawBody !== p.body ? rawBody.slice(0, WHATSAPP_TEXT_MAX) : undefined;
+    const edits = edited !== undefined && edited.trim() ? describeEdits({ subject: '', body: p.body }, { subject: '', body: edited }) : '';
+    const list = this.read();
+    this.write(list.map((x) => (x.id === p.id ? { ...x, state: decision === 'changes' ? 'changes' as const : 'declined' as const, decidedAt: this.now(), ...(note ? { note } : {}) } : x)));
+    try { this.deps.send({ to: p.agentId, from: 'whatsapp', ...whatsappMessage(p, decision, edits, note, edited) }); } catch (e) { console.error('[whatsapp] decision message:', e); }
+    try { this.deps.onDecision?.(p.agentId, decision); } catch { /* best-effort */ }
+    const line = whatsappMemoryLine(p, decision, edits, note, this.today());
+    if (line) { try { this.deps.remember(p.agentId, line, `you decided WhatsApp suggestion ${p.id} on Needs you, ${this.today()}`); } catch { /* the decision stands */ } }
     return { ok: true };
   }
 

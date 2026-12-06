@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { PixelButton } from './PixelButton';
 import { Disclosure, Toggle } from './triggers/ui';
 import { Field, Panel, hint } from './fieldText';
+import { Step } from './SetupStep';
 import {
   appPasswordSteps, GOOGLE_APP_PASSWORDS_URL, GOOGLE_TWO_STEP_URL, IMAPS_PORT, PROVIDER_ORDER, PROVIDER_PRESETS, SMTPS_PORT, SUBMISSION_PORT,
   googleStepUrl, guessServers, isGoogleProvider, providerForAddress, type MailProvider, type MailServer, type MailboxRecord
@@ -241,22 +242,6 @@ function AppPasswordSteps({ provider, pages }: { provider: MailProvider; pages: 
         );
       })}
     </ol>
-  );
-}
-
-function Step({ n, title, line, children }: { n: number; title: string; line: string; children?: React.ReactNode }) {
-  return (
-    <li style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', background: 'var(--cth-card)', borderRadius: 'var(--cth-r-lg)' }}>
-      <span aria-hidden style={{
-        flexShrink: 0, width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center',
-        background: 'var(--cth-indigo)', color: 'var(--cth-on-indigo)', fontSize: 12, fontWeight: 700
-      }}>{n}</span>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, lineHeight: '18px' }}><span className="cth-sr-only">{n}. </span>{title}</div>
-        <div style={{ ...hint, marginTop: 2, marginBottom: children ? 8 : 0 }}>{line}</div>
-        {children}
-      </div>
-    </li>
   );
 }
 

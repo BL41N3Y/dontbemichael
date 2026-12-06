@@ -30,6 +30,13 @@ test('passwords and keys stay private whatever is stored', () => {
   assert.equal(dc.dataClassSettings({ names: 'maybe' }).names, 'private');
 });
 
+test('a Bird key is a secret, a word with underscores is not', () => {
+  // Value: protects=a pasted WhatsApp key never reaches the internet; fails_when=the Bird key shape is dropped from SECRETS; why_new=specialist review P3 2026-12-06; seam=none
+  const key = ['bk', 'us1', 'MadeUpKeyNotReal0000'].join('_');
+  assert.deepEqual(dc.patternHits(`use ${key} please`).map((h) => h.classId), ['secrets']);
+  assert.equal(dc.patternHits('a book_us1_draft note').some((h) => h.classId === 'secrets'), false);
+});
+
 test('only choices that differ from a default are saved', () => {
   // Value: protects=a later default change reaches offices that never touched it; fails_when=defaults are copied into config; why_new=new feature; seam=none
   assert.deepEqual(dc.cleanDataClassOverrides({ places: 'allowed', names: 'allowed', secrets: 'allowed' }), { names: 'allowed' });
