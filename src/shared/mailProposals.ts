@@ -11,7 +11,7 @@
  */
 import type { SendingMode } from './mailboxes';
 import { unfoundedWhen, unfoundedWhenLine } from './standingFacts';
-import { maskPhone, type BirdErrorKind } from './whatsapp';
+import { maskPhone, quotedName, type BirdErrorKind } from './whatsapp';
 
 /** `messageId`: the referenced email's own Message-ID, kept when a forward or
  *  attachment is proposed, so the send still finds it once it is archived. */
@@ -140,7 +140,7 @@ export type WhatsAppDecision = 'send' | 'copy' | 'changes' | 'decline';
 /** The chat as the member and the owner read it: the name and the last 4 digits. */
 export function whatsappWho(c: ProposalContact | undefined): string {
   const masked = maskPhone(c?.key);
-  return c?.name ? `${c.name} (${masked})` : masked || 'a WhatsApp chat';
+  return c?.name ? `${quotedName(c.name)} (${masked})` : masked || 'a WhatsApp chat';
 }
 
 /** The message the member gets about a WhatsApp suggestion. Fixed subjects:

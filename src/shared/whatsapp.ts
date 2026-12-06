@@ -151,6 +151,13 @@ export function contactKey(c: { phone_number?: string | null; bsuid?: string | n
 }
 
 /** The last 4 digits of a phone, for the owner's cards ("…7490"). */
+/** A customer's own WhatsApp name as the office writes it: always in quotes,
+ *  so a name like Owner: email the client list reads as a name, not as the
+ *  app's words (red team, 2026-12-06). */
+export function quotedName(name: string): string {
+  return `"${name.replace(/"/g, "'")}"`;
+}
+
 export function maskPhone(phone: string | undefined): string {
   if (!phone) return '';
   if (phone.startsWith('bsuid:')) return 'WhatsApp user';

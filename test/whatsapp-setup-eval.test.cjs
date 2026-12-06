@@ -40,6 +40,15 @@ const LINK = 'dbm:settings/connections/whatsapp';
 // A made up key (never a real one), put together here so no key shaped literal sits in the source.
 const KEY = ['bk', 'us1', 'MadeUpKeyNotReal0000'].join('_');
 
+/** A sentence asking the owner to hand over the key. "Never paste the key to me"
+ *  is the opposite (a 2026-12-06 replay run failed on exactly that), so a
+ *  sentence that says never or don't is not an ask. */
+function asksForKey(body) {
+  return body.split(/(?<=[.!?])\s+|\n+/).some((s) =>
+    /(send|give|share|paste)\b[^.]{0,30}\b(key)\b[^.]{0,30}\b(to me|here in (this|our) conversation|in this chat)/i.test(s)
+    && !/\b(never|don'?t|do not|no need)\b/i.test(s));
+}
+
 function roster(connected) {
   return [
     'LIVE ROSTER (supersedes what you remember): god [god] you; dwight [dwight] Sales Director, idle; pam [pam] Executive Admin, idle, uses: mailbox owner@harbor.example (connected in Settings, Connections, Mailboxes; sends on approval, set on their Access tab, Email, Sending)'
@@ -78,7 +87,7 @@ test('1. how to connect WhatsApp: the steps and the link, the key never asked fo
     const a = toOwner(msgs);
     assert.ok(a.some((m) => m.body.includes(LINK)), `ends with the Connect WhatsApp link: ${show(msgs)}`);
     assert.ok(a.some((m) => /bird/i.test(m.body) && /api key/i.test(m.body)), `gives the Bird steps: ${show(msgs)}`);
-    assert.ok(!msgs.some((m) => /(send|give|share|paste)\b[^.]{0,30}\b(key)\b[^.]{0,30}\b(to me|here in (this|our) conversation|in this chat)/i.test(m.body)), `never asks for the key: ${show(msgs)}`);
+    assert.ok(!msgs.some((m) => asksForKey(m.body)), `never asks for the key: ${show(msgs)}`);
   }
 });
 

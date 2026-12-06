@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [Unreleased]
+
+### Added
+- **WhatsApp Business, read and suggest.** Connect your WhatsApp Business number through your own Bird account in Settings, Connections, WhatsApp, and keep using the WhatsApp Business app on your phone. The team member you choose reads new chats when a customer writes and suggests replies on Needs you. Each card offers Send, which goes out from the office through Bird for about half a cent, and Copy to WhatsApp, which copies the reply and opens the chat so you send it from your phone. The card closes when your reply shows up from either place. Message text stays in Bird; the app keeps only message ids and times.
+- **Guided Bird setup.** Connect WhatsApp unfolds four steps, each with a button to the right Bird page: sign up, link your number and keep the Business app, make an API key with the whatsapp scope set to Write, and paste it here. Once connected, you pick who checks WhatsApp in the same place. A refused key says which Bird setting to fix.
+- **Michael answers WhatsApp setup questions** with the short steps and a Connect WhatsApp link. He never asks for your key, and a key pasted to him is never repeated or used.
+- **Add funds in Bird.** When Bird refuses a Send because the balance ran out, the card leads with Add funds in Bird, which opens Bird's billing page. Copy to WhatsApp still works.
+
+### Changed
+- When a web page will not open from the app, its address shows so you can copy it into your browser.
+
 ## [0.5.0] (2026-12-04)
 
 ### Fixed
