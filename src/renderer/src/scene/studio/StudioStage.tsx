@@ -658,10 +658,11 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
           const posts = items.map((i) => i.channel);
           const owner = posts[0].owner;
           const broken = posts.some((p) => p.broken);
-          const w = broken ? 170 : 104;
+          // Each tag is as wide as its words (owner, 2026-12-06), centered on its
+          // spot; a coral one sits 16 px right, toward the open floor.
           return (
-            <ChannelTag key={posts[0].id} style={{ position: 'absolute', left: ox + x * k - (broken ? w / 2 - 16 : w / 2), top: oy + (y + 20) * k, minWidth: w, width: 'max-content', maxWidth: 230, ...dimStyle(dimmed(owner ? [owner.id] : []) || (!!owner && !!closing?.out.has(owner.id))) }}
-              width={w} posts={posts} acc={owner ? families[departmentOf(owner)].acc : T.req} />
+            <ChannelTag key={posts[0].id} style={{ position: 'absolute', left: ox + x * k, top: oy + (y + 20) * k, transform: `translateX(${broken ? 'calc(-50% + 16px)' : '-50%'})`, width: 'max-content', maxWidth: 230, ...dimStyle(dimmed(owner ? [owner.id] : []) || (!!owner && !!closing?.out.has(owner.id))) }}
+              posts={posts} acc={owner ? families[departmentOf(owner)].acc : T.req} />
           );
         })}
 
@@ -990,8 +991,8 @@ function ChannelIcon({ kind }: { kind: 'mail' | 'chat' }) {
 /** One tag per spot: a line per channel with its icon, then who watches them.
  *  A channel that stopped working turns the tag coral and says which, with Fix
  *  at that channel's place in Settings (Connections when both stopped). */
-function ChannelTag({ style, width, posts, acc }: {
-  style: CSSProperties; width: number; posts: ChannelPost[]; acc: string;
+function ChannelTag({ style, posts, acc }: {
+  style: CSSProperties; posts: ChannelPost[]; acc: string;
 }) {
   const { t, i18n } = useTranslation();
   const owner = posts[0].owner?.name ?? t('studio.noOwner');
@@ -1005,7 +1006,7 @@ function ChannelTag({ style, width, posts, acc }: {
   const name = <span style={{ fontSize: 10, lineHeight: '12px', color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{owner}</span>;
   return (
     <div role="group" aria-label={t('studio.channelTag', { channels: list, name: owner })} title={posts.map((p) => p.title).join(', ')} style={{
-      width, ...style, padding: broken ? '5px 9px 6px' : '4px 8px', borderRadius: 10,
+      ...style, padding: broken ? '5px 9px 6px' : '4px 8px', borderRadius: 10,
       background: broken ? 'var(--cth-coral-soft)' : 'var(--cth-card)',
       boxShadow: `inset 0 0 0 1px ${broken ? 'color-mix(in srgb, var(--cth-coral-base) 35%, transparent)' : 'var(--cth-line)'}, var(--cth-shadow-md)`,
       borderTop: `2.5px solid ${broken ? 'var(--cth-coral-base)' : acc}`,

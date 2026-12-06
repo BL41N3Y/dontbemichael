@@ -1042,7 +1042,9 @@ The hub card: 212 px wide (so the five board labels never touch), `r-2xl`, `shad
 
 Under each channel spot on the stage (§8.7), one tag per spot (owner, 2026-12-06,
 `docs/designs/floor-channel-posts.md`). `card`, `line` border, `r-lg`, `shadow-md`, a
-2.5 px top rule in the holder's department `acc`. One line per channel: a 10 px icon in
+2.5 px top rule in the holder's department `acc`. As wide as its words, up to 230 px, no
+minimum (owner, 2026-12-06: fixed widths left empty space), centered on its spot; a
+broken one sits 16 px right of center. One line per channel: a 10 px icon in
 `ink-2` (an envelope for a mailbox, a speech bubble for WhatsApp), then the mailbox's
 local part in mono 11 px 600 or "WhatsApp" in the UI face 11 px 600. A one channel spot
 puts the holder's name on the same line; a spot with more puts it once under the lines.
