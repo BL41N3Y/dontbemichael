@@ -1366,6 +1366,7 @@ const whatsappAdmin: WhatsAppAdminDeps = {
   deleteSecret: (ref) => integrations.deleteSecret(ref),
   client: (key, region) => new BirdClient({ key, region }),
   forget: () => { if (whatsappSeen.ready()) whatsappSeen.forget(); },
+  restartReading: () => { if (whatsappSeen.ready()) whatsappSeen.setCursor(null); },
   cancelSuggestions: (reason, agentId) => { mailApprovals.cancelWhatsApp(reason, agentId); },
   newId: () => `wa_${randomBytes(4).toString('hex')}`
 };

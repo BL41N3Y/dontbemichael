@@ -277,6 +277,43 @@ test('a refused key marks the account once and waits long; a good answer clears 
   assert.deepEqual(out.status, ['needs-attention', 'connected']);
 });
 
+test('a cursor Bird no longer knows is dropped, and the next check reads again from setup', async () => {
+  // Value: protects=polling never stops for good on a stale cursor; fails_when=bad-request or not-found on the cursor only backs off; why_new=specialist review P2 2026-12-06; seam=a fake fetch; no_claim=Bird's real answer to an expired cursor
+  const seen = fakeSeen();
+  seen.setCursor('old');
+  const { svc, f, out } = service({ seen, answers: [
+    json(400, { error: { message: 'invalid cursor' } }),
+    json(200, { data: [msg('m1', 'inbound', DANA, 1000)], refresh_cursor: 'r1' })
+  ] });
+  assert.equal(await svc.tick(), POLL_MS);
+  assert.equal(seen.cursor(), null);
+  await svc.tick();
+  assert.doesNotMatch(String(f.calls[1].url), /ending_before/);
+  assert.equal(seen.cursor(), 'r1');
+  assert.equal(out.nudges.length, 1);
+});
+
+test('the business number is learned again from messages already seen', async () => {
+  // Value: protects=after a new key, Send gets its number back without a new message; fails_when=learning runs only on unseen rows; why_new=DeepSeek review 2026-12-06; seam=a fake fetch
+  const seen = fakeSeen();
+  const page = () => json(200, { data: [msg('m1', 'inbound', DANA, 1000)], refresh_cursor: 'r1' });
+  const { svc, out, acct } = service({ seen, answers: [page(), page()] });
+  await svc.tick();
+  assert.equal(out.numbers.length, 1);
+  acct.businessNumber = undefined;
+  seen.setCursor(null);
+  await svc.tick();
+  assert.equal(out.numbers.length, 2);
+  assert.equal(out.nudges.length, 1, 'no second nudge for a seen message');
+});
+
+test('a refusal without a cursor still backs off and keeps nothing to clear', async () => {
+  // Value: protects=a bad request on the first read does not loop at full speed; fails_when=the reset fires with no cursor; why_new=specialist review P2 2026-12-06; seam=a fake fetch
+  const { svc, seen } = service({ answers: [json(400, { error: {} })] });
+  assert.equal(await svc.tick(), POLL_MS * 2);
+  assert.equal(seen.cursor(), null);
+});
+
 test('network failures back off, up to five minutes, and rate limits are honored', async () => {
   const answers = [];
   for (let i = 0; i < 8; i++) answers.push(json(503, {}));

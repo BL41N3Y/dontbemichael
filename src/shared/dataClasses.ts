@@ -157,6 +157,7 @@ const SECRETS: RegExp[] = [
   /\bgh[pousr]_[A-Za-z0-9]{20,}/,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/,
   /\bAIza[0-9A-Za-z_-]{30,}/,
+  /\bb[km]_[a-z]+[0-9]+_[A-Za-z0-9]{8,}/,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /\b(?:password|passwd|pwd|api[_ -]?key|secret|token)\s*[:=]\s*\S{6,}/i
 ];

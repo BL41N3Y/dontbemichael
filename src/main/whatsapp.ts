@@ -397,6 +397,7 @@ export class WhatsAppService {
     if (!account || !client || !this.deps.seen.ready()) return POLL_MS;
     const messages: BirdMessage[] = [];
     let cursor = this.deps.seen.cursor();
+    const fromCursor = !!cursor;
     try {
       if (!cursor) {
         // Nothing seen yet: everything since WhatsApp was set up, newest first.
@@ -422,6 +423,13 @@ export class WhatsAppService {
         return AUTH_RETRY_MS;
       }
       if (e instanceof BirdError && e.kind === 'rate' && e.retryAfterMs) return e.retryAfterMs;
+      // A cursor Bird no longer knows (kept past its 30 days, or from another
+      // workspace) would fail every check for good: read again from setup.
+      if (fromCursor && e instanceof BirdError && (e.kind === 'bad-request' || e.kind === 'not-found') && this.deps.account()?.id === account.id) {
+        this.deps.seen.setCursor(null);
+        try { this.deps.log?.(`[whatsapp] Bird refused the saved cursor (${e.kind}); reading again from setup`); } catch { /* keep polling */ }
+        return POLL_MS;
+      }
       try { this.deps.log?.(`[whatsapp] Bird: ${e instanceof BirdError ? e.kind : 'error'} ${(e as Error)?.message ?? ''}`.slice(0, 300)); } catch { /* keep polling */ }
       return this.backoff();
     }
@@ -442,14 +450,16 @@ export class WhatsAppService {
     const ordered = [...byId.values()].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     const rows = ordered.map(rowFor).filter((r): r is SeenRow => !!r);
     const added = this.deps.seen.record(rows);
-    if (!added.length) return;
-    const fresh = new Map(added.map((r) => [r.id, r]));
+    // Learned from any message, seen or not: a new key drops the number and
+    // reads again from setup, where every message may already be seen.
     if (!account.businessNumber) {
       for (const m of ordered) {
         const own = m.direction === 'inbound' ? m.to?.phone_number : m.from?.phone_number;
         if (typeof own === 'string' && /^\+[1-9]\d{6,14}$/.test(own)) { this.deps.learnNumber(own); break; }
       }
     }
+    if (!added.length) return;
+    const fresh = new Map(added.map((r) => [r.id, r]));
     const waiting = new Map<string, { contact: string; name: string | null; count: number }>();
     for (const m of ordered) {
       const row = fresh.get(m.id);
@@ -695,6 +705,10 @@ export interface WhatsAppAdminDeps {
   client: (key: string, region: string) => BirdClient;
   /** Drops what the office has seen (a removed account starts fresh). */
   forget: () => void;
+  /** Clears the poll cursor so the next check reads again from setup; the
+   *  seen rows keep it from nudging twice. Used when a new key is saved, which
+   *  may be another Bird workspace whose cursor means nothing here. */
+  restartReading?: () => void;
   /** Withdraws open suggestion cards, all or one member's. */
   cancelSuggestions: (reason: string, agentId?: string) => void;
   newId: () => string;
@@ -719,11 +733,14 @@ export async function saveWhatsAppKey(deps: WhatsAppAdminDeps, rawKey: unknown):
   const now = (deps.now ?? Date.now)();
   const cur = deps.getConfig().whatsapp;
   const account: WhatsAppAccount = cur
-    ? { ...cur, region, status: 'connected', statusReason: undefined, updatedAt: now }
+    // A new key may be another Bird workspace: its number is learned again
+    // from what it reads, so office Send never uses the old one.
+    ? { ...cur, region, businessNumber: undefined, status: 'connected', statusReason: undefined, updatedAt: now }
     : { id: deps.newId(), provider: 'bird', region, status: 'connected', createdAt: now, updatedAt: now };
   const saved = deps.setSecret(secretRefForWhatsApp(account.id), key);
   if (!saved.ok) return { ok: false, reason: 'The key could not be stored safely on this computer, so nothing was saved.' };
   deps.saveConfig({ whatsapp: account });
+  if (cur) try { deps.restartReading?.(); } catch (e) { console.error('[whatsapp] restart reading:', e); }
   return { ok: true, account };
 }
 

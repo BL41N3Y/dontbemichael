@@ -111,3 +111,22 @@ test('a refused key names the Bird setting', async () => {
   assert.equal(refused.reason, 'Bird refused this key. Make it in the Bird workspace that has your WhatsApp number, under Platform tools, Developer tools, API keys, with the whatsapp scope set to Write.');
   assert.equal((await saveWhatsAppKey(deps(), 'bm_eu1_abcdef')).ok, true, 'bm_ keys are still accepted');
 });
+
+test('a new key reads again from setup; the first key has nothing to restart', async () => {
+  // Value: protects=a key from another workspace does not reuse the old cursor; fails_when=saveWhatsAppKey keeps the cursor on a key change; why_new=specialist review P2 2026-12-06; seam=fake deps
+  let cfg = {};
+  let restarts = 0;
+  const deps = {
+    getConfig: () => cfg, saveConfig: (patch) => { cfg = { ...cfg, ...patch }; }, setSecret: () => ({ ok: true }), deleteSecret: () => true,
+    client: () => ({ listMessages: async () => ({ data: [] }) }),
+    forget: () => {}, cancelSuggestions: () => {}, newId: () => 'id1', restartReading: () => { restarts++; }
+  };
+  assert.equal((await saveWhatsAppKey(deps, 'bk_us1_abcdef')).ok, true);
+  assert.equal(restarts, 0);
+  cfg = { whatsapp: { ...cfg.whatsapp, businessNumber: '+15550001111' } };
+  const second = await saveWhatsAppKey(deps, 'bk_eu1_ghijkl');
+  assert.equal(second.ok, true);
+  assert.equal(restarts, 1);
+  assert.equal(second.account.id, 'id1', 'the account and its holder stay');
+  assert.equal(second.account.businessNumber, undefined, 'the old number is learned again, never reused');
+});
