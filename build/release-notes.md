@@ -1,3 +1,3 @@
-- **WhatsApp Business, read and suggest.** Connect your number through your own Bird account in Settings.
-- A team member reads new chats and suggests replies on Needs you.
-- Send from the office, or Copy to WhatsApp and send from your phone.
+- **Business dictionary.** The team proposes your business words and rules.
+- You approve each one on Needs you; the team works from your copy.
+- The office floor shows who checks each channel, WhatsApp included.

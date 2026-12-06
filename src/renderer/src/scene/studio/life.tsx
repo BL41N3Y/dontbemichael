@@ -7,8 +7,10 @@
  *   a check, an escalation), lighting the wire as it goes and landing with a ping.
  * - A scheduled run (a message from the scheduler) rings the clock on Michael's
  *   wall and travels down the wire to whoever runs the job, with its name.
- * - A mail tool call raises that person's mailbox flag and carries an envelope
- *   along the mail wire: in for a search or read, out for a draft or send.
+ * - A mail tool call raises the flag on that person's mailbox and carries an
+ *   envelope along its wire (in for a read, out for a draft or send); a
+ *   WhatsApp one lights their phone stand and carries a speech bubble (in for a
+ *   read, out for a suggested reply or a chat marked handled).
  * - Any other tool call pops a small glyph over the desk (web, terminal, file,
  *   search, books).
  * - A task that reaches Done bursts a check over its owner's pod.
@@ -32,8 +34,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Agent } from '@/store/store';
 import { MAIL_TOOL_OPS } from '@shared/mailboxes';
+import { WHATSAPP_TOOL_OPS } from '@shared/whatsapp';
 import { P, curvePts, dpath, hopPts, type Pt } from './iso';
-import { EXIT, HUB, HUB_TOP, POST_GY, postGx, type PodPlan } from './layout';
+import { EXIT, HUB, HUB_TOP, POST_GY, type PodPlan } from './layout';
 import { deskSpots } from './StudioArt';
 import type { SceneTokens } from './theme';
 
@@ -42,7 +45,7 @@ export const FLIGHT_MS = 2200;
 
 export type SeatMap = Map<string, { pod: PodPlan<Agent>; index: number }>;
 
-type FlightKind = 'request' | 'question' | 'propose' | 'inform' | 'done' | 'refuse' | 'you' | 'clock' | 'mail' | 'owner' | 'note-plane';
+type FlightKind = 'request' | 'question' | 'propose' | 'inform' | 'done' | 'refuse' | 'you' | 'clock' | 'mail' | 'chat' | 'owner' | 'note-plane';
 interface Flight { key: string; d: string; start: Pt; end: Pt; kind: FlightKind; color?: string; ping: boolean }
 interface Pop { key: string; at: Pt; glyph: Glyph; color: string }
 interface Burst { key: string; at: Pt }
@@ -56,8 +59,8 @@ export interface LifeInput {
   godId: string;
   paused: boolean;
   T: SceneTokens;
-  /** Each mailbox id in post order, with the agent who watches it. */
-  posts: { id: string; ownerId?: string }[];
+  /** Each channel at the front edge, where it stands (grid x) and who watches it. */
+  posts: { id: string; kind: 'mail' | 'chat'; ownerId?: string; gx: number }[];
   /** Accent color of an agent's department, for their envelopes and pops. */
   accentOf: (agentId: string) => string;
   /** Done task ids with their owner, from the task ledger poll. */
@@ -240,28 +243,31 @@ export function useStudioLife({ seatOf, godId, paused, T, posts, accentOf, done,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Tool calls: mail moves an envelope on the mail wire; anything else pops a glyph.
+  // Tool calls: mail or WhatsApp moves an envelope on its post's wire; anything else pops a glyph.
   useEffect(() => {
     const onHook = (e: { agentId?: string; event: string; tool?: string; blocked?: boolean }) => {
       if (e.blocked) return;
       if (live.current.paused || e.event !== 'PreToolUse' || !e.agentId || !e.tool) return;
       const agentId = e.agentId;
       const mail = /^mcp__md-mail__([a-z_]+)$/.exec(e.tool);
-      if (mail) {
-        const op = MAIL_TOOL_OPS[mail[1]];
+      const chat = /^mcp__md-whatsapp__([a-z_]+)$/.exec(e.tool);
+      if (mail || chat) {
+        // Reading moves it in; a suggested reply or a chat marked handled, out.
+        const op = mail ? MAIL_TOOL_OPS[mail[1]] : WHATSAPP_TOOL_OPS[chat![1]];
         if (!op || op === 'list') return;
+        const kind = mail ? 'mail' : 'chat';
         const { posts: ps, seatOf: s } = live.current;
-        const i = ps.findIndex((p) => p.ownerId === agentId);
+        const i = ps.findIndex((p) => p.kind === kind && p.ownerId === agentId);
         const seat = s.get(agentId);
         if (i < 0 || !seat) return;
         const dir: 'in' | 'out' = op === 'read' ? 'in' : 'out';
-        const post: Pt = [postGx(i, ps.length), POST_GY - 0.3];
+        const post: Pt = [ps[i].gx, POST_GY - 0.3];
         const ptsIn = curvePts(post, seat.pod.grid, 0.3, 12);
         const path = dir === 'in' ? ptsIn : [...ptsIn].reverse();
         const id = ps[i].id;
         setPostActive((prev) => ({ ...prev, [id]: dir }));
         later(3200, () => setPostActive((prev) => { const n = { ...prev }; delete n[id]; return n; }));
-        launch([{ key: `e${seqRef.current++}`, d: dpath(path), start: path[0], end: path[path.length - 1], kind: 'mail', color: live.current.accentOf(agentId), ping: true }]);
+        launch([{ key: `e${seqRef.current++}`, d: dpath(path), start: path[0], end: path[path.length - 1], kind, color: live.current.accentOf(agentId), ping: true }]);
         return;
       }
       const glyph = toolGlyph(e.tool);
@@ -385,7 +391,7 @@ function colorOf(kind: FlightKind, T: SceneTokens, own?: string): string {
     case 'clock': return T.amber;
     case 'inform': return '#9C98B8';
     case 'refuse': return '#4A4660';
-    case 'mail': case 'note-plane': return own ?? T.req;
+    case 'mail': case 'chat': case 'note-plane': return own ?? T.req;
     case 'owner': return T.indigo;
     default: return T.req;
   }
@@ -451,6 +457,9 @@ function TokenHead({ kind, color, T }: { kind: FlightKind; color: string; T: Sce
           <circle r={9} fill={color} />
           <path d="M-4,0 l3,2.8 l5.2,-5" fill="none" stroke="#fff" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
         </>
+      ) : kind === 'chat' ? (
+        // A chat line from WhatsApp: a speech bubble, so it never reads as mail.
+        <path d="M-10,-7 H10 V5 H-3 L-8,9 V5 H-10 Z" fill={T.tokBg} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
       ) : kind === 'clock' ? (
         <>
           <circle r={9} fill={color} />

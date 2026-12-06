@@ -11,6 +11,7 @@ import { openQuestions, parseTasks, type HiveTask } from '../components/hiveTask
 import { openReportIndexes } from '@shared/askMeRouting';
 import { silentCards, type SilentEpisode } from '@shared/silentEngine';
 import { foundationAsk, isSettled, isSnoozed, type FoundationsView } from '@shared/foundations';
+import type { OntologyView } from '@shared/ontology';
 import { updateCardShown, updateNeed, type UpdateNeed } from '@shared/updateState';
 import { cliUpdateToastVisible, type CliUpdateStatus } from '@shared/cliUpdate';
 import type { DegradedNotice } from '@shared/degradedNotices';
@@ -93,6 +94,9 @@ export interface NeedsYouFeed {
   /** Company foundations as the foundation cards read them (answers, drafts,
    *  Not now); null until read or from an older main. */
   foundations: FoundationsView | null;
+  /** The business dictionary as its cards and Settings list read it
+   *  (office-ontology.md); null until read or from an older main. */
+  ontology: OntologyView | null;
 }
 
 /** The installed Claude Code version the owner said Later to, kept in the
@@ -102,7 +106,7 @@ const CLI_LATER_KEY = 'cth.cliUpdateLaterFor';
 function readCliLater(): string | null {
   try { return window.localStorage.getItem(CLI_LATER_KEY); } catch { return null; }
 }
-let feed: NeedsYouFeed = { status: 'unknown', tasks: [], requests: [], researchKept: [], ownerRequests: [], offers: [], proposals: [], githubHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null };
+let feed: NeedsYouFeed = { status: 'unknown', tasks: [], requests: [], researchKept: [], ownerRequests: [], offers: [], proposals: [], githubHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
 // The offers need the team and the packs, which this module does not import;
 // the app hands it the reader at start (App.tsx).
 let offersSource: (() => Promise<WorkStyleOffer[]>) | null = null;
@@ -151,7 +155,7 @@ let taskReads = 0;
 let requestReads = 0;
 let ownerReads = 0;
 
-function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests' | 'researchKept' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'update' | 'updateLater' | 'cliUpdate' | 'cliUpdateLater' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
+function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests' | 'researchKept' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'update' | 'updateLater' | 'cliUpdate' | 'cliUpdateLater' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
   // A poll that brings nothing new changes nothing, so nobody re-renders.
   const changed = (Object.keys(next) as Array<keyof typeof next>).some((k) => JSON.stringify(next[k]) !== JSON.stringify(feed[k]));
   if (!changed) return;
@@ -203,6 +207,24 @@ function readFoundations(force = true): void {
     .catch(() => { /* keep the last value */ });
 }
 
+let ontologyReads = 0;
+let ontologyReadAt = 0;
+/** Like the foundations: main pushes every change (onOntologyChanged), so the
+ *  poll reads it at most once a minute; other callers read at once. */
+function readOntology(force = true): void {
+  if (!force && Date.now() - ontologyReadAt < 60_000) return;
+  ontologyReadAt = Date.now();
+  const mine = ++ontologyReads;
+  void window.cth.ontologyGet?.()
+    .then((v) => { if (mine === ontologyReads) publish({ ontology: v ?? null }); })
+    .catch(() => { /* keep the last value */ });
+}
+
+/** Read the business dictionary again now (its Settings list, on open). */
+export function refreshOntology(): void {
+  readOntology();
+}
+
 function readTasks(): void {
   if (typeof document !== 'undefined' && document.hidden) return;
   const mine = ++taskReads;
@@ -218,6 +240,7 @@ function readTasks(): void {
   readEngine(false);
   readNotices(false);
   readFoundations(false);
+  readOntology(false);
   readKept();
 }
 
@@ -297,6 +320,7 @@ let offStop: (() => void) | null = null;
 let offSilent: (() => void) | null = null;
 let offDegraded: (() => void) | null = null;
 let offFoundations: (() => void) | null = null;
+let offOntology: (() => void) | null = null;
 let offUpdate: (() => void) | null = null;
 let offCaseStudy: (() => void) | null = null;
 let offCli: (() => void) | null = null;
@@ -371,6 +395,7 @@ export function subscribeNeedsYou(listener: () => void): () => void {
     void window.cth.degradedNotices?.().then((list) => publish({ degraded: Array.isArray(list) ? list : [] })).catch(() => { /* keep the last value */ });
     offDegraded = window.cth.onDegradedChanged?.((list) => publish({ degraded: list })) ?? null;
     offFoundations = window.cth.onFoundationsChanged?.(() => readFoundations()) ?? null;
+    offOntology = window.cth.onOntologyChanged?.(() => readOntology()) ?? null;
     // Main may have found the update before this window listened: read the
     // last status once, then follow each push. A push that lands first wins
     // over the read, which may be older.
@@ -404,6 +429,8 @@ export function subscribeNeedsYou(listener: () => void): () => void {
       offDegraded = null;
       offFoundations?.();
       offFoundations = null;
+      offOntology?.();
+      offOntology = null;
       offUpdate?.();
       offUpdate = null;
       offCaseStudy?.();
@@ -444,6 +471,7 @@ export function refreshNeedsYou(): void {
   readOffers();
   readNotices();
   readFoundations();
+  readOntology();
 }
 
 /** Show a local change at once (an answer just saved, a card dismissed); the

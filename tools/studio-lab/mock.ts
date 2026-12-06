@@ -66,7 +66,7 @@ w.cth = new Proxy({
   engineSetupStatus: async () => w.__engine ?? { applies: true, installed: true, signedIn: true, needed: false }
 }, {
   get: (t: Record<string, unknown>, k: string) => (k in t ? t[k]
-    : k.startsWith('on') ? ((cb: unknown) => { ((w.__L ??= {})[k] ??= []).push(cb); return () => {}; })
+    : /^on[A-Z]/.test(k) ? ((cb: unknown) => { ((w.__L ??= {})[k] ??= []).push(cb); return () => {}; })
     : k.endsWith('Sync') ? (() => null)
     : (async () => null))
 });
@@ -98,9 +98,10 @@ export const officeConfig = {
     { id: 'sales', address: 'sales@harborpine.com', status: 'connected' },
     { id: 'billing', address: 'billing@harborpine.com', status: 'needs-attention', statusReason: 'The mail provider rejected the app password' }
   ],
+  whatsapp: { id: 'wa', businessNumber: '+1 555 0142', status: 'connected' },
   agentCapabilities: {
     pam: { email: { enabled: true, mailboxes: ['ceo'], send: false } },
-    kelly: { email: { enabled: true, mailboxes: ['support'], send: true }, connectors: ['HubSpot'] },
+    kelly: { email: { enabled: true, mailboxes: ['support'], send: true }, connectors: ['HubSpot'], whatsapp: { enabled: true } },
     dwight: { email: { enabled: true, mailboxes: ['sales'], send: true } },
     oscar: { email: { enabled: true, mailboxes: ['billing'], send: false } }
   },

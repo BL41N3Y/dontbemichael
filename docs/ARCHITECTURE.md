@@ -55,6 +55,9 @@ src/
     foundations.ts           Company foundations' one writer (docs/designs/office-foundations.md): the record in the
                              private folder, the members' `foundations` route, the owner's card actions, and the copy
                              it publishes into company knowledge
+    ontology.ts              the business dictionary's one writer (docs/designs/office-ontology.md): drafts from the
+                             members' `ontology` route, Michael's card notes (three a day, then a daily list), the
+                             owner's decisions and edits, the approved items, and the read only copy in company knowledge
     config.ts                harness config persistence + home setup; Claude Code's ~/.claude.json (folder trust,
                              the first-run welcome, an approved API key), written to a copy and swapped in;
                              folder trust is keyed as Claude Code looks it up (forward slashes on Windows, claudeProjectKey);
@@ -331,7 +334,10 @@ src/
                              and its privacy check lists (private/held.jsonl, private/checked.jsonl)
     foundations.ts           Company foundations' questions per job, the record's shape, the document, each member's
                              part, and Pulse's count (docs/designs/office-foundations.md); the list questions, their
-                             seen items and shelf lives (docs/designs/foundation-answers-stay-open.md)
+                             seen items and shelf lives (docs/designs/foundation-answers-stay-open.md); each question's
+                             business dictionary term (FOUNDATION_TERMS)
+    ontology.ts              the business dictionary's record shape, the copy agents read, what each agent carries
+                             beside its foundations, and the ontology card's ask (docs/designs/office-ontology.md)
     caseStudy.ts             the case study page (docs/designs/case-study.md): its facts, the draft prompt and its
                              reading, and the one page renderer the preview and the PDF share; every number is a Pulse figure
     jsonReply.ts             reads a hidden model call's JSON answer the forgiving way (issues 676, 677): the hire check
@@ -365,7 +371,11 @@ src/
                              takes main's case study events on any view
     FoundationCard,          a Company foundations question on Needs you (branding/DESIGN.md 7.27a), and a list
                              question's card with its seen items (7.27b); shell/foundationSave.ts runs its Save
+    OntologyCard,            a business dictionary card on Needs you: each candidate with who said it, when and their
+                             words, and Approve, Edit, Merge into and Reject (docs/designs/office-ontology.md)
     KnowledgeDocList,        Settings > Memory & Knowledge: the company knowledge documents, each with Open
+    OntologyList,            Settings > Memory & Knowledge, Business dictionary: the approved terms, relationships and
+                             rules, with the owner's add, edit or rename, merge and retire, and each item's past versions
     GetMichaelReady,         setup's Ready step: the Claude Code and Claude account rows, and Use an API key;
                              EngineSetupCard puts the same rows on Ask me while Michael can't start
     MailProposalCards,       Ask me cards for emails waiting on approval (edit, Approve, Ask for changes, Don't send,

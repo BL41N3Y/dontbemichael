@@ -13,6 +13,7 @@
  * No electron or node imports.
  */
 import { departmentOf, type DepartmentSource } from './officeRoles';
+import { isOntologyDoc } from './ontology';
 
 /** The jobs a section is written for: the office's departments, less the
  *  general team pod. */
@@ -97,6 +98,44 @@ export const FOUNDATION_QUESTIONS = {
   shipping: { text: 'How orders are packed and delivered', short: 'how orders are delivered' }
 } as const satisfies Record<string, FoundationQuestion>;
 export type FoundationId = keyof typeof FOUNDATION_QUESTIONS;
+
+/** The business dictionary term each live question relies on (office-ontology.md,
+ *  F2): the question holds this business's value, the dictionary what the word
+ *  means. A question with no term here has none to define. */
+export const FOUNDATION_TERMS: Partial<Record<FoundationId, string>> = {
+  offer: 'Product or service',
+  customers: 'Ideal customer',
+  sales_process: 'Sales process',
+  market: 'Market',
+  deals: 'Deal',
+  prices: 'Pricing rule',
+  voice: 'Brand voice',
+  brand: 'Brand look',
+  reference_customers: 'Reference customer',
+  competitors: 'Competitor',
+  accounting: 'Accounting method',
+  fiscal_year: 'Financial year',
+  money: 'Money account',
+  owed_where: 'Invoice or bill',
+  results: 'Budget',
+  policies: 'Service policy',
+  hours: 'Opening hours',
+  faq: 'Common customer question',
+  client_work: 'Project',
+  team: 'Role',
+  calendar: 'Booking',
+  hiring: 'Hiring process',
+  tools: 'System',
+  access: 'Access policy',
+  ordering: 'Supplier',
+  stock: 'Stock item',
+  shipping: 'Delivery'
+};
+
+/** A question's dictionary term, or undefined. */
+export function termOf(id: FoundationId): string | undefined {
+  return FOUNDATION_TERMS[id];
+}
 
 /** A question with its optional fields, whatever literal type it has. */
 export function questionOf(id: FoundationId): FoundationQuestion {
@@ -677,7 +716,7 @@ export type FoundationsView = Pick<FoundationsRecord, 'answers' | 'drafts' | 'sn
  *  their own in the store (the Company foundations copy is the app's). */
 export function knowledgeNoticeDue(enabled: boolean | undefined, seen: boolean | undefined, docs: ReadonlyArray<{ tags?: unknown }> | (() => ReadonlyArray<{ tags?: unknown }>)): boolean {
   // The documents are read only when the rest says the notice could be due.
-  return enabled === false && !seen && (typeof docs === 'function' ? docs() : docs).some((d) => !isFoundationsDoc(d));
+  return enabled === false && !seen && (typeof docs === 'function' ? docs() : docs).some((d) => !isFoundationsDoc(d) && !isOntologyDoc(d));
 }
 
 // ---- A file added on a foundation card (docs/designs/foundation-card-upload.md) ----

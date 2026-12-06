@@ -25,6 +25,16 @@ test('the studio lab builds into one self-contained HTML file', { timeout: 120_0
   assert.ok(html.length < 8 * 1024 * 1024, `the lab is ${(html.length / 1048576).toFixed(1)} MB`);
 });
 
+test('the committed docs/demo/studio-lab.html is the built lab: self-contained, a fictional office only', () => {
+  // Value: protects=the shipped demo page loads nothing from the network and holds no real office; fails_when=a rebuild commits a page with external scripts or reference office data; why_new=the build test checks a fresh build, not the committed file; seam=none; no_claim=that the committed page matches the current source
+  const fs = require('node:fs');
+  const html = fs.readFileSync(path.resolve(__dirname, '../docs/demo/studio-lab.html'), 'utf8');
+  assert.match(html, /<title>Don't Be Michael · Studio lab<\/title>/);
+  assert.doesNotMatch(html, /<script[^>]+src=/i);
+  assert.doesNotMatch(html, /<link[^>]+href=["']?https?:/i);
+  assert.doesNotMatch(html, /moblize/i);
+});
+
 test('in the lab every card stays folded until hovered or spotlit, one at a time (owner, 2026-10-01)', () => {
   const fs = require('node:fs');
   const lab = fs.readFileSync(path.resolve(__dirname, '../tools/studio-lab/lab.tsx'), 'utf8');

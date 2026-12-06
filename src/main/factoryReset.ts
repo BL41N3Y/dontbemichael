@@ -67,6 +67,7 @@ export const PRIVATE_ENTRIES = [
   // Company foundations: the record the app alone writes (office-foundations.md),
   // and the ids of the owner's messages it takes as the owner's words.
   'foundations.json',
+  'ontology.json',
   'owner-said.jsonl',
   // Each member's session ids, for Reset memory (reset-agent-memory.md R5).
   'member-sessions.jsonl'
@@ -160,6 +161,12 @@ export function businessDataFolder(userData: string, officeId: string): string {
   return join(userData, 'offices', officeId);
 }
 
+/** The copies of Company foundations and the Business dictionary that could
+ *  not be read, kept beside them. */
+function brokenCopies(dir: string): string[] {
+  try { return readdirSync(dir).filter((n) => /^(foundations|ontology)\.json\.broken-/.test(n)).map((n) => join(dir, n)); } catch { return []; }
+}
+
 /** Erase the office's data. `extra` adds folders that live elsewhere (the
  *  hive and palace where they resolve, Research's and the checks' Claude Code
  *  conversations). Returns the paths it could not remove; a reset carries on
@@ -175,6 +182,8 @@ export function eraseOfficeData(p: { home: string | null; userData: string; extr
     ...(home ? appWorktrees(home) : []),
     ...(home ? OFFICE_FOLDER_ENTRIES.map((n) => join(home, n)) : []),
     ...(home ? PRIVATE_ENTRIES.map((n) => join(privateRoot(home), n)) : []),
+    // The copies a record that could not be read leaves beside it (ship review).
+    ...(home ? brokenCopies(privateRoot(home)) : []),
     // Only the app's own office record, never an owner's file of that name.
     ...(home && readOfficeRecord(home) ? [officeRecordPath(home)] : []),
     // Once each business keeps its own files (separate-businesses.md), only this

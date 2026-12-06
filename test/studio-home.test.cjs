@@ -352,9 +352,11 @@ test('a second pod never takes a slot another department prefers; job titles com
   assert.equal(L.roleOf({ id: 'y', description: 'Keeps every supplier relationship warm and the shelves full' }), 'Keeps every supplier relat...');
   assert.equal(L.roleOf({ id: 'r', description: 'Research: looks things up on the internet for the team' }), 'Research', 'a titled line gives its title');
   assert.equal(L.roleOf({ id: 'z' }), '');
-  // Mailbox posts spread along the front edge, the first always at the corner.
-  assert.deepEqual([L.postGx(0, 1), L.postGx(0, 3), L.postGx(2, 3)], [-4, -4, -1.6]);
-  assert.ok(L.postGx(5, 6) <= -4 + 3.4 + 1e-9, 'never past the platform edge');
+  // Channel spots run along the front edge from the corner, never past the hub card.
+  const many = Array.from({ length: 9 }, (_, i) => ({ id: `m${i}`, kind: 'mail', ownerId: `a${i}` }));
+  const row = L.channelSpots(many);
+  assert.equal(row[0].gx, L.ROW_START);
+  assert.ok(row[row.length - 1].gx <= L.ROW_END + 1e-9, 'never past the end of the row');
 });
 
 test('the selected Michael card keeps its outline down the filled stats row (owner, 2026-10-01)', () => {

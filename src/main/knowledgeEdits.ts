@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { OPEN_EXTENSIONS, extensionOf } from '../shared/askFiles';
 import { isFoundationsDoc } from '../shared/foundations';
+import { isOntologyDoc } from '../shared/ontology';
 
 export interface KnowledgeEditsDeps {
   /** The file to open for a document, and its tags. */
@@ -51,10 +52,11 @@ export class KnowledgeEdits {
 
   constructor(private readonly d: KnowledgeEditsDeps) {}
 
-  /** The Company foundations copy is the app's own (office-foundations.md):
-   *  the owner reads it; editing it comes in a later release. */
+  /** The Company foundations and Business dictionary copies are the app's own
+   *  (office-foundations.md, office-ontology.md): the owner reads them here and
+   *  changes the dictionary in its own place in Settings. */
   static readOnly(meta: { tags?: string[] }): boolean {
-    return isFoundationsDoc(meta);
+    return isFoundationsDoc(meta) || isOntologyDoc(meta);
   }
 
   async open(id: string): Promise<{ ok: true; readOnly: boolean } | { ok: false; error: string }> {

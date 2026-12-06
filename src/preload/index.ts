@@ -9,6 +9,7 @@ import type { OrganizedList } from '../shared/organizedRecord';
 import type { PulseView } from '../shared/pulseView';
 import type { CaseDraftResult, CaseInput, CaseOpen, CasePrep, CaseSaveResult, CaseSendOutcome } from '../shared/caseStudy';
 import type { FoundationsView } from '../shared/foundations';
+import type { OntologyView } from '../shared/ontology';
 import type { ResearchConfig } from '../shared/research';
 import type { DataClassId, DataClassSetting } from '../shared/dataClasses';
 import type { ResearchKept } from '../shared/researchKept';
@@ -1225,6 +1226,25 @@ const api = {
   /** The owner ends a card: Done, marked "Closed by owner", never deleted. */
   hiveCloseTask: (id: string, reason?: string): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('hive:closeTask', id, reason),
+
+  // ─── Business dictionary (docs/designs/office-ontology.md) ─────────────────
+  /** Approved items, drafts waiting for the owner, and history. */
+  ontologyGet: (): Promise<OntologyView | null> => ipcRenderer.invoke('ontology:get'),
+  /** The owner's decision on a draft: approve (with any edits), reject, or merge into an approved term. */
+  ontologyDecide: (draftId: string, action: 'approve' | 'reject' | 'merge', fields?: Record<string, unknown>, into?: string): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('ontology:decide', draftId, action, fields, into),
+  /** The owner adds an item in Settings: approved at once. */
+  ontologyAdd: (kind: 'term' | 'relation' | 'rule', fields: Record<string, unknown>): Promise<{ ok: boolean; id?: string; error?: string }> => ipcRenderer.invoke('ontology:add', kind, fields),
+  /** The owner edits or renames an approved item. */
+  ontologyEdit: (id: string, fields: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ontology:edit', id, fields),
+  ontologyRetire: (id: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ontology:retire', id),
+  /** Two terms are one: `fromId` becomes an alias of `intoId`. */
+  ontologyMerge: (fromId: string, intoId: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('ontology:merge', fromId, intoId),
+  onOntologyChanged: (cb: () => void): (() => void) => {
+    const listener = (): void => cb();
+    ipcRenderer.on('ontology:changed', listener);
+    return () => ipcRenderer.removeListener('ontology:changed', listener);
+  },
 
   // ─── Company foundations (docs/designs/office-foundations.md) ─────────────
   /** The record as the foundation card reads it: answers, drafts, Not now and hits. */

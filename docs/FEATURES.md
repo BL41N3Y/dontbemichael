@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.4.7). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.5.2). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -160,6 +160,11 @@ moving, and brings you only the decisions that need you.
   Needs you, each with Send from the office or Copy to WhatsApp to send it from your phone; the card
   closes when your reply shows up from either place. Message text stays in Bird. Connect WhatsApp in
   Settings unfolds the steps, each with a button to the right Bird page.
+- The office floor shows who handles each channel. Mailboxes stand as posts at the front edge and
+  WhatsApp as a phone stand, in the colours of the member who checks it. One member's channels
+  stand side by side with one tag (support@, WhatsApp, Kelly). Reading a chat or suggesting a
+  reply lights the phone and sends a speech bubble along its wire; a broken one turns coral with
+  Fix. The member's profile lists WhatsApp under Uses.
 
 ### 4. Jobs on a clock
 - Each team member's schedules sit on its Access tab. Name the job ("Check the support
@@ -204,6 +209,14 @@ moving, and brings you only the decisions that need you.
   systems, suppliers) stay open until you save the whole list. What the team's work saw that a list
   lacks waits on its card to add, mark Not ours or decide later, and the money, systems and team
   lists come back to be confirmed after a while.
+- Business dictionary: what words mean in your business, how they relate and the rules that
+  hold, built from what the team learns as it works. The team proposes only what passes four
+  checks: not a value (those stay in Company foundations), a named need, a meaning that is ours
+  rather than every business's, and seen in more than one piece of work. Each one comes to you as
+  a card on Needs you with why it is needed, who said it and their exact words; nothing goes in
+  until you approve, edit, merge or reject it, and your reasons for turning one down teach the team. The team works only from your approved copy, and you can add, rename,
+  merge or retire items in Settings. Your own values (such as your financial year) stay in
+  Company foundations; the dictionary says what the words mean.
 
 ### 6. You stay in charge
 - When you ask for changes to an email, a post or a quote, you see the changed version before it
@@ -356,6 +369,14 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.5.2 (2026-12-06)
+- Business dictionary: team members propose terms, relationships and rules from their work, each
+  passing four checks, and each reaches the owner as a card on Needs you with the need, who said it
+  and their words. The owner approves, edits, merges or rejects; the team works only from the
+  approved copy, also in Company knowledge. Settings lists it, with add, rename, merge and retire.
+  A learned Company foundations answer on a question the approved rules cover waits for Michael's
+  check. The office floor shows each member's channels as one spot, with WhatsApp as a phone stand.
 
 ### 0.5.1 (2026-12-06)
 - WhatsApp Business, read and suggest, through the owner's own Bird account: the member who holds
