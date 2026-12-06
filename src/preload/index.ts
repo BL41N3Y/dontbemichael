@@ -1229,7 +1229,7 @@ const api = {
 
   // ─── Business dictionary (docs/designs/office-ontology.md) ─────────────────
   /** Approved items, drafts waiting for the owner, and history. */
-  ontologyGet: (): Promise<OntologyView> => ipcRenderer.invoke('ontology:get'),
+  ontologyGet: (): Promise<OntologyView | null> => ipcRenderer.invoke('ontology:get'),
   /** The owner's decision on a draft: approve (with any edits), reject, or merge into an approved term. */
   ontologyDecide: (draftId: string, action: 'approve' | 'reject' | 'merge', fields?: Record<string, unknown>, into?: string): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('ontology:decide', draftId, action, fields, into),

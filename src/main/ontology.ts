@@ -168,8 +168,11 @@ export class Ontology {
   /** What every agent carries beside its foundations, or null. */
   context(): string | null { return ontologyContext(this.read(), questionText); }
 
-  view(): OntologyView {
+  view(): OntologyView | null {
     const r = this.read();
+    // Not readable now: no view, so a card waits instead of reading every
+    // candidate as decided elsewhere (ship review, final round).
+    if (this.unreadable) return null;
     // A quiet draft is not the owner's yet (gate 4).
     return { approved: r.approved, drafts: r.drafts.filter((d) => !d.quiet), history: r.history };
   }
@@ -376,7 +379,9 @@ export class Ontology {
   private proposeChange(rec: OntologyRecord, op: 'change' | 'retire', target: ApprovedItem, f: OntologyFields, ev: OntologyEvidence, need: string): string {
     const open = this.draftMatch(rec, f, op, target.id);
     if (open) return this.mergeInto(rec, open, f, ev, false, need);
-    const keep = f.kind === 'term' ? { ...(target.foundation ? { foundation: target.foundation } : {}), ...(f.type === 'other' && target.type ? { type: target.type } : {}) } : {};
+    // A change adds names; the approved ones stay (ship review, final round).
+    const aliases = f.kind === 'term' ? this.aliases([...(target.aliases ?? []), ...(f.aliases ?? [])], f.name) : [];
+    const keep = f.kind === 'term' ? { ...(target.foundation ? { foundation: target.foundation } : {}), ...(f.type === 'other' && target.type ? { type: target.type } : {}), ...(aliases.length ? { aliases } : {}) } : {};
     const quiet = ev.source !== 'owner';
     const draft: DraftItem = { ...f, ...keep, id: this.newId('o'), op, target: target.id, evidence: [ev], createdAt: this.iso(), need, ...(quiet ? { conflict: true, quiet: true } : {}) };
     this.save({ ...rec, drafts: [...rec.drafts, draft] });
@@ -485,7 +490,10 @@ export class Ontology {
       if (!target) return { ok: false, error: 'gone' };
       if (draft.op === 'retire') next = this.retire(next, target);
       else {
-        const { op: _op, target: _t, createdAt: _c, toldAt: _told, conflict: _conf, id: _id, ...fresh } = { ...draft, ...edited };
+        const { op: _op, target: _t, createdAt: _c, toldAt: _told, conflict: _conf, id: _id, ...all } = { ...draft, ...edited };
+        // Only what the change says: a field the card's form left empty keeps
+        // the approved item's own (ship review, final round).
+        const fresh = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && !v.length))) as typeof all;
         if (target.kind === 'term' && fresh.name && rec.approved.some((i) => i.id !== target.id && i.kind === 'term' && termNamed(i, fresh.name))) return { ok: false, error: 'invalid' };
         next = this.replaceApproved(next, target, { ...target, ...fresh, evidence: [...target.evidence, ...draft.evidence] }, 'changed');
       }
@@ -503,7 +511,7 @@ export class Ontology {
     if (item.kind === 'term') {
       if (f.definition !== undefined) { const d = line(f.definition, DEFINITION_MAX); if (d) out.definition = d; else out.definition = undefined; }
       if (f.aliases !== undefined) out.aliases = this.aliases(f.aliases, out.name ?? item.name);
-      if (f.type !== undefined) { const t = line(f.type, 40).toLowerCase(); out.type = (SEED_TYPES as readonly string[]).includes(t) ? t : 'other'; }
+      if (f.type !== undefined && line(f.type, 40)) { const t = line(f.type, 40).toLowerCase(); out.type = (SEED_TYPES as readonly string[]).includes(t) ? t : 'other'; }
     }
     if (item.kind === 'rule' && f.text !== undefined) { const t = line(f.text, RULE_MAX); if (!t) return 'empty'; out.text = t; if (f.name === undefined) out.name = t.slice(0, NAME_MAX); }
     if (item.kind === 'relation') {

@@ -392,6 +392,7 @@ test('a file that cannot be read is never written over; a failed publish keeps t
   w.publishNow();
   assert.deepEqual(published, [], 'no empty copy published over the last good one');
   assert.throws(() => w.rulesFor('prices'), /could not be read/, 'Foundations holds the answer for Michael');
+  assert.equal(w.view(), null, 'a card waits rather than reading its candidates as decided elsewhere');
   assert.ok(fs.statSync(file).isDirectory(), 'nothing written over it');
   fs.rmSync(file, { recursive: true });
   assert.deepEqual(w.ownerAdd('term', { name: 'Client', definition: 'Someone who buys' }).ok, true, 'saves again once it reads');
@@ -523,4 +524,23 @@ test('a turned down item stays turned down until a repeat is raised; a merge car
   const rel = m.read().drafts.find((d) => d.kind === 'relation');
   assert.equal(rel.object, id('Client'));
   assert.deepEqual(m.decide(rel.id, 'approve'), { ok: true }, 'still approvable');
+});
+
+test('approving a change with edits on its card keeps the fields the change left alone', (t) => {
+  // Value: protects=the owner's approved definition and other names when a rename is approved from the card's Edit form; fails_when=the form's empty fields overwrite the approved term; why_new=ship review final round; seam=none; no_claim=the card itself (unit only)
+  const { w } = writer(t);
+  w.ownerAdd('term', { name: 'Client', definition: 'Buys from us', aliases: ['Account'] });
+  w.handle('ryan', { op: 'change', target: 'Client', name: 'Client account', need: 'billing', quote: 'q', ref: 'msg-owner' });
+  const d = w.read().drafts[0];
+  assert.deepEqual(w.decide(d.id, 'approve', { name: d.name, definition: '', type: d.type ?? '', aliases: [] }), { ok: true });
+  const term = w.read().approved[0];
+  assert.equal(term.name, 'Client account');
+  assert.equal(term.definition, 'Buys from us');
+  assert.ok(term.aliases.includes('Account'));
+
+  // A change that names a new alias adds it; the approved ones stay.
+  w.handle('ryan', { op: 'change', target: 'Client account', aliases: ['Patron'], need: 'billing', quote: 'q', ref: 'msg-owner' });
+  assert.deepEqual(w.decide(w.read().drafts[0].id, 'approve'), { ok: true });
+  const after = w.read().approved[0].aliases;
+  assert.ok(after.includes('Account') && after.includes('Patron'), after.join(', '));
 });
