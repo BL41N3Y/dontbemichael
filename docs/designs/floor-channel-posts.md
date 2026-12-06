@@ -151,23 +151,23 @@ reviews decide small choices). Nothing left open.
 
 ## Implementation Tasks
 
-- [ ] **T1 (P1, human: ~1d / CC: ~45min)** Floor: spots per holder with a phone stand and a shared tag
+- [x] **T1 (P1, human: ~1d / CC: ~45min)** Floor: spots per holder with a phone stand and a shared tag
   - Surfaced by: Decision, Pass 1, Pass 2
   - Files: `src/renderer/src/scene/studio/StudioStage.tsx`, `StudioArt.tsx`, `layout.ts`
   - Verify: `npm run lab`, screenshot `?clean&hour=12`, light and `#dark`; Kelly's spot matches `crop-pair.png`
-- [ ] **T2 (P1, human: ~2h / CC: ~15min)** Activity: wire from the right object, chat bubble token
+- [x] **T2 (P1, human: ~2h / CC: ~15min)** Activity: wire from the right object, chat bubble token
   - Surfaced by: Pass 2
   - Files: `src/renderer/src/scene/studio/life.tsx`
   - Verify: the lab's WhatsApp play moves a bubble between Kelly's stand and her pod
-- [ ] **T3 (P1, human: ~2h / CC: ~10min)** Broken lines and Fix per channel; accessible tag name
+- [x] **T3 (P1, human: ~2h / CC: ~10min)** Broken lines and Fix per channel; accessible tag name
   - Surfaced by: Pass 2, Pass 6
   - Files: `StudioStage.tsx`, `src/renderer/src/i18n/locales/en.json`
   - Verify: lab with WhatsApp `needs-attention`; Fix opens Settings at WhatsApp
-- [ ] **T4 (P2, human: ~1h / CC: ~10min)** DESIGN.md 7.18, 8.6, 8.7, 8.12
+- [x] **T4 (P2, human: ~1h / CC: ~10min)** DESIGN.md 7.18, 8.6, 8.7, 8.12
   - Surfaced by: Pass 5
   - Files: `branding/DESIGN.md`, `docs/FEATURES.md`
   - Verify: text matches the build
-- [ ] **T5 (P2, human: ~1h / CC: ~10min)** Tests: layout groups by holder, kinds, no brand colour
+- [x] **T5 (P2, human: ~1h / CC: ~10min)** Tests: layout groups by holder, kinds, no brand colour
   - Surfaced by: Pass 1, Pass 2
   - Files: `test/agent-access.test.cjs` (replace the a1b16819 floor test), `test/studio-home.test.cjs`
   - Verify: `npm test`

@@ -1829,9 +1829,9 @@ As §3.5. In addition:
 
 - No standing paths (owner, 2026-09-30: permanent lines made the office look busy). A path
   is drawn only while something moves along it: a token's own faint trail as it flies,
-  Michael's wire to a pod for 3.2 s when someone there starts working, a mailbox's wire
-  while mail moves, and a conversation arc while two people talk (§8.12). A broken mailbox
-  shows its warning on the post and its tag, not a line.
+  Michael's wire to a pod for 3.2 s when someone there starts working, a channel's wire
+  while mail or a WhatsApp chat moves, and a conversation arc while two people talk (§8.12).
+  A broken channel shows its warning on its post or stand and its tag, not a line.
 - Tokens are small isometric cards or glyph circles in the act color (§3.3), white ring,
   traveling along paths, 2.2 s each with ease in out. At most 16 in flight; past that the
   oldest leave first.

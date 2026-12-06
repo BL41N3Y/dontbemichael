@@ -371,7 +371,11 @@ src/
                              takes main's case study events on any view
     FoundationCard,          a Company foundations question on Needs you (branding/DESIGN.md 7.27a), and a list
                              question's card with its seen items (7.27b); shell/foundationSave.ts runs its Save
+    OntologyCard,            a business dictionary card on Needs you: each candidate with who said it, when and their
+                             words, and Approve, Edit, Merge into and Reject (docs/designs/office-ontology.md)
     KnowledgeDocList,        Settings > Memory & Knowledge: the company knowledge documents, each with Open
+    OntologyList,            Settings > Memory & Knowledge, Business dictionary: the approved terms, relationships and
+                             rules, with the owner's add, edit or rename, merge and retire, and each item's past versions
     GetMichaelReady,         setup's Ready step: the Claude Code and Claude account rows, and Use an API key;
                              EngineSetupCard puts the same rows on Ask me while Michael can't start
     MailProposalCards,       Ask me cards for emails waiting on approval (edit, Approve, Ask for changes, Don't send,

@@ -38,6 +38,14 @@ As built, where it differs from the plan above:
   (`"ontology": [ids]`).
 - **First fill.** Once the hive runs, Michael is asked a single time to ask each member for what it
   already knows.
+- **Names.** The owner sees "Business dictionary" (question 1 in section 10): the copy in company
+  knowledge is titled "Business dictionary" and tagged `ontology`, and Settings, Memory & Knowledge
+  has a Business dictionary section.
+- **IPC.** `ontology:get` and `ontology:decide`, plus the owner's own `ontology:add`,
+  `ontology:edit`, `ontology:retire` and `ontology:merge`; main pushes `ontology:changed`.
+- **Tests.** One file, `test/ontology.test.cjs`, in place of the five files section 7 lists.
+- **Reset and moving the office.** Reset erases `ontology.json` and any copy of it that could not
+  be read (`factoryReset.ts`), and a new office folder gets it (`copyOfficeData` in `homeFolder.ts`).
 
 ## 0. Research behind it
 
