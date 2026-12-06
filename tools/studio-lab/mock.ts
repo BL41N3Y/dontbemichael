@@ -37,6 +37,19 @@ const log = [
 ];
 const noop = () => () => {};
 const w = window as unknown as Record<string, any>;
+
+/** One WhatsApp reply Kelly suggests (docs/designs/whatsapp-channel.md), in the
+ *  words of the site's /whatsapp picture (branding/DESIGN.md 9.24). The lab's
+ *  WhatsApp play and the `whatsapp` reference screen put it on Needs you by
+ *  assigning window.__proposals, never by adding to it, so the count rises by
+ *  one at most. 555 01xx is a number range kept for fiction. */
+export const WA_PROPOSAL = {
+  id: 'wa-northwind', agentId: 'kelly', channel: 'whatsapp', mailbox: 'whatsapp',
+  to: '+15550100142', contact: { key: '+15550100142', name: 'Ana, Northwind Cafe' },
+  subject: '', body: 'Hi Ana, done. Your delivery is now Friday, between 8 and 10 AM. Thanks for letting us know.',
+  state: 'waiting', createdAt: Date.now(), lastInboundAt: Date.now() - 3 * 60e3
+};
+
 w.cth = new Proxy({
   hiveTasks: async () => (w.__extraDone ? { tasks: [...tasks.tasks, ...w.__extraDone] } : tasks),
   hiveLog: async () => log,
@@ -47,6 +60,8 @@ w.cth = new Proxy({
   onConfigChanged: noop,
   packsList: async () => ({ packs: [], core: null }),
   quickbooksRoleDefaults: async () => ['oscar'],
+  // Needs you's suggestion cards: none, until a play or a shot sets some.
+  listMailProposals: async () => w.__proposals ?? [],
   // Claude set up, unless a shot says otherwise (get-michael-ready.md).
   engineSetupStatus: async () => w.__engine ?? { applies: true, installed: true, signedIn: true, needed: false }
 }, {

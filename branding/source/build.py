@@ -440,13 +440,12 @@ def build_colors():
     os.unlink(p)
 
 
-def build_social():
-    """1200 x 630 link preview. DESIGN.md 9.7: lockup, headline, studio crop."""
-    print("social/")
+def social_card(name, ref, box, headline, line, shot_css):
+    """One 1200 x 630 link preview: lockup, headline, line and URL on the left,
+    a crop of a reference screen on the right (DESIGN.md 9.7)."""
     svg, w, h = lockup_svg("horizontal", "#1E1B2E", INK)
-    ref = os.path.join(KIT, "reference", "studio", "home-light.png")
-    crop = out("social/_studio.png")
-    Image.open(ref).crop((40, 50, 1000, 690)).save(crop)
+    crop = out("social/_shot.png")
+    Image.open(os.path.join(KIT, "reference", "studio", ref)).crop(box).save(crop)
     html = (f"<html><head><style>{fonts_css('../')}body{{margin:0;width:1200px;height:630px;overflow:hidden;background:{GROUND_LIGHT};"
             f"font-family:Sora;color:#1E1B2E;position:relative}}"
             f".t{{position:absolute;left:72px;top:0;bottom:0;width:470px;display:flex;flex-direction:column;justify-content:center}}"
@@ -454,15 +453,35 @@ def build_social():
             f"h1{{font-weight:600;font-size:46px;line-height:1.08;letter-spacing:-.035em;margin:34px 0 14px}}"
             f"p{{font-size:20px;line-height:1.45;margin:0;color:#4A4660}}"
             f".u{{font-family:'IBM Plex Mono';font-weight:600;font-size:15px;letter-spacing:.08em;margin-top:28px;color:#6C6884}}"
-            f".s{{position:absolute;right:0;top:95px;width:660px;-webkit-mask-image:radial-gradient(420px 330px at 55% 52%,#000 60%,transparent 100%)}}"
-            f"</style></head><body><img class='s' src='_studio.png'><div class='t'><div class='l'>{svg}</div>"
-            f"<h1>Michael finally learned to delegate.</h1>"
-            f"<p>An AI office for your small business. Talk to Michael; the team does the work on your computer.</p>"
+            f".s{{position:absolute;{shot_css}}}"
+            f"</style></head><body><img class='s' src='_shot.png'><div class='t'><div class='l'>{svg}</div>"
+            f"<h1>{headline}</h1><p>{line}</p>"
             f"<div class='u'>DONTBEMICHAEL.COM</div></div></body></html>")
     p = write("social/_card.html", html)
-    chrome(f"file://{p}", out("social/og-card-1200x630.png"), 1200, 630, transparent=False)
+    chrome(f"file://{p}", out(f"social/{name}"), 1200, 630, transparent=False)
     os.unlink(p)
     os.unlink(crop)
+
+
+def build_social():
+    """1200 x 630 link preview. DESIGN.md 9.7: lockup, headline, studio crop."""
+    print("social/")
+    social_card("og-card-1200x630.png", "home-light.png", (40, 50, 1000, 690),
+                "Michael finally learned to delegate.",
+                "An AI office for your small business. Talk to Michael; the team does the work on your computer.",
+                "right:0;top:95px;width:660px;-webkit-mask-image:radial-gradient(420px 330px at 55% 52%,#000 60%,transparent 100%)")
+
+
+def build_social_whatsapp():
+    """The /whatsapp link preview (DESIGN.md 9.7, 9.24): the main card's look,
+    with Kelly's WhatsApp suggestion open on the real Needs you board. No
+    WhatsApp logo or green."""
+    print("social/ whatsapp")
+    social_card("og-card-whatsapp.png", "whatsapp.png", (1040, 64, 1430, 392),
+                "Your team reads WhatsApp too.",
+                "Your team reads new chats and suggests replies. You send them.",
+                "right:56px;top:50%;width:540px;transform:translateY(-50%);border-radius:18px;"
+                "box-shadow:0 0 0 1px rgba(30,27,46,.08),0 24px 60px -24px rgba(30,27,46,.35)")
 
 
 def build_guide_pdf():
@@ -473,7 +492,8 @@ def build_guide_pdf():
 
 if __name__ == "__main__":
     steps = {"logos": build_logos, "app-icon": build_app_icon, "web": build_web,
-             "colors": build_colors, "social": build_social, "guide": build_guide_pdf}
+             "colors": build_colors, "social": build_social, "social-whatsapp": build_social_whatsapp,
+             "guide": build_guide_pdf}
     for name in (sys.argv[1:] or steps):
         steps[name]()
     print("done")
