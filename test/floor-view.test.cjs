@@ -153,6 +153,23 @@ test('the program mark is a link on the platform\'s right side, over the pods, o
   assert.doesNotMatch(read('src/renderer/src/scene/studio/StudioArt.tsx'), /FloorMark/, 'no second copy in the SVG');
 });
 
+test('the author mark mirrors the program mark on the platform\'s left side, opening vivekkumar.ai in the browser', () => {
+  // Value: protects=By Vivek shows small on the platform's left side, mirroring GAACC AI Labs across the front corner, and opens vivekkumar.ai outside the app; fails_when=it leaves the left side, runs off the slope, flips in Arabic, or navigates the app window; why_new=owner 2026-12-06; seam=source pins (the scene needs React); no_claim=its look and the click on a real window (dev app)
+  const loadTs = require('./load-ts.cjs');
+  const app = loadTs('src/shared/appName.ts');
+  assert.equal(app.AUTHOR_MARK, 'By Vivek');
+  assert.equal(app.AUTHOR_URL, 'https://vivekkumar.ai');
+  const stage = read('src/renderer/src/scene/studio/StudioStage.tsx');
+  const at = stage.indexOf('<a href={AUTHOR_URL}');
+  assert.ok(at > stage.indexOf('<a href={PROGRAM_URL}') && at < stage.indexOf('<DayLight hour={hour} dark={dark} />'), 'in the mark SVG, under the day\'s light');
+  const link = stage.slice(stage.lastIndexOf('{(() => {', at), at + 700);
+  assert.match(link, /const \[x, y\] = P\(4\.6, 5, -13\);/, 'ends near the front corner of the left side, at the program mark\'s height');
+  assert.match(link, /<a href=\{AUTHOR_URL\} target="_blank" rel="noreferrer" className="cth-st-mark"[\s\S]{0,120}<title>\{AUTHOR_TITLE\}<\/title>/);
+  assert.match(link, /matrix\(1 0\.5 0 1 \$\{x\} \$\{y\}\)/, 'along the left side\'s 2:1 slope');
+  assert.match(link, /<text direction="ltr" textAnchor="end"/, 'set on its baseline, ending at the corner, never reversed in Arabic');
+  assert.match(link, /fill=\{T\.markFill\}>\{AUTHOR_MARK\}/);
+});
+
 test('the case study opens as one tab, is never saved, waits while sending, and closes back to the last view', () => {
   // Value: protects=the case study is a tab, not an overlay (case-study-tab.md, D1); fails_when=a second open makes another tab, the tab is saved as the start view, the X closes mid send, or closing leaves the owner on an empty view; why_new=owner 2026-11-04; seam=the real store in its own process
   const r = freshRun({ 'cth.floorView': 'pulse' }, `
