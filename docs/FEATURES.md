@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.5.2). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.5.3). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -369,6 +369,11 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.5.3 (2026-12-06)
+- The office floor says who made it: By Vivek is lettered small on the platform's left side,
+  mirroring the GAACC AI Labs mark across the front corner, and opens vivekkumar.ai in the browser.
+  Resting the pointer on it shows Vivek Kumar.
 
 ### 0.5.2 (2026-12-06)
 - Business dictionary: team members propose terms, relationships and rules from their work, each

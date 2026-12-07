@@ -1,3 +1,3 @@
-- **Business dictionary.** The team proposes your business words and rules.
-- You approve each one on Needs you; the team works from your copy.
-- The office floor shows who checks each channel, WhatsApp included.
+- **By Vivek on the office floor.** It mirrors the GAACC AI Labs mark.
+- Click it to open vivekkumar.ai in your browser.
+- It reads clearly on light and dark floors.

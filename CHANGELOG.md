@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.5.3] (2026-12-06)
+
+### Added
+- **The office floor says who made it.** By Vivek is lettered small on the platform's left side, mirroring the GAACC AI Labs mark across the front corner. Click it to open vivekkumar.ai in your browser.
+
 ## [0.5.2] (2026-12-06)
 
 ### Added
