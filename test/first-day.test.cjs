@@ -118,7 +118,9 @@ test('the 90 s hand out cap ends the card amber; a member who did not start does
   // A first task card that could not be made: amber, never "handed out" as if whole, and the card still ends.
   const oneNotMade = day.setupView(base({ firstTasks: [{ id: 'pam', name: 'Pam', assignee: 'pam' }], notMade: 1 }));
   assert.equal(states(oneNotMade).tasks, 'amber');
-  assert.equal(oneNotMade.allDone, true, 'the rest carries on');
+  assert.equal(oneNotMade.allDone, false, 'never a green All set over a task not set');
+  assert.equal(oneNotMade.endsAmber, true, 'nothing more to wait for: it ends amber, rows showing');
+  assert.equal(day.setupView(base({ schedulesFailed: true })).endsAmber, true, 'a schedule not saved ends amber too');
   const noneMade = day.setupView(base({ firstTasks: [], notMade: 2 }));
   assert.equal(states(noneMade).tasks, 'amber', 'every card failing still shows the row');
   const cardSrc = read('src/renderer/src/components/FirstDayCard.tsx');
@@ -130,7 +132,11 @@ test('the 90 s hand out cap ends the card amber; a member who did not start does
   const row = failed.rows.find((r) => r.key === 'team');
   assert.equal(row.state, 'amber');
   assert.deepEqual(row.failed, ['Oscar']);
-  assert.equal(failed.allDone, true, 'everyone else carries on');
+  assert.equal(failed.allDone, false);
+  assert.equal(failed.endsAmber, false, 'a member who did not start holds the card, with Try again');
+  assert.equal(day.setupView(base({ failed: ['Oscar'], floor: [{ id: 'pam', name: 'Pam', clockingIn: false }], shownFor: day.CARD_CAP_MS })).capped, true, 'until the whole card cap');
+  assert.match(cardSrc, /else if \(!end && view\.endsAmber\) setEnd\(\{ kind: 'amber', at: now \}\);/);
+  assert.match(cardSrc, /archived\.some\(\(a\) => a\.id === id\) \|\| restorable\.some\(\(a\) => a\.id === id\)/);
   const retry = day.setupView(base({ failed: ['Oscar'], retrying: true, starting: true }));
   assert.equal(retry.rows.find((r) => r.key === 'team').state, 'active', 'the row turns active while retrying');
 });

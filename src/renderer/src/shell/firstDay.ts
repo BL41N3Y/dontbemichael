@@ -78,8 +78,13 @@ export interface SetupInput {
 
 export interface SetupView {
   rows: SetupRow[];
-  /** Every row checked off (a member who did not start does not hold it). */
+  /** Every row checked off, green: the card ends on "All set". */
   allDone: boolean;
+  /** Nothing left to wait for, but a schedule or a first task was not set:
+   *  the card ends amber with its rows showing, never on a green "All set".
+   *  A member who did not start holds the card instead, with Try again,
+   *  until the retry works or the whole card cap ends it. */
+  endsAmber: boolean;
   /** The hand out cap passed with work not handed out, or the whole card
    *  cap passed with any row still open. */
   capped: boolean;
@@ -133,11 +138,12 @@ export function setupView(i: SetupInput): SetupView {
   // The first unfinished row is the one being worked on.
   const first = rows.find((r) => r.state === 'coming');
   if (first) first.state = 'active';
-  // Amber that is not the cap (a member who did not start, a schedule or a
-  // first task not made) ends the card: the rest carries on.
-  const allDone = rows.every((r) => r.state === 'done' || (r.state === 'amber' && !r.capped));
-  const stalled = !allDone && (i.shownFor ?? 0) >= CARD_CAP_MS;
-  return { rows, allDone, capped: capped || stalled, teamIn: hasTeam ? teamIn : i.godReady, handedOut: hasTeam ? handedOut : true };
+  const allDone = rows.every((r) => r.state === 'done');
+  // A schedule or first task not set can't be retried here: nothing more to
+  // wait for, so the card ends amber. A member who did not start holds it.
+  const endsAmber = !allDone && rows.every((r) => r.state === 'done' || (r.state === 'amber' && !r.capped && !r.failed));
+  const stalled = !allDone && !endsAmber && (i.shownFor ?? 0) >= CARD_CAP_MS;
+  return { rows, allDone, endsAmber, capped: capped || stalled, teamIn: hasTeam ? teamIn : i.godReady, handedOut: hasTeam ? handedOut : true };
 }
 
 /** The tour's steps (R9): your team (only when someone is on the floor),

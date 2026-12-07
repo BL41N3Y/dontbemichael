@@ -59,7 +59,7 @@ export function FirstDayCard({ show, config }: { show: boolean; config: HarnessC
   const [expectStart] = useState(() => teamWillStart(config));
   const started = useRef(Date.now());
   const [, tick] = useState(0);
-  const [end, setEnd] = useState<{ kind: 'all-set' | 'cap'; at: number } | null>(null);
+  const [end, setEnd] = useState<{ kind: 'all-set' | 'amber' | 'cap'; at: number } | null>(null);
   const teamInAt = useRef<number | null>(null);
   const reported = useRef(new Set<FirstDayStep>());
   const said = useRef<{ done: Set<string>; text: string } | null>(null);
@@ -103,7 +103,11 @@ export function FirstDayCard({ show, config }: { show: boolean; config: HarnessC
   // Who did not start: the ones the start named, and, once the start chain
   // is over and the opening done, anyone expected who never reached the
   // floor (a start that threw part way names nobody; ship review).
-  const onFloor = (id: string): boolean => agents.some((a) => a.id === id);
+  // Archived members and ones waiting to be restored are not started by
+  // design, so they are never named as not started.
+  const archived = useStore((s) => s.archivedAgents);
+  const restorable = useStore((s) => s.restorableAgents);
+  const onFloor = (id: string): boolean => agents.some((a) => a.id === id) || archived.some((a) => a.id === id) || restorable.some((a) => a.id === id);
   const failedIds = new Map((teamStart?.failed ?? []).filter((m) => !onFloor(m.id)).map((m) => [m.id, m.name]));
   if (!starting && openingOver) for (const id of expected) if (!onFloor(id) && !failedIds.has(id)) failedIds.set(id, nameOf(id));
   const failed = [...failedIds.values()];
@@ -137,8 +141,10 @@ export function FirstDayCard({ show, config }: { show: boolean; config: HarnessC
     if (view.teamIn && expected.length > 0) report('team-in');
     if (view.handedOut && view.teamIn && expected.length > 0) report('handed-out');
     if (!end && view.allDone) setEnd({ kind: 'all-set', at: now });
+    else if (!end && view.endsAmber) setEnd({ kind: 'amber', at: now });
     else if (!end && view.capped) setEnd({ kind: 'cap', at: now });
-    if (end && now - end.at >= (end.kind === 'all-set' ? ALL_SET_MS : CAP_SHOWN_MS)) report('card-end', { reason: end.kind === 'all-set' ? 'done' : 'cap' });
+    // An amber end is done (nothing more to wait for), shown with its rows.
+    if (end && now - end.at >= (end.kind === 'all-set' ? ALL_SET_MS : CAP_SHOWN_MS)) report('card-end', { reason: end.kind === 'cap' ? 'cap' : 'done' });
   });
 
   const rowText = (r: SetupRow): OpeningRow => {
@@ -188,11 +194,11 @@ export function FirstDayCard({ show, config }: { show: boolean; config: HarnessC
     return <OpeningCard tone="green" check title={title} line={t('office.firstDay.open')} say={title} fadeAfterMs={ALL_SET_MS - FADE_MS} />;
   }
   return (
-    <OpeningCard tone={end?.kind === 'cap' ? 'amber' : 'indigo'}
+    <OpeningCard tone={end ? 'amber' : 'indigo'}
       title={t('office.firstDay.title')}
       rows={rows}
       line={launchLock && !end ? t('office.opening.floorWaits') : undefined}
-      fadeAfterMs={end?.kind === 'cap' ? CAP_SHOWN_MS - FADE_MS : undefined}
+      fadeAfterMs={end ? CAP_SHOWN_MS - FADE_MS : undefined}
       say={said.current.text} />
   );
 }

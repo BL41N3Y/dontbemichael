@@ -27,7 +27,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 - **More than 50 files attached to one answer** are named as not copied, instead of quietly left out of the message.
 - **Talk to Michael names a file it could not copy** (too big, a folder) instead of a bare "Not sent".
 - **No key or login file is copied for the team**, even one you attach yourself: files in .ssh, .aws and similar folders, login files (also when they are links), and any file with a second name (a hard link) are refused, and the answer says which.
-- **The setup card tells the whole truth**: a first task that could not be set shows amber instead of "First tasks handed out" alone, and a member who never reached the floor shows as not started, with Try again.
+- **The setup card tells the whole truth**: a schedule or first task that could not be set ends the card amber with its rows showing, never on a green "All set", and a member who did not start keeps the card up with Try again until the retry works. A member who never reached the floor shows as not started.
 - **The office opening stops waiting on a team start after five minutes**, so a start that never settles can't keep "Opening" up all session.
 - **Needs you's answer box says you can ask a question there too**: "Or write your own answer, or ask a question", and the same under a card with several questions.
 

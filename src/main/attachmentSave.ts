@@ -224,8 +224,9 @@ export function ownerFileRefused(input: { home: string; folders: ReadonlyArray<s
     try { return [plain, realpathSync(plain)]; } catch { return [plain]; }
   };
   const dirs = [...input.folders, ...SECRET_FOLDERS.map((d) => join(input.home, d))].flatMap(both);
-  const files = new Set(input.files.flatMap(both));
-  return (real) => files.has(resolve(real)) || dirs.some((d) => isSameOrInside(d, real));
+  const files = input.files.flatMap(both);
+  // Compared as paths, not strings: Windows ignores letter case.
+  return (real) => [...files, ...dirs].some((p) => isSameOrInside(p, real));
 }
 
 /**
