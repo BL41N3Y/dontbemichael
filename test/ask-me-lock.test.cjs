@@ -43,10 +43,12 @@ test('every ask is inside the locked part; the cards that unstick an opening are
 });
 
 test('one line says why, without dashes or a hardcoded name', () => {
-  assert.match(ask, /\{askLock === 'closing' \? translate\('askMe\.lockedClosing'\) : translate\('askMe\.lockedOpening'\)\}/);
-  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).askMe;
-  for (const k of ['lockedClosing', 'lockedOpening']) {
-    assert.ok(en[k], k);
-    assert.doesNotMatch(en[k], /[–—]| - |Michael/, k);
-  }
+  // Value: protects=closing time says why answers wait, and the opening says it once, on the board (R12, first-launch-setup.md); fails_when=the second opening line comes back or the closing line goes; why_new=design review D17; seam=source pins
+  assert.match(ask, /\{askLock === 'closing' && \(/);
+  assert.match(ask, /\{translate\('askMe\.lockedClosing'\)\}/);
+  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
+  assert.equal(en.askMe.lockedOpening, undefined, 'the opening has one waiting line, not two');
+  assert.doesNotMatch(en.askMe.lockedClosing, /[–—]| - |Michael/);
+  const board = read('src/renderer/src/shell/NeedsYouBoard.tsx');
+  assert.match(board, /\{t\('shell\.answersWait'\)\}/, 'the board keeps the one line');
 });

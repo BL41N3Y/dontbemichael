@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [Unreleased]
+
+### Added
+- **A new office shows itself setting up.** On its first launch the opening card becomes a checklist of what the office is really doing: Michael clocking in, the team clocking in, schedules set and first tasks handed out, then "All set". The top bar says "Setting up" until it ends. A team member who did not start shows on the card with Try again.
+- **A short first day tour.** After "All set", three small bubbles point at your team, Talk to Michael and Needs you, with Next and Skip. The office stays usable under them, and they show once per office.
+- **Michael's note on your first minute.** When the card ends, Michael writes you a "Your first minute" report on Needs you: who started and the first task each was given.
+
+### Fixed
+- **The opening card no longer ends before the team arrives** on a new office's first launch: it waited only for Michael, so the floor looked idle while the team clocked in.
+- **A Michael whose engine never started** shows his own card with the reason and Start again, instead of "Your office is empty".
+- **The opening card is solid in dark mode**: the office art no longer shows through its text.
+- **Needs you says once why answers wait** while the office opens, instead of twice.
+- **The top bar's tabs give way first** at the smallest window size, so the opening pill never covers a tab.
+
 ## [0.5.3] (2026-12-06)
 
 ### Added

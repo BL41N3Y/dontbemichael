@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { OfficeOpening } from '@/shell/clockingIn';
+import type { FirstDayRecord } from '@shared/firstDay';
 import type { AccentColorName } from '@/design/tokens';
 import type { OfficeCharacterName } from '@/scene/office/cast';
 import type { StatusKind } from '@/components/PixelBadge';
@@ -297,6 +298,25 @@ interface State {
   requestMichaelStart: () => void;
   setOpening: (opening: OfficeOpening) => void;
   endLaunchLock: () => void;
+  /** The starter team is being started (useHive runTeamStart): the opening
+   *  holds until it is done, so it never ends before the team is on the floor
+   *  (first-launch-setup.md, T1). Set before Michael reads as ready. */
+  teamStarting: boolean;
+  setTeamStarting: (on: boolean) => void;
+  /** What this session's team start did, for the setup card: who did not
+   *  start, whose first task card went on, whether a schedule failed. */
+  teamStart: TeamStartResult | null;
+  setTeamStart: (r: TeamStartResult | null) => void;
+  /** This launch's start chain has run (or there was none to run). */
+  teamStartDone: boolean;
+  setTeamStartDone: (on: boolean) => void;
+  /** Why Michael's engine did not start, when it never spawned (MichaelStopped). */
+  godStartError: string | null;
+  setGodStartError: (e: string | null) => void;
+  /** A new office's first day (shared/firstDay.ts): undefined until the
+   *  config is read, then main's record (null when there is none). */
+  firstDay: FirstDayRecord | null | undefined;
+  setFirstDay: (r: FirstDayRecord | null) => void;
   /** A Restore team run opens the office again, card and pill included. */
   reopenOffice: () => void;
   select: (id: string) => void;
@@ -517,6 +537,21 @@ export const ACTION_AT_PROMPT = 'waiting at a prompt';
 /** What an agent's card and bubble say while it comes back after a launch, or
  *  starts for the first time: office words, not "reconnecting" or "starting
  *  up" (owner, 2026-09-27). Shown translated (actionText). */
+/** What a team start did (useHive startBusinessTeam), for the setup card. */
+export interface TeamStartResult {
+  running: boolean;
+  /** Members that did not start, by id and name. */
+  failed: Array<{ id: string; name: string }>;
+  /** Members whose first task card was made by this start. */
+  firstTasks: Array<{ id: string; name: string }>;
+  /** Members whose first task card could not be made. */
+  firstTaskFailed: string[];
+  /** A starter schedule could not be saved. */
+  schedulesFailed: boolean;
+  /** A Try again is under way for the members that failed. */
+  retrying?: boolean;
+}
+
 export const ACTION_CLOCKING_IN = 'clocking in…';
 /** An agent's action for display: the app's own captions in the owner's
  *  language, anything else as it is. */
@@ -1048,6 +1083,16 @@ export const useStore = create<State>((set, get) => ({
   setOpening: (opening) => set({ opening }),
   launchLock: true,
   endLaunchLock: () => set({ launchLock: false }),
+  teamStarting: false,
+  setTeamStarting: (on) => set({ teamStarting: on }),
+  teamStart: null,
+  setTeamStart: (r) => set({ teamStart: r }),
+  teamStartDone: false,
+  setTeamStartDone: (on) => set({ teamStartDone: on }),
+  godStartError: null,
+  setGodStartError: (e) => set({ godStartError: e }),
+  firstDay: undefined,
+  setFirstDay: (r) => set({ firstDay: r }),
   reopenOffice: () => set({ opening: { kind: 'opening', since: Date.now() } }),
   // A person who has gone home at closing time opens from nowhere (5A).
   select: (id) => { attemptLeave(canOpen(id, get().goneHome) ? { selectedId: id, rightColumn: 'person' } : null, () => set((s) => {

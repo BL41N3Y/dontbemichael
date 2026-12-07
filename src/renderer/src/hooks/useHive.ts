@@ -2,7 +2,7 @@ import { RESEARCH_ID } from '../../../shared/research';
 import type { StoppedMember } from '@shared/agentExit';
 import { startResearch } from '@/shell/research';
 import { useEffect, useRef } from 'react';
-import { useStore, type Agent, type QueuedMessage, type StationKind, type ToolKind } from '@/store/store';
+import { useStore, type Agent, type QueuedMessage, type StationKind, type ToolKind, type TeamStartResult } from '@/store/store';
 import {
   buildSpawnCommand,
   inferAgentProvider,
@@ -29,6 +29,7 @@ import { splitAgentRole } from '../../../shared/agentRole';
 import { pasteSafe } from '../../../shared/pasteSafe';
 import { ACTION_AT_PROMPT, ACTION_CLOCKING_IN } from '@/store/store';
 import { engineStarted } from '@/shell/clockingIn';
+import { teamWillStart } from '@/shell/firstDay';
 import { ENGINE_READY_EVENT } from '@/shell/useNeedsYou';
 import { seedStarterJobs } from '@/shell/seedStarterJobs';
 import { PromptSubmits, confirmSubmit } from '../../../shared/submitConfirm';
@@ -316,6 +317,13 @@ async function startBusinessTeam(config: HarnessConfig): Promise<void> {
     return;
   }
 
+  // What this run does, for the first launch setup card (first-launch-setup.md):
+  // who did not start, whose first task card went on, a schedule that failed.
+  const prior = useStore.getState().teamStart;
+  const result: TeamStartResult = { running: true, failed: [], firstTasks: retry ? [...(prior?.firstTasks ?? [])] : [], firstTaskFailed: [], schedulesFailed: false };
+  const publish = (): void => useStore.getState().setTeamStart({ ...result, failed: [...result.failed], firstTasks: [...result.firstTasks], firstTaskFailed: [...result.firstTaskFailed] });
+  publish();
+
   const { packs, core } = await window.cth.packsList();
   // The business's pack; when its type is unknown (an office continued from its
   // registry), the pack that holds the most of this team, so each member comes
@@ -374,6 +382,8 @@ async function startBusinessTeam(config: HarnessConfig): Promise<void> {
     });
     if (!res.ok) {
       console.warn(`[team] ${name} did not start: ${res.error ?? 'unknown error'}`);
+      result.failed.push({ id, name });
+      publish();
       failed.push(id);
       continue;
     }
@@ -403,20 +413,71 @@ async function startBusinessTeam(config: HarnessConfig): Promise<void> {
     // The card's starter jobs, each with its focus area (inbox zero, 2026-10-03),
     // and its first task as a card Michael hands out (first-task-card.md).
     if (cardPack) {
-      await seedStarterJobs(`${cardPack.businessType}/${id}`, id);
+      if (!(await seedStarterJobs(`${cardPack.businessType}/${id}`, id))) {
+        result.schedulesFailed = true;
+        console.warn(`[team] ${name}: a starter schedule could not be saved`);
+      }
       // Only a true first start: a member the registry already knew has been
       // working, so it gets no first task (first-task-card.md D1). A retried
       // member never ran, even when its failed start registered it.
-      if (retry || !reg?.agents?.[id]) await window.cth.hiveFirstTask(`${cardPack.businessType}/${id}`, id, name).catch(() => undefined);
+      if (retry || !reg?.agents?.[id]) {
+        const sent = await window.cth.hiveFirstTask(`${cardPack.businessType}/${id}`, id, name).catch((e: unknown) => ({ ok: false, sent: false, error: String(e) }));
+        // A card that could not be made is never counted as handed out (O6).
+        if (sent.ok && sent.sent) result.firstTasks.push({ id, name });
+        else if (!sent.ok) { result.firstTaskFailed.push(name); console.warn(`[team] ${name}: the first task card was not made: ${sent.error ?? 'unknown error'}`); }
+      }
+      publish();
     }
   }
-  await window.cth.updateConfig({ businessTeamStarted: true, businessTeamRetry: failed }).catch(() => undefined);
+  await window.cth.updateConfig({ businessTeamStarted: true, businessTeamRetry: failed }).catch((e: unknown) => console.warn('[team] could not save who started:', e));
+  result.running = false;
+  publish();
   // Who did not start goes to Michael, who tells the owner; it was only logged.
   if (failed.length) {
     const note = didNotStartNote(failed.map((id) => teamMemberName(defs.get(id)!)), !!retry);
-    await window.cth.hiveSend({ to: GOD_ID, act: 'inform', ...note }, 'system').catch(() => undefined);
+    await window.cth.hiveSend({ to: GOD_ID, act: 'inform', ...note }, 'system').catch((e: unknown) => console.warn('[team] Michael was not told who did not start:', e));
   }
   if (!retry) await startPickedResearch(config);
+}
+
+/**
+ * The start chain after Michael is up: the one time rewrites, then the team.
+ * With `hold` the opening waits for it (first-launch-setup.md, T1): the
+ * caller sets the hold before Michael reads as ready, and it is cleared here
+ * in a finally, so a throw can never keep the opening open. Each step that
+ * fails is named in the log; none is silent (Section 2).
+ */
+async function runTeamStart(config: HarnessConfig, hold: boolean): Promise<void> {
+  if (hold) useStore.getState().setTeamStarting(true);
+  try {
+    await rewriteTeamInstructions(config).catch((e: unknown) => console.warn('[team] rewriting Work styles failed:', e));
+    await removeLegacyFirstTasks(config).catch((e: unknown) => console.warn('[team] removing old first tasks failed:', e));
+    await startBusinessTeam(config);
+  } catch (e) {
+    console.warn('[team] the team start failed:', e);
+  } finally {
+    if (hold) useStore.getState().setTeamStarting(false);
+    useStore.getState().setTeamStartDone(true);
+  }
+}
+
+/** Try again on the setup card: starts only the members that failed, from
+ *  the settings as they are now (businessTeamRetry). */
+export async function retryTeamStart(): Promise<void> {
+  const st = useStore.getState();
+  if (st.teamStarting) return;
+  if (st.teamStart) st.setTeamStart({ ...st.teamStart, retrying: true });
+  st.setTeamStarting(true);
+  try {
+    const config = await window.cth.getConfig();
+    await startBusinessTeam(config);
+  } catch (e) {
+    console.warn('[team] Try again failed:', e);
+  } finally {
+    useStore.getState().setTeamStarting(false);
+    const after = useStore.getState().teamStart;
+    if (after?.retrying) useStore.getState().setTeamStart({ ...after, retrying: false });
+  }
 }
 
 /** Research, when the owner picked it in the Team step (issue #230). */
@@ -578,7 +639,17 @@ export function useHive(config: HarnessConfig | null): void {
       if (cancelled) return;
       const live = await window.cth.listPtys().catch(() => []);
       if (live.some((p) => p.id === GOD_PTY)) { // already running — keep restored entry
-        if (!cancelled) useStore.getState().setGodStatus('ready');
+        if (cancelled) return;
+        // A reload while Michael runs: a team that never started (or members
+        // that failed) still starts, under the same hold (O3, X4). A member
+        // already on the floor is not started twice (teamMemberStart).
+        const fresh = await window.cth.getConfig().catch(() => config);
+        if (cancelled) return;
+        const hold = teamWillStart(fresh);
+        if (hold) useStore.getState().setTeamStarting(true);
+        useStore.getState().setGodStatus('ready');
+        if (hold) void runTeamStart(fresh, true);
+        else useStore.getState().setTeamStartDone(true);
         return;
       }
       // His terminal is gone, so the start that made it is over: Start again
@@ -625,7 +696,14 @@ export function useHive(config: HarnessConfig | null): void {
         hive: { id: GOD_ID, name: godName, provider: godProvider, cwd: requestedCwd, isGod: true, role: MICHAEL_ROLE }
       });
       if (cancelled) { godSpawning.current = false; return; }
-      if (!res.ok) { godSpawning.current = false; useStore.getState().setGodStatus('failed'); return; }
+      if (!res.ok) {
+        godSpawning.current = false;
+        console.warn(`[michael] did not start: ${res.error ?? 'unknown error'}`);
+        // One surface for it: MichaelStopped, with Start again (design review, DT5).
+        useStore.getState().setGodStartError(res.error ?? null);
+        useStore.getState().setGodStatus('failed');
+        return;
+      }
       const godCwd = res.cwd || requestedCwd;
       const god: Agent = {
         id: GOD_ID,
@@ -647,11 +725,16 @@ export function useHive(config: HarnessConfig | null): void {
         isGod: true,
         recentTextTs: Date.now()
       };
+      // The opening holds for the team before Michael reads as ready: the
+      // first render after ready used to end it with nobody else on the floor.
+      const hold = teamWillStart(config);
+      if (hold) useStore.getState().setTeamStarting(true);
+      useStore.getState().setGodStartError(null);
       useStore.getState().addAgent(god);
       useStore.getState().setGodStatus('ready');
       // The team picked during onboarding starts once Michael is up, each member
       // inside its own folder. After this they restore like any hired agent.
-      void rewriteTeamInstructions(config).catch(() => undefined).then(() => removeLegacyFirstTasks(config)).catch(() => undefined).then(() => startBusinessTeam(config));
+      void runTeamStart(config, hold);
 
       // Nothing is typed into Michael's terminal at start (owner cleanup,
       // 2026-09-25): his startup instructions cover orientation, and the standup

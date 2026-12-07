@@ -79,7 +79,7 @@ test('the request stays Michael\'s open work until he replies, and is sent only 
 test('both hire paths send the first task; a job description update does not', () => {
   // Value: protects=a hire from Add agent and the onboarding team both get their card, and an existing member never does, a retried first start does; fails_when=a path forgets it or an update offer sends one; why_new=new; seam=source pin
   assert.match(read('src/renderer/src/components/AddAgentModal.tsx'), /void seedStarterJobs\(sourceCard, id\);[\s\S]{0,600}else if \(sourceCard && chosenJob\?\.source === 'card'\) void window\.cth\.hiveFirstTask\(sourceCard, id, name\.trim\(\)\)/);
-  assert.match(read('src/renderer/src/hooks/useHive.ts'), /await seedStarterJobs\(`\$\{cardPack\.businessType\}\/\$\{id\}`, id\);[\s\S]{0,300}if \(retry \|\| !reg\?\.agents\?\.\[id\]\) await window\.cth\.hiveFirstTask\(`\$\{cardPack\.businessType\}\/\$\{id\}`, id, name\)/);
+  assert.match(read('src/renderer/src/hooks/useHive.ts'), /await seedStarterJobs\(`\$\{cardPack\.businessType\}\/\$\{id\}`, id\)[\s\S]{0,500}if \(retry \|\| !reg\?\.agents\?\.\[id\]\) \{\s*const sent = await window\.cth\.hiveFirstTask\(`\$\{cardPack\.businessType\}\/\$\{id\}`, id, name\)/);
   assert.doesNotMatch(read('src/renderer/src/shell/workStyleOffers.ts'), /hiveFirstTask/);
 });
 
@@ -99,7 +99,7 @@ test('team members hired before lose the pack\'s First task, and keep one the ow
   const hive = read('src/renderer/src/hooks/useHive.ts');
   assert.match(hive, /if \(config\.firstTasksRemoved\) return;/);
   assert.match(hive, /await window\.cth\.updateConfig\(\{ firstTasksRemoved: true \}\)/);
-  assert.match(hive, /\.then\(\(\) => removeLegacyFirstTasks\(config\)\)\.catch\(\(\) => undefined\)\.then\(\(\) => startBusinessTeam\(config\)\);/);
+  assert.match(hive, /await removeLegacyFirstTasks\(config\)\.catch\([^\n]*\);\s*await startBusinessTeam\(config\);/, 'the cleanup runs before the team starts');
 });
 
 test('an owner edit never brings a first task back into the Work style', () => {

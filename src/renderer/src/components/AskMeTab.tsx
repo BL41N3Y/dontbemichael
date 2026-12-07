@@ -436,9 +436,11 @@ export function AskMeTab() {
           answered (owner, 2026-11-19): a reply then reaches a team that is not
           there to act on it. The cards above stay usable, since signing Claude
           in or fixing a stop is how an opening that is stuck gets going. */}
-      {askLock && (
+      {/* Opening has one waiting line, the board's own ("Your answers open
+          when everyone's in."), so only closing time says it here (R12). */}
+      {askLock === 'closing' && (
         <div role="status" style={{ flexShrink: 0, fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink-3)', padding: '0 2px' }}>
-          {askLock === 'closing' ? translate('askMe.lockedClosing') : translate('askMe.lockedOpening')}
+          {translate('askMe.lockedClosing')}
         </div>
       )}
       <div

@@ -16,6 +16,9 @@ import { AgentDetailPanel } from '@/components/AgentDetailPanel';
 import { AddAgentModal } from '@/components/AddAgentModal';
 import { MichaelBooting } from '@/components/MichaelBooting';
 import { TeamClockingIn } from '@/components/TeamClockingIn';
+import { FirstDayCard } from '@/components/FirstDayCard';
+import { FirstDayTour } from '@/components/FirstDayTour';
+import { setupCardOn, tourOn } from '@shared/firstDay';
 import { OnboardingWizard, type AddBusinessMode } from '@/components/OnboardingWizard';
 import { OfficeFolderMissing } from '@/components/OfficeFolderMissing';
 import { ClosingTimeBar, type ClosingTimeState } from '@/components/ClosingTimeBar';
@@ -93,6 +96,15 @@ export function App() {
   // floor while the open business keeps working; a draft goes on where it
   // stopped. Asked for from the business menu and Settings (cth:add-business).
   const [addBusiness, setAddBusiness] = useState<{ draft: AddBusinessMode['draft'] } | null>(null);
+  // A new office's first day (docs/designs/first-launch-setup.md): main's
+  // record, read once the office is set up; the card and the tour move it on.
+  const firstDayStored = useStore((s) => s.firstDay);
+  useEffect(() => {
+    if (config?.onboardingComplete && useStore.getState().firstDay === undefined) useStore.getState().setFirstDay(config.firstDay ?? null);
+  }, [config?.onboardingComplete, config?.firstDay]);
+  const firstDay = firstDayStored === undefined ? config?.firstDay : firstDayStored;
+  const setupOn = !!config?.onboardingComplete && setupCardOn(firstDay);
+  const tourIsOn = !!config?.onboardingComplete && tourOn(firstDay);
   useEffect(() => {
     const onAdd = (e: Event): void => {
       const id = (e as CustomEvent<{ id?: string }>).detail?.id;
@@ -488,11 +500,15 @@ export function App() {
           </div>
           {/* Over the office only, never over Tasks or the graph (DESIGN.md 7.6). */}
           {floorView === 'office' && <RestoreTeamBanner config={config} />}
-          {agentCount === 0 && godStatus === 'booting' && <MichaelBooting />}
+          {/* On a first launch the setup card is the one card (eng X6). */}
+          {agentCount === 0 && godStatus === 'booting' && !setupOn && <MichaelBooting />}
           {/* The office opening runs on every view; its card shows on the floor (7.24). */}
-          <TeamClockingIn show={floorView === 'office'} />
+          <TeamClockingIn show={floorView === 'office' && !setupOn} />
+          {setupOn && <FirstDayCard show={floorView === 'office'} config={config} />}
           <MichaelStopped show={floorView === 'office'} />
-          {agentCount === 0 && godStatus !== 'booting' && (
+          {/* Michael's engine that never started has his own card, with Start
+              again, not "Your office is empty" (design review, DT5). */}
+          {agentCount === 0 && godStatus !== 'booting' && godStatus !== 'failed' && (
             <div style={{
               position: 'absolute', inset: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -631,6 +647,14 @@ export function App() {
         {wide && <div aria-hidden style={{ width: sidebarWidth + 6, flexShrink: 0 }} />}
       </div>
 
+      {/* The first day tour: after the setup card, once per office. It waits
+          off the office view and behind a dialog or a wide panel (Pass 6). */}
+      {tourIsOn && (
+        <FirstDayTour
+          hasTeam={(config.businessTeam?.length ?? 0) > 0 || !!config.research?.on}
+          paused={floorView !== 'office' || wide || dockWide || settingsOpen || addAgentOpen || !!addBusiness || closingOpen || launchLock}
+        />
+      )}
       {addAgentOpen && (
         <AddAgentModal
           onClose={closeAddAgentReview}

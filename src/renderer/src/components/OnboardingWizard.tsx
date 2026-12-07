@@ -496,6 +496,10 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
       const config = await window.cth.getConfig();
       const patch: Partial<HarnessConfig> = {
         onboardingComplete: true,
+        // Its first launch shows the setup card and the tour, once
+        // (first-launch-setup.md, Section 9): only an office set up here
+        // has this, so an existing office never sees them.
+        firstDay: { started: true },
         // The pack drives the starter cast. '__other__' is recorded as unset: no
         // pack applies, so Michael asks rather than silently picking one.
         businessType: businessType === OTHER_BUSINESS ? undefined : businessType,

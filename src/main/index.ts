@@ -49,6 +49,8 @@ import { terminalLaunches } from './terminalAtFolder';
 import { readFileBinary, statAbs, expandTilde, askFileVerdict, askFileByName, askFileRootsFor, resolveAskFileRoots, readAskFile, isPackageDir, type AskFileAgent } from './fs';
 import { cardConversation, mergeHumanQA, MICHAEL_ID } from '../shared/askMeRouting';
 import { FIRST_TASK_EDITED_MAX, firstTaskCard, firstTaskCardFromText } from '../shared/firstTask';
+import { cleanDetail, firstMinuteRequest, isFirstDayStep } from '../shared/firstDay';
+import { recordFirstDayStep } from './firstDay';
 import { answerKey, catchUpRequests, OwnerAnswerRetry, ownerWorkOrder } from '../shared/ownerRequests';
 import {
   agentMcpDir, legacyMdMailMcpPath, mdMailMcpPath, privateRoot
@@ -5647,6 +5649,28 @@ ipcMain.handle('hive:firstTask', (_evt, payload: unknown) => {
   }
   hive.send({ to: MICHAEL_ID, act: 'request', subject: first.card.title, body: first.body, conversation: cardConversation(first.card.id), requires_reply: true }, 'human');
   return { ok: true, sent: true };
+});
+/** A new office's first day (docs/designs/first-launch-setup.md): the
+ *  renderer reports each step, main keeps the record in the office's settings,
+ *  one telemetry row per step, and when the setup card ends sends Michael one
+ *  request, from the app (system), never twice. */
+ipcMain.handle('firstDay:step', (_evt, step: unknown, detail: unknown) => {
+  if (!isFirstDayStep(step)) return { ok: false };
+  return recordFirstDayStep({
+    read: () => readConfig().firstDay,
+    write: (next) => { writeConfig({ firstDay: next }); },
+    log: (s, d) => pulseTelemetry.record({ agentId: null, kind: 'first-day', ts: Date.now(), ...(d.ms !== undefined ? { value: d.ms } : {}), attrs: { step: s, ...(d.reason ? { reason: d.reason } : {}) } }),
+    send: () => {
+      if (!hive.enabled()) throw new Error('hive disabled (no harnessHome)');
+      const reg = hive.registry();
+      const team = Object.entries(reg.agents ?? {})
+        .filter(([id, a]) => id !== reg.godId && id !== MICHAEL_ID && !a?.isGod && !a?.isAssistant && !a?.archived)
+        .map(([id, a]) => ({ name: (typeof a?.name === 'string' && a.name.trim()) || id, role: typeof a?.role === 'string' && a.role.trim() ? a.role.trim() : undefined }));
+      const req = firstMinuteRequest(team);
+      hive.send({ to: MICHAEL_ID, act: 'request', subject: req.subject, body: req.body }, 'system');
+    },
+    now: () => Date.now()
+  }, step, cleanDetail(detail));
 });
 /** The digest an answer is recorded by: its question and answer, word for word. */
 function answerDigest(q: string, a: string): string {

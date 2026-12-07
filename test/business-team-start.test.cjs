@@ -36,7 +36,7 @@ test('the onboarding team starts once, each member in its folder, and Michael ke
   // A member the floor already holds is not started twice; one the registry
   // knows but the floor lost comes back (office-record.test.cjs).
   assert.match(fn, /const decision = teamMemberStart\(id, member\.folder, floorIds,[^\n]*\);\s*if \(!decision\.start\) continue;/, 'a member already on the floor is not started twice');
-  assert.match(fn, /if \(!res\.ok\) \{[\s\S]{0,120}failed\.push\(id\);\s*continue;\s*\}/, 'a failed start skips that member only, and saves it for a retry');
+  assert.match(fn, /if \(!res\.ok\) \{[\s\S]{0,220}failed\.push\(id\);\s*continue;\s*\}/, 'a failed start skips that member only, and saves it for a retry');
   assert.match(fn, /cwd: workFolder,[\s\S]{0,200}hive: \{ id, name, provider, cwd: workFolder, role \}/, 'spawned inside its own folder');
   assert.match(fn, /goal: teamMemberGoal\(def, \{ name: config\.businessName, city: config\.businessCity \}\)/);
   assert.match(fn, /\}, \{ select: false \}\);/, 'the card appears without taking the focus');
@@ -45,18 +45,24 @@ test('the onboarding team starts once, each member in its folder, and Michael ke
   // Every run saves who failed, so the next launch retries exactly them (TODOS,
   // Onboarding); a retried member never ran, so it gets its first task.
   assert.match(fn, /await window\.cth\.updateConfig\(\{ businessTeamStarted: true, businessTeamRetry: failed \}\)/, 'the members that failed are saved for the next launch');
-  assert.match(fn, /if \(retry \|\| !reg\?\.agents\?\.\[id\]\) await window\.cth\.hiveFirstTask/, 'a retried member gets its first task');
+  assert.match(fn, /if \(retry \|\| !reg\?\.agents\?\.\[id\]\) \{\s*const sent = await window\.cth\.hiveFirstTask/, 'a retried member gets its first task');
 
   // Michael: asked for in the business folder when there is one, the harness
   // folder otherwise; the floor records wherever main actually started him.
   assert.match(hive, /const requestedCwd = config\.businessFolder \|\| config\.harnessHome!;/);
   assert.match(hive, /hive: \{ id: GOD_ID, name: godName, provider: godProvider, cwd: requestedCwd, isGod: true/);
   assert.match(hive, /const godCwd = res\.cwd \|\| requestedCwd;/);
-  // The team starts only after Michael is up.
-  // (The other 'ready' is the already-running path, which starts nothing.)
-  const start = hive.indexOf('void rewriteTeamInstructions(config).catch(() => undefined).then(() => removeLegacyFirstTasks(config)).catch(() => undefined).then(() => startBusinessTeam(config));');
+  // The team starts only after Michael is up, and the opening holds for it
+  // from before he reads as ready (first-launch-setup.md, T1).
+  const start = hive.indexOf('void runTeamStart(config, hold);');
   const ready = hive.lastIndexOf("useStore.getState().setGodStatus('ready');", start);
   assert.ok(ready > 0 && start > ready && start - ready < 400, 'started right after Michael is ready');
+  const held = hive.lastIndexOf('if (hold) useStore.getState().setTeamStarting(true);', ready);
+  assert.ok(held > 0 && ready - held < 300, 'the hold is set before Michael reads as ready');
+  // The chain names each failed step; none is swallowed (Section 2, X9).
+  const chain = hive.slice(hive.indexOf('async function runTeamStart('), hive.indexOf('export async function retryTeamStart('));
+  assert.doesNotMatch(chain, /\.catch\(\(\) => undefined\)/);
+  assert.match(chain, /finally \{\s*if \(hold\) useStore\.getState\(\)\.setTeamStarting\(false\);/, 'a throw can never keep the opening open');
 });
 
 test('members that did not start are named to Michael, who tells the owner', () => {

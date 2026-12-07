@@ -1,6 +1,7 @@
 import type { StoppedMember } from '../shared/agentExit';
 import type { DegradedNotice } from '../shared/degradedNotices';
 import type { Period } from '../shared/teamPerformance';
+import type { FirstDayDetail, FirstDayRecord, FirstDayStep } from '../shared/firstDay';
 import type { JobRun, RunSuggestion } from '../shared/runCompare';
 import type { HeldRow } from '../shared/heldRecord';
 import type { LearnedNote } from '../shared/teamLearning';
@@ -276,6 +277,9 @@ export interface HarnessConfig {
   /** Set once the pack's First task text was taken out of existing team
    *  members' Work styles (docs/designs/first-task-card.md, D1). */
   firstTasksRemoved?: boolean;
+  /** A new office's first day (docs/designs/first-launch-setup.md): setup
+   *  writes started, main records each step. Per office. */
+  firstDay?: FirstDayRecord;
   /** Owner decisions on offered job description updates (shared/workStyleUpdates.ts). */
   workStyleUpdatesDecided?: Record<string, 'use' | 'keep'>;
   harnessHome: string | null;
@@ -834,6 +838,9 @@ const api = {
    *  is false when the card could not go on the board, so the words are kept. With
    *  `edited`, the words are an owner's edited First task from an older Work
    *  style (sourceCard may then be empty: a hire with no pack card). */
+  /** A new office's first day: record a step (main/firstDay.ts). */
+  firstDayStep: (step: FirstDayStep, detail?: FirstDayDetail): Promise<{ ok: boolean; record?: FirstDayRecord }> =>
+    ipcRenderer.invoke('firstDay:step', step, detail ?? {}),
   hiveFirstTask: (sourceCard: string | undefined, agentId: string, name: string, edited?: { ask: string; role?: string; existing?: boolean }): Promise<{ ok: boolean; sent?: boolean; error?: string }> =>
     ipcRenderer.invoke('hive:firstTask', { sourceCard, agentId, name, ...(edited ? { ask: edited.ask, role: edited.role, existing: edited.existing } : {}) }),
   /** Rename an agent's display name. Its id, hive directory, and PTY are unchanged. */

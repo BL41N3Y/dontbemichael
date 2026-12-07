@@ -698,3 +698,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .cth-business-button:hover { background: var(--cth-neutral-soft) !important; }
 .cth-business-row:hover:not(:disabled) { background: var(--cth-neutral-soft) !important; }
 .cth-business-row:disabled { cursor: default !important; opacity: 0.6; }
+/* The first day tour (docs/designs/first-launch-setup.md, Pass 6): its
+   buttons sit on the ink bubble, so their focus ring is the indigo one,
+   offset so it reads against the dark fill. */
+.cth-tour-btn:focus-visible { outline: 2px solid var(--cth-indigo); outline-offset: 2px; }
