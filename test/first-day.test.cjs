@@ -32,6 +32,8 @@ test('the opening holds while the starter team starts, so it never ends with onl
   assert.equal(opening.nextOpening(o, { ...input, teamStarting: true }, now), o, 'held between ready and the first member added');
   const pam = { id: 'pam', name: 'Pam', action: MARK };
   assert.equal(opening.nextOpening(o, { ...input, team: [...michael, pam], arriving: 1, teamStarting: false }, now), o, 'then the member clocking in holds it, as before');
+  // A start that never settles holds it only so long (ship review).
+  assert.equal(opening.nextOpening(o, { ...input, teamStarting: true }, opening.TEAM_HOLD_MS).kind, 'over', 'past the hold limit the opening ends');
 });
 
 test('the hold is only for a launch that adds someone; an office with no team keeps its quiet end', () => {
@@ -93,7 +95,7 @@ test('the setup card: rows from real state, one active row, handed out by the as
 });
 
 test('the 90 s hand out cap ends the card amber; a member who did not start does not hold it', () => {
-  // Value: protects=R3 cap (Michael forgets the assignee), the member failure row with Try again; fails_when=the card waits forever, or a failed member blocks the end; why_new=T4, Section 2; seam=pure setupView
+  // Value: protects=R3 cap (Michael forgets the assignee), the whole card cap (a read that keeps failing), the member failure row with Try again; fails_when=the card waits forever, or a failed member blocks the end; why_new=T4, Section 2; seam=pure setupView
   const forgot = { firstTasks: [{ id: 'pam', name: 'Pam', assignee: undefined }] };
   const before = day.setupView(base({ ...forgot, teamInAt: 0, now: day.HAND_OUT_CAP_MS - 1 }));
   assert.equal(before.capped, false);
@@ -101,6 +103,28 @@ test('the 90 s hand out cap ends the card amber; a member who did not start does
   assert.equal(after.capped, true);
   assert.equal(states(after).tasks, 'amber');
   assert.equal(after.allDone, false, 'the cap ends it, not All set');
+
+  // A read that keeps failing (the schedules, the task board) never keeps the card up for good.
+  const stuck = { schedules: null };
+  assert.equal(day.setupView(base({ ...stuck, shownFor: day.CARD_CAP_MS - 1 })).capped, false);
+  const stalled = day.setupView(base({ ...stuck, shownFor: day.CARD_CAP_MS }));
+  assert.equal(stalled.capped, true, 'the whole card cap ends it');
+  assert.equal(stalled.allDone, false);
+  const boardUnread = day.setupView(base({ starting: true, teamInAt: null, shownFor: day.CARD_CAP_MS }));
+  assert.equal(boardUnread.capped, true, 'a board never read still ends');
+  assert.equal(day.setupView(base({ shownFor: day.CARD_CAP_MS * 2 })).capped, false, 'a card that is all set is never capped');
+  assert.match(read('src/renderer/src/components/FirstDayCard.tsx'), /shownFor: now - started\.current/);
+
+  // A first task card that could not be made: amber, never "handed out" as if whole, and the card still ends.
+  const oneNotMade = day.setupView(base({ firstTasks: [{ id: 'pam', name: 'Pam', assignee: 'pam' }], notMade: 1 }));
+  assert.equal(states(oneNotMade).tasks, 'amber');
+  assert.equal(oneNotMade.allDone, true, 'the rest carries on');
+  const noneMade = day.setupView(base({ firstTasks: [], notMade: 2 }));
+  assert.equal(states(noneMade).tasks, 'amber', 'every card failing still shows the row');
+  const cardSrc = read('src/renderer/src/components/FirstDayCard.tsx');
+  assert.match(cardSrc, /notMade: teamStart\?\.firstTaskFailed\.length \?\? 0/);
+  // A start that threw part way names nobody: anyone expected who never reached the floor did not start.
+  assert.match(cardSrc, /if \(!starting && openingOver\) for \(const id of expected\) if \(!onFloor\(id\) && !failedIds\.has\(id\)\) failedIds\.set\(id, nameOf\(id\)\);/);
 
   const failed = day.setupView(base({ failed: ['Oscar'], floor: [{ id: 'pam', name: 'Pam', clockingIn: false }] }));
   const row = failed.rows.find((r) => r.key === 'team');

@@ -9,7 +9,8 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, rmSync, writeFileSync, type Stats } from 'node:fs';
 import { openNoFollow } from './noFollow';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
+import { isSameOrInside } from './pathInside';
 import { attachmentKind } from '../shared/attachmentKind';
 import { extensionOf } from '../shared/askFiles';
 import { cleanFolderName } from '../shared/folderName';
@@ -133,12 +134,12 @@ export function saveAttachmentFile(
 /** A file's bytes and identity through one open handle. Null when it is not a
  *  plain file with one name. Never blocks: a named pipe with no writer would
  *  otherwise stop the whole app. */
-function readPlainFile(path: string, oneName = true): { bytes: Buffer; st: Stats } | null {
+function readPlainFile(path: string): { bytes: Buffer; st: Stats } | null {
   let fd: number;
   try { fd = openNoFollow(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)); } catch { return null; }
   try {
     const st = fstatSync(fd);
-    if (!st.isFile() || (oneName && st.nlink !== 1)) return null;
+    if (!st.isFile() || st.nlink !== 1) return null;
     if (st.size > ATTACHMENT_MAX_BYTES) throw new AttachmentSaveError('That file is too big to send on.');
     const bytes = Buffer.alloc(st.size);
     let got = 0;
@@ -207,13 +208,34 @@ export function handOverAttachment(
   return saveAttachmentFile({ folder: input.toFolder, name: basename(real), ending: kind.ending, bytes }, mark);
 }
 
+/** Folders under the home folder that hold keys and logins: no file in them
+ *  is copied for an agent, whoever attached it (ship review, 2026-12-07). */
+export const SECRET_FOLDERS = ['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.azure', join('.config', 'gcloud'), join('.config', 'gh')];
+
+/**
+ * Whether a file (by its real path) is one no agent may be handed: a login
+ * file, anything in `folders` (the app's private folder, Claude's own) or in
+ * a secret folder of `home`. Each is compared by its own path and its real
+ * path, so a login file or folder that is itself a link is still caught.
+ */
+export function ownerFileRefused(input: { home: string; folders: ReadonlyArray<string>; files: ReadonlyArray<string> }): (realPath: string) => boolean {
+  const both = (p: string): string[] => {
+    const plain = resolve(p);
+    try { return [plain, realpathSync(plain)]; } catch { return [plain]; }
+  };
+  const dirs = [...input.folders, ...SECRET_FOLDERS.map((d) => join(input.home, d))].flatMap(both);
+  const files = new Set(input.files.flatMap(both));
+  return (real) => files.has(resolve(real)) || dirs.some((d) => isSameOrInside(d, real));
+}
+
 /**
  * Files the owner attached to an Ask me answer, copied into the asking
  * member's own folder so the member can read them wherever the owner keeps
  * them (owner, 2026-12-07: statements attached from Dropbox never reached
  * Pam). The owner chose each file, so any kind goes, under its own ending,
  * never executable and with no download mark. `refused` names what no agent
- * may hold (login files, the app's private folder). A file that can't be
+ * may hold (login files, the app's private folder); a file with a second name
+ * (a hard link) is refused too, since the path check can't see through it. A file that can't be
  * copied keeps its own path and is named in `failed`.
  */
 export function copyOwnerFiles(input: {
@@ -227,8 +249,11 @@ export function copyOwnerFiles(input: {
     try {
       const real = realpathSync(f.path);
       if (input.refused(real)) throw new AttachmentSaveError('refused');
-      const read = readPlainFile(real, false);
-      if (!read) throw new AttachmentSaveError('not a plain file');
+      // One name only, as for every file the app reads for an agent: a hard
+      // link a member planted in its own folder would otherwise carry a
+      // login file out under an innocent name (ship review, 2026-12-07).
+      const read = readPlainFile(real);
+      if (!read) throw new AttachmentSaveError('not a plain file with one name');
       const ending = /^[a-z0-9]{1,10}$/.test(extensionOf(f.name)) ? extensionOf(f.name) : '';
       const path = saveAttachmentFile({ folder: input.folder, name: f.name, ending, bytes: read.bytes, subfolder: OWNER_FILES_FOLDER }, () => {});
       files.push({ path, name: basename(path) });

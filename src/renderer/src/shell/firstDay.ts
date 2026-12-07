@@ -33,6 +33,11 @@ export const HAND_OUT_CAP_MS = 90_000;
 /** How long "All set" stays (R3), and the cap's amber card. */
 export const ALL_SET_MS = 2_000;
 export const CAP_SHOWN_MS = 4_000;
+/** The longest the card stays up, whatever holds it: a read that keeps
+ *  failing (the schedules, the task board) must never leave "Setting up"
+ *  on the floor for good (ship review, 2026-12-07). Past the opening's own
+ *  cap and the hand out cap, with room for a slow first start. */
+export const CARD_CAP_MS = 300_000;
 
 /** Whether this launch's team start adds anyone, so the opening must hold for
  *  it. Never for an office with no team (its opening ends once Michael is in,
@@ -61,16 +66,22 @@ export interface SetupInput {
   /** First task cards to hand out, by member, with the card's assignee as the
    *  task board last read it (undefined: not read yet). */
   firstTasks: ReadonlyArray<{ id: string; name: string; assignee?: string }>;
+  /** How many first task cards could not be made: the row says so, amber,
+   *  and never reads as all handed out. */
+  notMade?: number;
   /** When the team row first checked off, for the hand out cap. */
   teamInAt: number | null;
   now: number;
+  /** How long the card has been up (ms), for the whole card cap. */
+  shownFor?: number;
 }
 
 export interface SetupView {
   rows: SetupRow[];
   /** Every row checked off (a member who did not start does not hold it). */
   allDone: boolean;
-  /** The hand out cap passed with work not handed out. */
+  /** The hand out cap passed with work not handed out, or the whole card
+   *  cap passed with any row still open. */
   capped: boolean;
   /** The team row checked off at this render (amber counts). */
   teamIn: boolean;
@@ -103,7 +114,8 @@ export function setupView(i: SetupInput): SetupView {
     rows.push({ key: 'schedules', state: scheduled ? (i.schedulesFailed ? 'amber' : 'done') : 'coming', ...(scheduled ? { schedules: i.schedules ?? 0, someFailed: i.schedulesFailed } : {}) });
     // Known only once the team start is done; a team with no first tasks has no row.
     const tasks = i.firstTasks;
-    if (i.starting || tasks.length > 0) {
+    const notMade = i.notMade ?? 0;
+    if (i.starting || tasks.length > 0 || notMade > 0) {
       const handed = tasks.filter((t) => t.assignee === t.id);
       handedOut = !i.starting && handed.length === tasks.length;
       capped = !handedOut && teamIn && i.teamInAt !== null && i.now - i.teamInAt >= HAND_OUT_CAP_MS;
@@ -111,7 +123,7 @@ export function setupView(i: SetupInput): SetupView {
       const next = tasks.find((t) => t.assignee !== t.id);
       rows.push({
         key: 'tasks',
-        state: handedOut ? 'done' : capped ? 'amber' : 'coming',
+        state: handedOut ? (notMade > 0 ? 'amber' : 'done') : capped ? 'amber' : 'coming',
         ...(tasks.length ? { count: { n: handed.length, total: tasks.length } } : {}),
         ...(last && next ? { handedLast: last.name, next: next.name } : {}),
         ...(capped ? { capped: true } : {})
@@ -121,8 +133,11 @@ export function setupView(i: SetupInput): SetupView {
   // The first unfinished row is the one being worked on.
   const first = rows.find((r) => r.state === 'coming');
   if (first) first.state = 'active';
-  const allDone = rows.every((r) => r.state === 'done' || (r.state === 'amber' && r.key !== 'tasks'));
-  return { rows, allDone, capped, teamIn: hasTeam ? teamIn : i.godReady, handedOut: hasTeam ? handedOut : true };
+  // Amber that is not the cap (a member who did not start, a schedule or a
+  // first task not made) ends the card: the rest carries on.
+  const allDone = rows.every((r) => r.state === 'done' || (r.state === 'amber' && !r.capped));
+  const stalled = !allDone && (i.shownFor ?? 0) >= CARD_CAP_MS;
+  return { rows, allDone, capped: capped || stalled, teamIn: hasTeam ? teamIn : i.godReady, handedOut: hasTeam ? handedOut : true };
 }
 
 /** The tour's steps (R9): your team (only when someone is on the floor),

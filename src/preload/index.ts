@@ -833,14 +833,14 @@ const api = {
   /** Persist a hire/job role to hive registry.json + identity.md (no respawn). */
   hivePatchAgentRole: (id: string, role: string): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('hive:patchAgentRole', id, role),
+  /** A new office's first day: record a step (main/firstDay.ts). */
+  firstDayStep: (step: FirstDayStep, detail?: FirstDayDetail): Promise<{ ok: boolean; record?: FirstDayRecord }> =>
+    ipcRenderer.invoke('firstDay:step', step, detail ?? {}),
   /** A hire's first task: its card, and a request to Michael to hand it out.
    *  Once per hire; `sent` is false when there was nothing to send, and `ok`
    *  is false when the card could not go on the board, so the words are kept. With
    *  `edited`, the words are an owner's edited First task from an older Work
    *  style (sourceCard may then be empty: a hire with no pack card). */
-  /** A new office's first day: record a step (main/firstDay.ts). */
-  firstDayStep: (step: FirstDayStep, detail?: FirstDayDetail): Promise<{ ok: boolean; record?: FirstDayRecord }> =>
-    ipcRenderer.invoke('firstDay:step', step, detail ?? {}),
   hiveFirstTask: (sourceCard: string | undefined, agentId: string, name: string, edited?: { ask: string; role?: string; existing?: boolean }): Promise<{ ok: boolean; sent?: boolean; error?: string }> =>
     ipcRenderer.invoke('hive:firstTask', { sourceCard, agentId, name, ...(edited ? { ask: edited.ask, role: edited.role, existing: edited.existing } : {}) }),
   /** Rename an agent's display name. Its id, hive directory, and PTY are unchanged. */
@@ -858,11 +858,11 @@ const api = {
     ipcRenderer.invoke('hive:clearedState', id),
   /** Undo a clear: restart the agent into its earlier conversation. */
   restoreConversation: (id: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('agent:restoreConversation', id),
-  /** Keep the owner's Ask me answer as an owner note for the raising agent's memory. */
   /** Copies files the owner attached into the folder of the agent they go to. */
   copyOwnerFiles: (agentId: string, files: Array<{ path: string; name: string }>): Promise<
     { ok: true; files: Array<{ path: string; name: string }>; failed: string[] } | { ok: false }
   > => ipcRenderer.invoke('ownerFiles:copy', agentId, files),
+  /** Keep the owner's Ask me answer as an owner note for the raising agent's memory. */
   hiveRememberOwnerAnswer: (p: { agentId: string; task: string; taskId: string; q: string; a: string }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke('hive:rememberOwnerAnswer', p),
   hiveMemory: (id: string): Promise<string> => ipcRenderer.invoke('hive:memory', id),

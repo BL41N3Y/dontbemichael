@@ -2092,6 +2092,7 @@
     "replyingTo": "Replying to: {{text}}",
     "cancelReply": "Stop replying",
     "notSentNow": "Not sent. Try again.",
+    "filesNotCopied": "Couldn't copy {{files}} for {{godName}}, so nothing was sent. Remove it or try again.",
     "countNew": "{{count}} new from {{godName}}",
     "countWaiting": "{{godName}} is waiting for you",
     "status": {

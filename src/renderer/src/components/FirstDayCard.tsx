@@ -100,7 +100,13 @@ export function FirstDayCard({ show, config }: { show: boolean; config: HarnessC
   }, [teamStart, expected, feed.tasks, agents]);
 
   const now = Date.now();
-  const failed = (teamStart?.failed ?? []).filter((m) => !agents.some((a) => a.id === m.id)).map((m) => m.name);
+  // Who did not start: the ones the start named, and, once the start chain
+  // is over and the opening done, anyone expected who never reached the
+  // floor (a start that threw part way names nobody; ship review).
+  const onFloor = (id: string): boolean => agents.some((a) => a.id === id);
+  const failedIds = new Map((teamStart?.failed ?? []).filter((m) => !onFloor(m.id)).map((m) => [m.id, m.name]));
+  if (!starting && openingOver) for (const id of expected) if (!onFloor(id) && !failedIds.has(id)) failedIds.set(id, nameOf(id));
+  const failed = [...failedIds.values()];
   const view = setupView({
     godReady: godStatus === 'ready',
     expected,
@@ -113,8 +119,10 @@ export function FirstDayCard({ show, config }: { show: boolean; config: HarnessC
     schedules: !starting && missionsStatus === 'ready' ? missions.filter((m) => m.enabled).length : null,
     schedulesFailed: !!teamStart?.schedulesFailed,
     firstTasks: tasks,
+    notMade: teamStart?.firstTaskFailed.length ?? 0,
     teamInAt: teamInAt.current,
-    now
+    now,
+    shownFor: now - started.current
   });
   if (view.teamIn && teamInAt.current === null) teamInAt.current = now;
 
@@ -159,7 +167,7 @@ export function FirstDayCard({ show, config }: { show: boolean; config: HarnessC
       case 'tasks': {
         const notSet = teamStart?.firstTaskFailed.length ? t('office.firstDay.tasksNotSet', { names: joined(teamStart.firstTaskFailed) }) : undefined;
         if (r.capped) return { key: r.key, state: r.state, text: t('office.firstDay.capped', { name: godName }), sub: notSet };
-        if (r.state === 'done') return { key: r.key, state: r.state, text: t('office.firstDay.tasksDone') };
+        if (r.state === 'done' || r.state === 'amber') return { key: r.key, state: r.state, text: t('office.firstDay.tasksDone'), sub: notSet };
         const next = r.handedLast && r.next ? t('office.firstDay.tasksNext', { name: r.handedLast, next: r.next }) : undefined;
         return { key: r.key, state: r.state, text: t('office.firstDay.tasksNow'), count, sub: next && notSet ? <>{next} {notSet}</> : next ?? notSet };
       }

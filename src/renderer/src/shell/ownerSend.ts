@@ -22,9 +22,10 @@ const COMMANDS: ReadonlySet<string> = new Set([
  * R3, R6, R7): a known command is typed into his terminal as before; anything
  * else is filed as the owner's question and handed to him as its own work
  * order, and the dock opens on it. Resolves false when filing failed, so the
- * composer keeps the draft.
+ * composer keeps the draft; `notCopied` hears which attached files could not
+ * be copied, so the composer can name them instead of a bare "Not sent".
  */
-export async function sendToMichael(godId: string, text: string, attachments: Array<{ path: string; name: string }>, reply?: { inReplyTo: string; conversation: string }): Promise<boolean> {
+export async function sendToMichael(godId: string, text: string, attachments: Array<{ path: string; name: string }>, reply?: { inReplyTo: string; conversation: string }, notCopied?: (names: string[]) => void): Promise<boolean> {
   // Attached files are copied into Michael's folder first and the message
   // names the copies (owner, 2026-12-07): he hands on only files from his own
   // folder, and a member can't open a Dropbox path. A file that can't be
@@ -32,7 +33,7 @@ export async function sendToMichael(godId: string, text: string, attachments: Ar
   let given = attachments;
   if (attachments.length) {
     const copied = await window.cth.copyOwnerFiles(godId, attachments).catch(() => ({ ok: false as const }));
-    if (copied.ok && copied.failed.length) return false;
+    if (copied.ok && copied.failed.length) { notCopied?.(copied.failed); return false; }
     if (copied.ok) given = copied.files;
   }
   const body = withAttachments(text, given);

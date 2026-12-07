@@ -59,7 +59,8 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
   // A question to Michael on its way, and whether the last one failed (R3), as
   // in the bottom bar: no double send, and the owner hears it didn't go.
   const [godSending, setGodSending] = useState(false);
-  const [godFailed, setGodFailed] = useState(false);
+  // Not sent: true, or the attached files that could not be copied.
+  const [godFailed, setGodFailed] = useState<boolean | string[]>(false);
   const [dragOver, setDragOver] = useState(false);
 
   const addAttachments = (incoming: Attachment[]) =>
@@ -106,9 +107,10 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
       if (godSending) return;
       setGodSending(true);
       setGodFailed(false);
-      void sendToMichael(agent.id, text, attachments).then((ok) => {
+      let notCopied: string[] | null = null;
+      void sendToMichael(agent.id, text, attachments, undefined, (names) => { notCopied = names; }).then((ok) => {
         setGodSending(false);
-        if (!ok) { setGodFailed(true); return; }
+        if (!ok) { setGodFailed(notCopied ?? true); return; }
         setText('');
         setAttachments([]);
       });
@@ -320,7 +322,7 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
       {/* Composer — full-width input above a single tidy control bar (cc-ui-polish),
           with file/image attachment chips + paste-to-attach (rich-composer). */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {godFailed && <div role="alert" style={{ fontSize: 11, color: 'var(--cth-ink-2)' }}>{t('dock.notSentNow')}</div>}
+        {godFailed && <div role="alert" style={{ fontSize: 11, color: 'var(--cth-ink-2)' }}>{Array.isArray(godFailed) ? t('dock.filesNotCopied', { files: godFailed.join(', '), godName: agent.name }) : t('dock.notSentNow')}</div>}
         <textarea
           className="cth-input"
           value={text}

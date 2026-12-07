@@ -99,7 +99,7 @@ test('only a known slash command goes to the terminal; paths and words become qu
   const send = read('src/renderer/src/shell/ownerSend.ts');
   assert.match(send, /\.filter\(\(c\) => c\.kind === 'slash'\)/);
   assert.match(send, /enqueueMessage\(godId, body, \{ instruction: res\.workOrder, ownerRequestId: res\.id \}\)/);
-  assert.match(read('src/renderer/src/components/MessageQueueComposer.tsx'), /if \(agent\.isGod\) \{\s*if \(godSending\) return;[\s\S]{0,120}void sendToMichael\(agent\.id, text, attachments\)/);
+  assert.match(read('src/renderer/src/components/MessageQueueComposer.tsx'), /if \(agent\.isGod\) \{\s*if \(godSending\) return;[\s\S]{0,200}void sendToMichael\(agent\.id, text, attachments, undefined, \(names\) => \{ notCopied = names; \}\)/);
   // Claimed in main before it is typed (Codex P1), never after.
   assert.match(read('src/renderer/src/hooks/useHive.ts'), /if \(next\.ownerRequestId\) \{\n        const claim = await window\.cth\.ownerDelivered\(next\.ownerRequestId\)/);
   // Claimed before typing, a question that can't be typed stays Michael's through his every-turn list.
@@ -440,7 +440,7 @@ test('Reply shows under a waiting question back and under the latest answer, and
   assert.match(dock, /canReply=\{canReply\.has\(it\)\}/);
   assert.match(dock, /onReply=\{\(\) => question && onReply\(\{ inReplyTo: it\.id, conversation: question\.conversation, text: firstSentence\(it\.text\) \}\)\}/);
   const bar = read('src/renderer/src/shell/BottomBar.tsx');
-  assert.match(bar, /sendToMichael\(godId, text, attachments, replyTo \? \{ inReplyTo: replyTo\.inReplyTo, conversation: replyTo\.conversation \} : undefined\)/);
+  assert.match(bar, /sendToMichael\(godId, text, attachments, replyTo \? \{ inReplyTo: replyTo\.inReplyTo, conversation: replyTo\.conversation \} : undefined, \(names\) => \{ notCopied = names; \}\)/);
   assert.match(read('src/renderer/src/shell/ownerSend.ts'), /window\.cth\.ownerAsk\(\{ text: body, \.\.\.\(reply \?\? \{\}\) \}\)/);
 });
 

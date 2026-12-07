@@ -27,6 +27,9 @@ export type OfficeOpening =
 /** The opening never ends before the saved team has had its chance to come
  *  back: the automatic restore starts 2.5 s after launch (useRestoreTeam.ts). */
 export const OPENING_SETTLE_MS = 4_000;
+/** The longest the opening waits on a team start: a start that never
+ *  settles must not keep the opening up for the session (ship review). */
+export const TEAM_HOLD_MS = 300_000;
 /** How long "Everyone's in" stays before it fades. */
 export const DONE_SHOWN_MS = 2_000;
 /** How long the cap's note ("Toby hasn't clocked in") stays before it fades. */
@@ -104,7 +107,8 @@ export function nextOpening(o: OfficeOpening, input: OpeningInput, now: number):
   if (o.kind === 'over') return o;
   if (o.kind === 'done') return now - o.at >= DONE_SHOWN_MS ? { kind: 'over' } : o;
   if (o.kind === 'short') return now - o.at >= SHORT_SHOWN_MS ? { kind: 'over' } : o;
-  if (now - o.since < OPENING_SETTLE_MS || input.restoring || input.teamStarting || input.arriving > 0) return o;
+  const holdForTeam = !!input.teamStarting && now - o.since < TEAM_HOLD_MS;
+  if (now - o.since < OPENING_SETTLE_MS || input.restoring || holdForTeam || input.arriving > 0) return o;
   // An office with no team ends quietly once Michael is in: the empty floor
   // has its own card, and there is nobody to have been waiting for. Michael
   // alone on the floor is still no team.

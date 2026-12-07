@@ -19,7 +19,7 @@ import { resolveCommand as resolveCliCommand, userShellPath, userShellDoNotTrack
 import { buildPtyEnv } from './ptyEnv';
 import { isSameOrInside } from './pathInside';
 import { extractDocumentTextApart } from './docTextProcess';
-import { AttachmentSaveError, TEAMMATE_FILES_FOLDER, copyOwnerFiles, handOverAttachment, inAttachmentsFolder, markFromOutsideNow, saveAttachmentFile, saveFilesInOrder } from './attachmentSave';
+import { AttachmentSaveError, TEAMMATE_FILES_FOLDER, copyOwnerFiles, handOverAttachment, ownerFileRefused, inAttachmentsFolder, markFromOutsideNow, saveAttachmentFile, saveFilesInOrder } from './attachmentSave';
 import { OutgoingFiles, parseAttachPaths, readerLaunch, realWalls, type ReaderWalls } from './outgoingFiles';
 import { readOneFile } from './fileReader';
 import { attachmentKind } from '../shared/attachmentKind';
@@ -5594,7 +5594,6 @@ ipcMain.handle('agent:restoreConversation', (_evt, id: unknown) => {
   try { liveWebContents()?.send('power:resume', { reason: 'restore-conversation', awayMs: 0, dead: [ptyId], total: 1 }); } catch { /* window gone */ }
   return { ok: true };
 });
-/** The owner's Ask me answer, kept as an owner note for the raising agent's memory (ownerNotes.ts). */
 /** Files the owner attached, copied into the folder of the agent they are for
  *  before the message goes (owner, 2026-12-07): an Ask me answer's go to the
  *  member who asked, Talk to Michael's to Michael. A member reads only its
@@ -5603,20 +5602,23 @@ ipcMain.handle('agent:restoreConversation', (_evt, id: unknown) => {
  *  not started): ok false, and the message keeps the owner's own paths. */
 ipcMain.handle('ownerFiles:copy', (_evt, agentId: unknown, files: unknown) => {
   if (typeof agentId !== 'string' || !Array.isArray(files)) return { ok: false as const };
-  const list = files
-    .filter((f): f is { path: string; name: string } => !!f && typeof (f as { path?: unknown }).path === 'string' && typeof (f as { name?: unknown }).name === 'string')
-    .slice(0, 50);
+  const all = files
+    .filter((f): f is { path: string; name: string } => !!f && typeof (f as { path?: unknown }).path === 'string' && typeof (f as { name?: unknown }).name === 'string');
+  // Past 50, the rest are named as not copied, so the owner hears of them
+  // instead of the message quietly leaving them out.
+  const list = all.slice(0, 50);
   const folder = attachmentFolder(agentId);
   if (!folder || !list.length) return { ok: false as const };
   const home = readConfig().harnessHome;
-  const shut = [
-    ...(home ? [join(expandTilde(home), 'private')] : []),
-    claudeProjectsRoot()
-  ];
-  const keys = new Set(credentialFiles().map((f) => resolve(f)));
-  const refused = (real: string): boolean => keys.has(resolve(real)) || shut.some((dir) => isSameOrInside(dir, real));
-  return { ok: true as const, ...copyOwnerFiles({ folder, files: list, refused }) };
+  const refused = ownerFileRefused({
+    home: homedir(),
+    folders: [...(home ? [join(expandTilde(home), 'private')] : []), dirname(claudeProjectsRoot())],
+    files: credentialFiles()
+  });
+  const copied = copyOwnerFiles({ folder, files: list, refused });
+  return { ok: true as const, files: copied.files, failed: [...copied.failed, ...all.slice(50).map((f) => f.name)] };
 });
+/** The owner's Ask me answer, kept as an owner note for the raising agent's memory (ownerNotes.ts). */
 ipcMain.handle('hive:rememberOwnerAnswer', (_evt, p: unknown) => {
   const o = (p ?? {}) as { agentId?: unknown; task?: unknown; taskId?: unknown; q?: unknown; a?: unknown };
   if (typeof o.agentId !== 'string' || typeof o.q !== 'string' || typeof o.a !== 'string') return { ok: false };
