@@ -19,7 +19,7 @@ import { resolveCommand as resolveCliCommand, userShellPath, userShellDoNotTrack
 import { buildPtyEnv } from './ptyEnv';
 import { isSameOrInside } from './pathInside';
 import { extractDocumentTextApart } from './docTextProcess';
-import { AttachmentSaveError, TEAMMATE_FILES_FOLDER, handOverAttachment, inAttachmentsFolder, markFromOutsideNow, saveAttachmentFile, saveFilesInOrder } from './attachmentSave';
+import { AttachmentSaveError, TEAMMATE_FILES_FOLDER, copyOwnerFiles, handOverAttachment, inAttachmentsFolder, markFromOutsideNow, saveAttachmentFile, saveFilesInOrder } from './attachmentSave';
 import { OutgoingFiles, parseAttachPaths, readerLaunch, realWalls, type ReaderWalls } from './outgoingFiles';
 import { readOneFile } from './fileReader';
 import { attachmentKind } from '../shared/attachmentKind';
@@ -183,7 +183,7 @@ import { claudeCliFlags, claudeCliVersion, lastClaudeCliVersion } from './claude
 import { AUTO_FAILURE_REPORTS } from '../shared/buildFeatures';
 import { APP_NAME, APP_DATA_DIR, APP_URL_SCHEME } from '../shared/appName';
 import { copyOfficeData, homeFolderStatus, homeReadyAtLaunch } from './homeFolder';
-import { backfillOfficeRecord, findOffice, folderLayoutFor, isUsableTeamFolder, officeSwitchGuard, readOfficeRecord, syncOfficeRecord } from './officeFile';
+import { backfillOfficeRecord, credentialFiles, findOffice, folderLayoutFor, isUsableTeamFolder, officeSwitchGuard, readOfficeRecord, syncOfficeRecord } from './officeFile';
 import { addBusiness, adoptOpenOffice, businessDraft, businessNameAt, currentOfficeId, listBusinesses, migrateToOfficeSettings, neverOpenedBusiness, noteOfficeClosed, officeClaudeDir, officesAfterMove, relocateBusiness, removeMissingBusiness, removeUnfinishedBusiness, saveBusinessDraft } from './officeSettings';
 import { folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
@@ -5595,6 +5595,27 @@ ipcMain.handle('agent:restoreConversation', (_evt, id: unknown) => {
   return { ok: true };
 });
 /** The owner's Ask me answer, kept as an owner note for the raising agent's memory (ownerNotes.ts). */
+/** Files the owner attached to an Ask me answer, copied into the asking
+ *  member's own folder first (owner, 2026-12-07): a member reads only its own
+ *  folders, so the answer names the copies, not the owner's Dropbox paths.
+ *  No folder yet (a member not started): ok false, and the answer keeps the
+ *  owner's own paths. */
+ipcMain.handle('askMe:ownerFiles', (_evt, agentId: unknown, files: unknown) => {
+  if (typeof agentId !== 'string' || !Array.isArray(files)) return { ok: false as const };
+  const list = files
+    .filter((f): f is { path: string; name: string } => !!f && typeof (f as { path?: unknown }).path === 'string' && typeof (f as { name?: unknown }).name === 'string')
+    .slice(0, 50);
+  const folder = attachmentFolder(agentId);
+  if (!folder || !list.length) return { ok: false as const };
+  const home = readConfig().harnessHome;
+  const shut = [
+    ...(home ? [join(expandTilde(home), 'private')] : []),
+    claudeProjectsRoot()
+  ];
+  const keys = new Set(credentialFiles().map((f) => resolve(f)));
+  const refused = (real: string): boolean => keys.has(resolve(real)) || shut.some((dir) => isSameOrInside(dir, real));
+  return { ok: true as const, ...copyOwnerFiles({ folder, files: list, refused }) };
+});
 ipcMain.handle('hive:rememberOwnerAnswer', (_evt, p: unknown) => {
   const o = (p ?? {}) as { agentId?: unknown; task?: unknown; taskId?: unknown; q?: unknown; a?: unknown };
   if (typeof o.agentId !== 'string' || typeof o.q !== 'string' || typeof o.a !== 'string') return { ok: false };

@@ -81,6 +81,7 @@
     "areaQuestion": "{{dept}} question",
     "areaQuestionFrom": "{{dept}} question, from {{name}}",
     "mailFailed": "Couldn't save that. Try again.",
+    "filesNotCopied": "Couldn't copy {{files}} for the team, so nothing was sent. Remove it or try again.",
     "report": "Report",
     "gotIt": "Got it",
     "skipNotice": "Don't show me these",

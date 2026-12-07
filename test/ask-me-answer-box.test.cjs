@@ -42,7 +42,7 @@ test('files attach on the card by paste, drop or the paperclip, and go with the 
   assert.match(src, /onDragOver=\{\(e\) => \{ if \(e\.dataTransfer\.types\.includes\('Files'\)\) e\.preventDefault\(\); \}\}/);
   assert.match(src, /addFiles\(row\.key, dropped\);/);
   assert.equal((src.match(/<AddFileButton onPick=\{\(\) => void pickFiles\(row\.key\)\}/g) ?? []).length, 2, 'a paperclip in both layouts');
-  assert.match(src, /const text = withAttachments\(words, files\);/);
+  assert.match(src, /const text = withAttachments\(words, given\);/);
   assert.match(src, /const toSend = pickedNote && !draft\.trim\(\) && !files\.length \? '' : answerFor\(row, shape\);/);
   assert.match(src, /disabled=\{\(!toSend && !files\.length\) \|\| sending === row\.key\}/);
   assert.match(src, /disabled=\{\(!draft\.trim\(\) && !files\.length\) \|\| sending === row\.key\}/);

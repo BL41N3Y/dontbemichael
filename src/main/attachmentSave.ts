@@ -11,6 +11,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSy
 import { openNoFollow } from './noFollow';
 import { basename, dirname, join, relative } from 'node:path';
 import { attachmentKind } from '../shared/attachmentKind';
+import { extensionOf } from '../shared/askFiles';
 import { cleanFolderName } from '../shared/folderName';
 
 /** The biggest attachment a member saves, about what email carries at all. */
@@ -22,6 +23,11 @@ export const ATTACHMENTS_FOLDER = 'Email attachments';
 /** Where files a teammate handed over from its own folder land, inside the
  *  receiving member's folder (agent-attach-files.md, teammate hand-off). */
 export const TEAMMATE_FILES_FOLDER = 'From teammates';
+
+/** Where files the owner attached to an Ask me answer land, inside the asking
+ *  member's folder. A member reads only its own folders, so a path in the
+ *  owner's Dropbox or Downloads was out of its reach (owner, 2026-12-07). */
+export const OWNER_FILES_FOLDER = 'From the owner';
 
 const COPIES_MAX = 50;
 
@@ -92,7 +98,7 @@ export function saveAttachmentFile(
   const dir = attachmentsDir(input.folder, input.subfolder);
   const stem = attachmentStem(input.name);
   for (let n = 1; n <= COPIES_MAX; n++) {
-    const path = join(dir, `${stem}${n === 1 ? '' : ` (${n})`}.${input.ending}`);
+    const path = join(dir, `${stem}${n === 1 ? '' : ` (${n})`}${input.ending ? `.${input.ending}` : ''}`);
     let fd: number;
     try {
       // Exclusive and no following a link: nothing already there is touched.
@@ -121,18 +127,18 @@ export function saveAttachmentFile(
     mark(path);
     return path;
   }
-  throw new AttachmentSaveError('Too many files with this name in your Email attachments folder.');
+  throw new AttachmentSaveError(`Too many files with this name in your ${input.subfolder ?? ATTACHMENTS_FOLDER} folder.`);
 }
 
 /** A file's bytes and identity through one open handle. Null when it is not a
  *  plain file with one name. Never blocks: a named pipe with no writer would
  *  otherwise stop the whole app. */
-function readPlainFile(path: string): { bytes: Buffer; st: Stats } | null {
+function readPlainFile(path: string, oneName = true): { bytes: Buffer; st: Stats } | null {
   let fd: number;
   try { fd = openNoFollow(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)); } catch { return null; }
   try {
     const st = fstatSync(fd);
-    if (!st.isFile() || st.nlink !== 1) return null;
+    if (!st.isFile() || (oneName && st.nlink !== 1)) return null;
     if (st.size > ATTACHMENT_MAX_BYTES) throw new AttachmentSaveError('That file is too big to send on.');
     const bytes = Buffer.alloc(st.size);
     let got = 0;
@@ -199,4 +205,38 @@ export function handOverAttachment(
   const kind = attachmentKind(bytes, basename(real));
   if (!kind) throw new AttachmentSaveError('That is not a kind of file the office takes in, so it was not sent on.');
   return saveAttachmentFile({ folder: input.toFolder, name: basename(real), ending: kind.ending, bytes }, mark);
+}
+
+/**
+ * Files the owner attached to an Ask me answer, copied into the asking
+ * member's own folder so the member can read them wherever the owner keeps
+ * them (owner, 2026-12-07: statements attached from Dropbox never reached
+ * Pam). The owner chose each file, so any kind goes, under its own ending,
+ * never executable and with no download mark. `refused` names what no agent
+ * may hold (login files, the app's private folder). A file that can't be
+ * copied keeps its own path and is named in `failed`.
+ */
+export function copyOwnerFiles(input: {
+  folder: string;
+  files: ReadonlyArray<{ path: string; name: string }>;
+  refused: (realPath: string) => boolean;
+}): { files: Array<{ path: string; name: string }>; failed: string[] } {
+  const files: Array<{ path: string; name: string }> = [];
+  const failed: string[] = [];
+  for (const f of input.files) {
+    try {
+      const real = realpathSync(f.path);
+      if (input.refused(real)) throw new AttachmentSaveError('refused');
+      const read = readPlainFile(real, false);
+      if (!read) throw new AttachmentSaveError('not a plain file');
+      const ending = /^[a-z0-9]{1,10}$/.test(extensionOf(f.name)) ? extensionOf(f.name) : '';
+      const path = saveAttachmentFile({ folder: input.folder, name: f.name, ending, bytes: read.bytes, subfolder: OWNER_FILES_FOLDER }, () => {});
+      files.push({ path, name: basename(path) });
+    } catch (e) {
+      console.warn('[ask me] owner file not copied:', f.name, e instanceof Error ? e.message : e);
+      failed.push(f.name);
+      files.push(f);
+    }
+  }
+  return { files, failed };
 }

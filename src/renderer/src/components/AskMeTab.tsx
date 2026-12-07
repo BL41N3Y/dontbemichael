@@ -11,7 +11,7 @@ import { AgentAvatar } from './AgentAvatar';
 import { AllClearTipCard, AnswersSent } from './AllClearTipCard';
 import { type HiveTask, type HumanQA } from './TasksKanban';
 import { compareByNewestAsk } from './askMeOrder';
-import { answerMessages, askAsText, isAnswered, isReport, isWithdrawn, labeledAnswer, openAskIndexes, openReportIndexes, partAnswerText, raiserOf, readAskShape, type AskShape } from '@shared/askMeRouting';
+import { MICHAEL_ID, answerMessages, askAsText, isAnswered, isReport, isWithdrawn, labeledAnswer, openAskIndexes, openReportIndexes, partAnswerText, raiserOf, readAskShape, type AskShape } from '@shared/askMeRouting';
 import { noticeKindOf } from '@shared/noticeCards';
 import { isComposingKey } from '@shared/imeGuard';
 import { ScheduleRequestCards } from './ScheduleRequestCards';
@@ -148,6 +148,8 @@ export function AskMeTab() {
   const [sending, setSending] = useState<string | null>(null);
   // The row whose last Reply did not save, so its card can say so.
   const [failed, setFailed] = useState<string | null>(null);
+  // Attached files that could not be copied for the member: the answer waits.
+  const [filesFailed, setFilesFailed] = useState<{ key: string; names: string[] } | null>(null);
   // The open row: undefined means the newest, null means none.
   const [openId, setOpenId] = useState<string | null | undefined>(undefined);
   // Which cards have their "holding up" list open.
@@ -333,8 +335,7 @@ export function AskMeTab() {
     // alone is a whole answer.
     const files = override === undefined ? (useStore.getState().answerFiles[row.key] ?? []) : [];
     const words = override ?? answerFor(row, shape);
-    const text = withAttachments(words, files);
-    if (!text || sending) return false;
+    if (!withAttachments(words, files) || sending) return false;
     // Whether the card itself took the answer (FoundationCard writes the
     // foundations then, even if a message after it failed).
     let onCard = false;
@@ -350,6 +351,28 @@ export function AskMeTab() {
     const asked = askAsText(open.q, shape);
     setSending(row.key);
     setFailed(null);
+    setFilesFailed(null);
+    const knownIds = new Set(useStore.getState().agents.map((a) => a.id));
+    const raiser = raiserOf(open, task, knownIds);
+    // Attached files are copied into the asking member's own folder first, and
+    // the answer names the copies: a member reads only its own folders, so the
+    // owner's Dropbox paths were out of reach (owner, 2026-12-07). A member not
+    // started yet has no folder, and the answer keeps the owner's own paths.
+    // A question Michael raised on a member's card is that member's work, and
+    // Michael reads team folders, so the files go to the member.
+    const worker = typeof task.assignee === 'string' && task.assignee !== MICHAEL_ID && knownIds.has(task.assignee) ? task.assignee : undefined;
+    const holder = raiser === MICHAEL_ID && worker ? worker : raiser;
+    let given = files;
+    if (files.length) {
+      const copied = await window.cth.askMeOwnerFiles(holder, files).catch(() => ({ ok: false as const }));
+      if (copied.ok && copied.failed.length) {
+        setFilesFailed({ key: row.key, names: copied.failed });
+        setSending(null);
+        return false;
+      }
+      if (copied.ok) given = copied.files;
+    }
+    const text = withAttachments(words, given);
     try {
       // 1) Document the answer ON the card, on this question only.
       const answeredAt = new Date().toISOString();
@@ -377,7 +400,6 @@ export function AskMeTab() {
       //    Michael (askMeRouting.ts). The note comes first: his request says it
       //    is there, and a request that fails to go is sent again later.
       const agents = useStore.getState().agents;
-      const raiser = raiserOf(open, task, new Set(agents.map((a) => a.id)));
       await window.cth.hiveRememberOwnerAnswer({ agentId: raiser, task: task.title, taskId: task.id, q: asked, a: text }).catch(() => undefined);
       const raiserName = agents.find((a) => a.id === raiser)?.name ?? raiser;
       for (const m of answerMessages({ raiser, raiserName, taskId: task.id, title: task.title, q: asked, a: text, answeredAt })) {
@@ -735,6 +757,11 @@ export function AskMeTab() {
             )}
             {failed === row.key && (
               <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{translate('askMe.mailFailed')}</div>
+            )}
+            {filesFailed?.key === row.key && (
+              <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>
+                {translate('askMe.filesNotCopied', { files: filesFailed.names.join(', ') })}
+              </div>
             )}
             {/* The cascade: what is stuck behind this answer, folded to one line. */}
             {stuck.length > 0 && (
