@@ -772,7 +772,7 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   `shadow-md`): the same header, then Michael's full question as markdown at 12.5 / 18 in
   `ink`; one row with the answer (one line that grows with the text up to 160 px, about
   eight lines, then scrolls; owner, 2026-10-01: a longer answer was hard to write;
-  placeholder "Your answer, or done if you handled it"; an empty box grows to show its whole
+  placeholder "Your answer or a question, or done if you handled it" (a question there reaches the asker too, owner 2026-12-07); an empty box grows to show its whole
   placeholder, owner 2026-11-05), a quiet paperclip "Add a file" and a primary "Reply"; "Holding up N tasks" folded under it; and
   a footer with "See full context" (the ask's full background and history; owner,
   2026-10-01: it is context, not a task) and "N earlier answers". The footer shows only
@@ -807,8 +807,8 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
     Each file is the Talk to Michael chip (20 px `neutral-soft` pill, name, remove) in a row
     under the box. A file alone answers, also an option that asks for words. Files go by path
     with the answer as "Attached files:" lines; the answered just now card shows their names.
-  - Placeholders: "Or write your own answer", "Add a note (optional)" once an option is
-    picked, and "Anything else (optional)" under several questions.
+  - Placeholders: "Or write your own answer, or ask a question", "Add a note (optional)" once an option is
+    picked, and "Anything else, or a question (optional)" under several questions.
 - "Holding up N tasks", when tasks wait on the answer, opens to their titles in `ink-2`
   (a status dot each, up to 6, then "+N more").
 - Files the question names (owner, 2026-10-04 and 2026-10-10; `docs/designs/open-file-tab.md`)
