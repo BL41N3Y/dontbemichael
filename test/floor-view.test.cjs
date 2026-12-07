@@ -168,6 +168,18 @@ test('the author mark mirrors the program mark on the platform\'s left side, ope
   assert.match(link, /matrix\(1 0\.5 0 1 \$\{x\} \$\{y\}\)/, 'along the left side\'s 2:1 slope');
   assert.match(link, /<text direction="ltr" textAnchor="end"/, 'set on its baseline, ending at the corner, never reversed in Arabic');
   assert.match(link, /fill=\{T\.markFill\}>\{AUTHOR_MARK\}/);
+  // Value: protects=the author mark can be hovered and clicked, names Vivek Kumar on hover, and reads on the left side's own colour in light and dark; fails_when=its link loses pointerEvents auto under the marks' pointer-less SVG (no hover, no click), its hover title names someone else, or platL drifts until the mark falls under 4.5:1 (the program mark's contrast check only reads platR); why_new=the lines above pin neither the link's style nor its title text, and ship-review-2026-10-23 checks markFill on the right side only; seam=none; no_claim=the rendered pixels, the band line and real browser opening (dev app)
+  assert.equal(app.AUTHOR_TITLE, 'Vivek Kumar');
+  assert.match(link, /className="cth-st-mark"\s+style=\{\{ pointerEvents: 'auto', \['--mark-op' as string\]: T\.markOp \}\}>\s*<title>\{AUTHOR_TITLE\}/, 'hoverable and clickable over the pointer-less SVG');
+  assert.match(read('src/renderer/src/scene/studio/StudioArt.tsx'), /<Poly ps=\{\[P\(-A, A, 0\), P\(A, A, 0\), P\(A, A, -TH\), P\(-A, A, -TH\)\]\} fill=\{T\.platL\} \/>/, 'the side at y = A, where P(4.6, 5, -13) sits, is platL');
+  const lum = (h) => {
+    const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const fills = [...read('src/renderer/src/scene/studio/theme.ts').matchAll(/platL: '(#[0-9A-Fa-f]{6})'[\s\S]*?markFill: '(#[0-9A-Fa-f]{6})', markOp: 1,/g)];
+  assert.equal(fills.length, 2, 'light and dark, at full opacity');
+  for (const [, plat, mark] of fills) assert.ok(ratio(plat, mark) >= 4.5, `${mark} on ${plat}: ${ratio(plat, mark).toFixed(2)}`);
 });
 
 test('the case study opens as one tab, is never saved, waits while sending, and closes back to the last view', () => {
