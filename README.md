@@ -41,8 +41,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.5.2: a business dictionary.** The team proposes what words mean in your business and
-> the rules that hold, and nothing goes in until you approve it on Needs you.
+> **New in 0.5.3: the office floor says who made it.** By Vivek sits on the platform's left side,
+> mirroring the GAACC AI Labs mark; click it to open vivekkumar.ai.
 
 ## Contents
 
