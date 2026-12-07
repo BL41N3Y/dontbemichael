@@ -112,6 +112,8 @@ export interface OntologyRecord {
   wanted: Record<string, string>;
   /** When Michael asked each member once for what it already knows (open question 3). */
   firstFillAt?: string;
+  /** Which round of the first fill went out last (main/ontology.ts FIRST_FILL_ROUND). */
+  firstFillRound?: number;
   publishedId?: string;
   publishedText?: string;
 }
@@ -241,6 +243,7 @@ export function cleanOntology(raw: unknown): OntologyRecord {
   if (typeof r.toldCount === 'number') out.toldCount = r.toldCount;
   if (r.wanted && typeof r.wanted === 'object') for (const [k, v] of Object.entries(r.wanted as Record<string, unknown>)) if (str(v)) out.wanted[k] = v;
   if (str(r.firstFillAt)) out.firstFillAt = r.firstFillAt;
+  if (typeof r.firstFillRound === 'number') out.firstFillRound = r.firstFillRound;
   if (str(r.publishedId)) out.publishedId = r.publishedId;
   if (str(r.publishedText)) out.publishedText = r.publishedText;
   return out;
