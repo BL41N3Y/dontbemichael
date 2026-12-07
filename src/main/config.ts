@@ -21,6 +21,7 @@ import type { IntegrationRecord } from '../shared/integrations';
 import { randomUUID } from 'node:crypto';
 import { businessKeySet, installKeySet, officeIdIn, officesWith, pick, settingsIn, type OfficeEntry, type OfficeSettings } from './officeKeys';
 import { ensureOfficeId, readOfficeId } from './officeFile';
+import type { FirstDayRecord } from '../shared/firstDay';
 import { homeFolderStatus } from './homeFolder';
 import { claudeJsonFile, claudeSettingsDir } from './claudeHome';
 
@@ -287,6 +288,9 @@ export interface HarnessConfig {
   /** Set once the pack's First task text was taken out of existing team
    *  members' Work styles (docs/designs/first-task-card.md, D1). */
   firstTasksRemoved?: boolean;
+  /** A new office's first day (docs/designs/first-launch-setup.md): setup
+   *  writes started; main records each step (firstDay.ts). Per office. */
+  firstDay?: FirstDayRecord;
   /** Owner decisions on offered job description updates
    *  (shared/workStyleUpdates.ts), by `${key}:${agentId}`: 'use' or 'keep'. */
   workStyleUpdatesDecided?: Record<string, 'use' | 'keep'>;

@@ -7,6 +7,7 @@ import type { IntegrationRecord } from '@shared/integrations';
 import type { MailboxRecord, AgentCapabilities } from '@shared/mailboxes';
 import type { WhatsAppAccount } from '@shared/whatsapp';
 import type { CompanyProfile } from '@shared/companyProfile';
+import type { FirstDayRecord } from '@shared/firstDay';
 import {
   AGENT_PROVIDER_PRESETS,
   BUILD_ENGINES,
@@ -100,6 +101,9 @@ export interface HarnessConfig {
   /** Set once the pack's First task text was taken out of existing team
    *  members' Work styles (docs/designs/first-task-card.md, D1). */
   firstTasksRemoved?: boolean;
+  /** A new office's first day (docs/designs/first-launch-setup.md): setup
+   *  writes started, main records each step. Per office. */
+  firstDay?: FirstDayRecord;
   /** Owner decisions on offered job description updates (shared/workStyleUpdates.ts). */
   workStyleUpdatesDecided?: Record<string, 'use' | 'keep'>;
   harnessHome: string | null;

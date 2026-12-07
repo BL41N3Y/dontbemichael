@@ -115,7 +115,7 @@ test('a starter job\'s timing follows the pack\'s office hours, and a hire gets 
   assert.deepEqual(added.map((m) => [m.label, m.to, m.createdBy, !!m.focus]), [['Inbox to zero', 'pam-2', 'owner', true], ["Tomorrow's jobs", 'pam-2', 'owner', true]]);
   assert.deepEqual(starterMissionsFor(jobs, hours, 'pam', 'pam-2', added, 'god', (i) => `x${i}`), [], 'once');
   assert.match(read('src/renderer/src/components/AddAgentModal.tsx'), /void seedStarterJobs\(sourceCard, id\);/);
-  assert.match(read('src/renderer/src/hooks/useHive.ts'), /if \(cardPack\) \{\n      await seedStarterJobs\(`\$\{cardPack\.businessType\}\/\$\{id\}`, id\);/);
+  assert.match(read('src/renderer/src/hooks/useHive.ts'), /if \(cardPack\) \{\n      if \(!\(await seedStarterJobs\(`\$\{cardPack\.businessType\}\/\$\{id\}`, id\)\)\) \{/);
 });
 
 test('a second hire into a teammate\'s job gets the jobs that teammate already runs switched off', () => {

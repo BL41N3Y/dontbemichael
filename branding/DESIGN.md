@@ -562,7 +562,10 @@ Pill, `card` fill, `line` border, padding 6 × 12. Green live dot (7 px with a 3
 `green` soft halo), mono time in `ink` 600, "Office open" in `ink-2`, a chevron. While the
 office opens (§7.24) the dot is `indigo` with the slow pulse and the words are "Opening" and
 a mono "5 of 12" (no count before any team exists), on every view; it goes back to "Office
-open" when everyone is in or at the one minute cap (design review 1A, 2026-10-18). Click
+open" when everyone is in or at the one minute cap (design review 1A, 2026-10-18). On an
+office's first launch it reads "Setting up" with no count, on every view, from launch until
+the setup card ends (§7.24; `docs/designs/first-launch-setup.md`, R7): a count of who is in
+disagreed with the card's own rows. Click
 opens a menu: **Office schedule** (opens Michael's Office schedule tab), **Closing time**
 (starts the closing time flow). Office hours are not a setting in the app (packs carry
 `officeHours`, which only starter jobs and the Tasks view's "hasn't moved this" read), so the
@@ -769,7 +772,7 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
   `shadow-md`): the same header, then Michael's full question as markdown at 12.5 / 18 in
   `ink`; one row with the answer (one line that grows with the text up to 160 px, about
   eight lines, then scrolls; owner, 2026-10-01: a longer answer was hard to write;
-  placeholder "Your answer, or done if you handled it"; an empty box grows to show its whole
+  placeholder "Your answer or a question, or done if you handled it" (a question there reaches the asker too, owner 2026-12-07); an empty box grows to show its whole
   placeholder, owner 2026-11-05), a quiet paperclip "Add a file" and a primary "Reply"; "Holding up N tasks" folded under it; and
   a footer with "See full context" (the ask's full background and history; owner,
   2026-10-01: it is context, not a task) and "N earlier answers". The footer shows only
@@ -804,8 +807,8 @@ the person chip's tooltip and spoken label ("Oscar, Finance"; on a foundations c
     Each file is the Talk to Michael chip (20 px `neutral-soft` pill, name, remove) in a row
     under the box. A file alone answers, also an option that asks for words. Files go by path
     with the answer as "Attached files:" lines; the answered just now card shows their names.
-  - Placeholders: "Or write your own answer", "Add a note (optional)" once an option is
-    picked, and "Anything else (optional)" under several questions.
+  - Placeholders: "Or write your own answer, or ask a question", "Add a note (optional)" once an option is
+    picked, and "Anything else, or a question (optional)" under several questions.
 - "Holding up N tasks", when tasks wait on the answer, opens to their titles in `ink-2`
   (a status dot each, up to 6, then "+N more").
 - Files the question names (owner, 2026-10-04 and 2026-10-10; `docs/designs/open-file-tab.md`)
@@ -1215,6 +1218,18 @@ Centered overlay over the stage (never over the right column), 528 px wide, `r-2
 - What's new (Settings, General, About card) is the one popover in the tooltip style: `ink`
   fill, `bg` text, a caret to its link, `r-lg`, `shadow-lg`, title 13/600, body 13, links 12.
   White on the white card was hard to read (owner, 2026-10-02).
+- The first day tour (`components/FirstDayTour.tsx`, `docs/designs/first-launch-setup.md`) is
+  What's new's sibling: a 260 px bubble, `ink` fill, `bg` text, `r-lg`, `shadow-lg`, 12 × 14
+  padding, a 12 px caret toward its anchor; title 13/600 with a mono "1 of 3" at 70%, body
+  13/19, Skip a text button and Next (Done on the last) a 28 px button in `bg` on `ink`. The
+  anchor gets a 2 px `indigo` ring with a 5 px 22% halo, offset 6 px, radius 14. Three steps,
+  after the setup card: Your team (the first person's chip), Talk to Michael (the message box),
+  Needs you (the column when open, else its pill), whose line says what waits there. It is a
+  non modal `role=dialog`: each step moves focus to Next unless the owner is typing in a field;
+  a click elsewhere never ends it and a click on the anchor counts as Next; Esc is Skip only
+  from the bubble or the page, never inside a field or mid composition; it pauses off the
+  Office view, behind a dialog or a wide panel, and while the launch lock is on. Once Done or
+  Skip it never shows again for that office.
 - Info tip: a 15 px circle, 1 px `ink-4` ring, "i" in `ink-3`. Hover or focus shows a
   tooltip: `ink` fill, white `t-meta`, `r-md`, max 260 px. (Dark: `#ECEAF4` fill, `#14131C`
   text.)
@@ -1244,7 +1259,9 @@ Centered overlay over the stage (never over the right column), 528 px wide, `r-2
 - **Starting**: the office opens dark and the lights come up as people clock in (§8.12).
   A card over Michael's pod says so (owner, 2026-10-17; design review 2026-10-18, the owner
   found the white card easy to miss among the name chips). It is the one colored card on the
-  floor: `indigo-soft` fill, a 1.5 px `indigo` ring plus `shadow-lg`, `r-xl`, padding 14 × 16,
+  floor: `indigo-soft` fill laid over `card` (opaque in both themes: in dark the soft tokens
+  are see through and the art showed behind the text; likewise green and amber), a 1.5 px
+  `indigo` ring plus `shadow-lg`, `r-xl`, padding 14 × 16,
   min(300 px, stage width less 32) (`components/OpeningCard.tsx`). At launch the floor and the right
   column wait (`inert`) until the opening ends, Michael stops, or 70 s pass, whichever is first; the
   lock happens once per launch, and the top bar, Settings and the message box stay usable
@@ -1254,7 +1271,8 @@ Centered overlay over the stage (never over the right column), 528 px wide, `r-2
   (`indigo` on `indigo` 20%, `role=progressbar`); "Still coming: Toby, Ryan, Oscar and 4 more"
   (`t-body`, `ink-2`, roster order); "18 seconds so far. Toby is the slowest.", from 30 s "Toby is
   taking longer than usual." or, 15 s after their terminal last printed, "Toby has gone quiet.";
-  and at launch "The floor opens when everyone's in." Ask me shows the same waiting note. When the last person is in it turns `green-soft` with a
+  and at launch "The floor opens when everyone's in." Needs you has one waiting line of its
+  own, "Your answers open when everyone's in." (one line, not two: design review R12). When the last person is in it turns `green-soft` with a
   `green` ring and a check, "Everyone's in", the full bar, for 2 s, then fades in 300 ms. If
   anyone is still out at the one minute cap it turns `amber-soft` with an `amber` ring and a
   still dot: "11 of 12 in" and "Toby hasn't clocked in." (or "Toby and 2 more haven't clocked
@@ -1266,8 +1284,31 @@ Centered overlay over the stage (never over the right column), 528 px wide, `r-2
   same card ("Michael is clocking in", no count, bar or names). A screen reader hears the
   opening once ("Office opening, 5 of 12 in") and its end once, never each count. The clock
   pill agrees (§7.3).
+- **First launch (setup mode)**: an office's first launch after setup (`firstDay.started`,
+  written by setup; never an office set up before) shows the same card as a checklist
+  (`docs/designs/first-launch-setup.md`; `components/FirstDayCard.tsx`): "Setting up your
+  office" at `t-view` 600, no dot by the title and no bar, then rows, gap 8, text 13/18, each
+  with a 16 px mark: done a `green` disc with the check and `ink-2` text, the one being worked
+  on the 10 px `indigo` dot with a 4 px 20% ring (pulsing) and `ink` 600 text, still to come a
+  1.5 px `ink-4` ring and `ink-3` text, needing a look an `amber` dot. Rows: "Michael is
+  clocking in" / "Michael is in"; "Team is clocking in 1 of 2" / "Team is in 2 of 2", with
+  "Still coming: Oscar" under it; "Setting schedules" / "3 schedules set"; "Handing out first
+  tasks 1 of 2" / "First tasks handed out", with "Pam has a task. Oscar is next." Counts are
+  mono 13 `ink-2`; a sub line (12/16.5, `ink-2`, at most two lines) shows only under the row
+  being worked on or an amber one. Rows check off in any order; only the first unfinished one
+  pulses. A first task counts as handed out when its card's assignee is that person. The
+  opening holds while the starter team is started, so it never ends with only Michael in. A
+  member who did not start: an amber row "Oscar didn't start.", "Everyone else carries on.",
+  and a 28 px secondary Try again; it does not hold the card. Michael failing steps the card
+  aside for his own card (Start again), also when his engine never started. It ends on "All
+  set", "Your office is open." in green for 2 s, or 90 s after everyone is in with first tasks
+  still out, on the amber row "Michael is still handing out work." for 4 s; then the tour
+  (§7.23), and Michael writes the owner a "Your first minute" report card on Needs you
+  (§7.8). A screen reader hears the start once, each row as it checks off, and "All set";
+  never a count.
 - **No team yet**: the platform with Michael's pod only, a centered card "Your office is
-  empty" and a primary "Hire" button.
+  empty" and a primary "Hire" button. Not when Michael's engine never started: that is his
+  own amber card, with the reason and Start again.
 - **Needs you empty**: there is no empty board. With nothing waiting the column is closed
   (§7.6); the one line of Office humor lives in the board's "All clear." moment.
 - **Office folder missing** and **GPU or render failure** keep their dedicated screens,
@@ -2933,6 +2974,7 @@ Needs you rework on `design/studio-v2`, through 2026-10-01). Each row is **Fix**
 | 2026-11-20 | Web: the site catches up with 0.3.9 to 0.4.3, for owners. Two separate businesses, with "the business you are not in waits until you open it" wherever the site says it, and easier setup (§9.12); backup and restore on /security with "Restoring replaces what is on that computer.", in the home FAQ, the trust card, the Reset memory section and a moving note on /download (§9.8, §9.16, §9.19, §9.20, §9.22); attachments (§9.11, §9.16); Always allowed (§9.15, §9.16); the OpenStreetMap address sentence (§9.16); Pulse set times (§9.17); a seventh home FAQ question and a home word cap of at most 933 (§9.19); fallback v0.4.3, Windows 89 MB (§9.22). Site CEO and eng reviews, owner D3 to D11. |
 | 2026-12-06 | Web: WhatsApp Business (app 0.5.1) on the site, for owners. A new `/whatsapp` page (§9.24): side by side hero with the card picture in the app's own words, every reply waits, where messages live, four Bird steps (step 4 "in the app"), cost, a "What is Bird?" FAQ, and Meta's brand rules for the logo and a `wa-green` tint once the owner confirms Meta's terms. Its own social card from a new `whatsapp` reference screen (§9.7, §20). Home: "New: WhatsApp" hero link (§9.3), the inbox card, the trust card, three FAQ answers and a word cap of at most 1000 (§9.19 to §9.21). /security (§9.16), How it works tile, fallback v0.5.1, /download and llms.txt (§9.22). Site CEO, eng and design reviews, owner D2 to D23. |
 | 2026-12-06 | Web: WhatsApp in words only (§9.24, §9.22). D21 closed after the owner read Meta's WhatsApp brand resources: no WhatsApp logo, no `wa-green`, the bubble on `card`, and no Meta trademark or not-endorsed line, since the app reaches WhatsApp through Bird. The site already shipped this way. |
+| 2026-12-07 | First launch (`docs/designs/first-launch-setup.md`): the opening card's setup mode, a checklist of what a new office really does, ending on "All set" (§7.24); the clock pill reads "Setting up" until it ends (§7.3); the first day tour bubble (§7.23); the opening card is opaque in both themes; Needs you keeps one waiting line during the launch lock; a Michael whose engine never started gets his own card, not "Your office is empty"; the view tabs give way first in a short top bar. |
 
 ---
 

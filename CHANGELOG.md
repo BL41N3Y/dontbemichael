@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.5.4] (2026-12-07)
+
+### Added
+- **A new office shows itself setting up.** On its first launch the opening card becomes a checklist of what the office is really doing: Michael clocking in, the team clocking in, schedules set and first tasks handed out, then "All set". The top bar says "Setting up" until it ends. A team member who did not start shows on the card with Try again.
+- **A short first day tour.** After "All set", three small bubbles point at your team, Talk to Michael and Needs you, with Next and Skip. The office stays usable under them, and they show once per office.
+- **Michael's note on your first minute.** When the card ends, Michael writes you a "Your first minute" report on Needs you: who started and the first task each was given.
+
+### Fixed
+- **The opening card no longer ends before the team arrives** on a new office's first launch: it waited only for Michael, so the floor looked idle while the team clocked in.
+- **A Michael whose engine never started** shows his own card with the reason and Start again, instead of "Your office is empty".
+- **The opening card is solid in dark mode**: the office art no longer shows through its text.
+- **Needs you says once why answers wait** while the office opens, instead of twice.
+- **The top bar's tabs give way first** at the smallest window size, so the opening pill never covers a tab.
+- **Files attached to an Ask me answer reach the member who asked**, wherever you keep them: the app copies each one into that member's "From the owner" folder and the answer names the copies. Before, a file in Dropbox or Downloads was out of the member's reach. If a file can't be copied, the answer waits and says which one.
+- **Files you attach in Talk to Michael reach the member he hands the work to**: the app copies them into Michael's "From the owner" folder, and he now sends them on with the work, so they land in the member's "From teammates" folder. Before, a member got only a Dropbox path it couldn't open.
+- **A busy member's card no longer says "Nothing right now"**: under Working, Thinking or any other busy chip with no detail yet, the line reads "No details yet".
+- **The team fills the business dictionary instead of waiting on you**: the members could not find the four checks and the message format, so Michael told them to hold and put an "instructions missing" card on Needs you that you could do nothing with. The office's message rules now show the format, Michael points members to it, Michael no longer puts the app's own workings on Needs you, and an office where the first ask brought nothing is asked once more, with that card withdrawn.
+- **The setup card always ends**: if the schedules or the task board could not be read, it waited for good. It now ends after five minutes whatever holds it, and the tour follows.
+- **More than 50 files attached to one answer** are named as not copied, instead of quietly left out of the message.
+- **Talk to Michael names a file it could not copy** (too big, a folder) instead of a bare "Not sent".
+- **No key or login file is copied for the team**, even one you attach yourself: files in .ssh, .aws and similar folders, login files (also when they are links), and any file with a second name (a hard link) are refused, and the answer says which.
+- **The setup card tells the whole truth**: a schedule or first task that could not be set ends the card amber with its rows showing, never on a green "All set", and a member who did not start keeps the card up with Try again until the retry works. A member who never reached the floor shows as not started.
+- **The office opening stops waiting on a team start after five minutes**, so a start that never settles can't keep "Opening" up all session.
+- **Needs you's answer box says you can ask a question there too**: "Or write your own answer, or ask a question", and the same under a card with several questions.
+
 ## [0.5.3] (2026-12-06)
 
 ### Added

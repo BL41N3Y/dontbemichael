@@ -71,5 +71,8 @@ test('the rewrite runs once, backs up first, and stops if the backup fails', () 
   assert.match(fn, /if \(!backup\.ok\) return;/);
   assert.match(fn, /hivePatchAgentRole\(p\.id, p\.description\)/);
   assert.match(fn, /updateConfig\(\{ instructionsRewritten: true \}\)/);
-  assert.match(src, /void rewriteTeamInstructions\(config\)\.catch\(\(\) => undefined\)\.then\(\(\) => removeLegacyFirstTasks\(config\)\)\.catch\(\(\) => undefined\)\.then\(\(\) => startBusinessTeam\(config\)\);/);
+  // The start chain: the rewrite, the cleanup, then the team, each failure
+  // named in the log (first-launch-setup.md, Section 2).
+  const chain = src.slice(src.indexOf('async function runTeamStart('), src.indexOf('export async function retryTeamStart('));
+  assert.match(chain, /await rewriteTeamInstructions\(config\)\.catch\([^\n]*console\.warn[^\n]*\);\s*await removeLegacyFirstTasks\(config\)\.catch\([^\n]*console\.warn[^\n]*\);\s*await startBusinessTeam\(config\);/);
 });

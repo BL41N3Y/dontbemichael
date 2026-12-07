@@ -27,12 +27,14 @@ export function TeamClockingIn({ show }: { show: boolean }) {
   const godStatus = useStore((s) => s.godStatus);
   const stopped = useStore((s) => s.stopped);
   const launchLock = useStore((s) => s.launchLock);
+  const teamStarting = useStore((s) => s.teamStarting);
   const firstSeen = useRef(new Map<string, number>());
   const arriving = useClockingIn(agents, firstSeen.current);
   // A member whose terminal ended is not coming: the opening waits for none of
   // them (owner, 2026-10-30), and still names them as not clocked in.
   const coming = [...arriving].filter((id) => !stopped[id]).length;
-  const michaelStopped = Object.values(stopped).some((m) => m.isMichael);
+  // A Michael whose engine never started counts as stopped too (DT5).
+  const michaelStopped = Object.values(stopped).some((m) => m.isMichael) || godStatus === 'failed';
   const [, tick] = useState(0);
   // What the screen reader heard when this opening began, kept for its whole run.
   const said = useRef<{ since: number; text: string } | null>(null);
@@ -63,7 +65,7 @@ export function TeamClockingIn({ show }: { show: boolean }) {
   useEffect(() => {
     const next = nextOpening(opening, {
       team: agents, arriving: coming, michaelStarting: godStatus === 'booting',
-      restoring: restoreInFlight(), marker: ACTION_CLOCKING_IN
+      restoring: restoreInFlight(), teamStarting, marker: ACTION_CLOCKING_IN
     }, Date.now());
     if (next !== opening) useStore.getState().setOpening(next);
   });

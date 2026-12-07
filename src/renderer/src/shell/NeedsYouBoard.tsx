@@ -34,7 +34,7 @@ export function NeedsYouBoard() {
   const close = () => { useStore.getState().setRightColumn('closed'); focusNeedsYouPill(); };
   // With Michael stopped nothing here is routed (owner, 2026-10-30): say so,
   // so an answer is not given into a silence.
-  const michaelStopped = useStore((s) => Object.values(s.stopped).some((m) => m.isMichael) && s.godStatus !== 'booting');
+  const michaelStopped = useStore((s) => (Object.values(s.stopped).some((m) => m.isMichael) || s.godStatus === 'failed') && s.godStatus !== 'booting');
   // The board waits while the office opens at launch (App.tsx): say why.
   const opening = useStore((s) => s.launchLock);
   // A stop only the owner can fix keeps the team out until it is fixed: its

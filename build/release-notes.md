@@ -1,3 +1,3 @@
-- **By Vivek on the office floor.** It mirrors the GAACC AI Labs mark.
-- Click it to open vivekkumar.ai in your browser.
-- It reads clearly on light and dark floors.
+- **A new office shows itself setting up.** Then a short tour.
+- Files you attach reach the member doing the work.
+- The team fills the business dictionary without waiting on you.

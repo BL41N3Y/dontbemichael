@@ -304,11 +304,60 @@ test('the first fill asks Michael once, with the four checks; nothing asks to de
   assert.equal(fill.length, 1);
   assert.match(fill[0].body, /Ryan, Oscar/);
   assert.match(fill[0].body, /four checks/);
+  assert.match(fill[0].body, /starts "Business dictionary:"/, 'tells members where the checks are');
+  assert.match(fill[0].body, /PROTOCOL\.md/);
+  assert.equal(w.read().firstFillRound, 2, 'a fresh office is never asked again');
+  assert.equal(told.filter((m) => m.subject === 'Business dictionary: ask the team again').length, 0);
   assert.equal(told.filter((m) => m.subject === 'Business dictionary: terms to define').length, 0);
   assert.doesNotMatch(read('src/main/ontology.ts'), /terms to define/);
   const blocked = writer(t, { canTell: () => false, members: () => ['ryan'] });
   blocked.w.seed();
   assert.equal(blocked.told.length, 0, 'waits for the hive');
+});
+
+test('a first fill that left the dictionary empty goes out once more, pointing to the checks; one that brought items does not (owner 2026-12-07)', (t) => {
+  // Value: protects=offices where the members could not find the four checks and were told to hold; fails_when=they stay holding forever, the re-ask repeats each launch, or an office that already has items is asked again; why_new=owner, 2026-12-07 (Michael told the owner the instructions were missing); seam=members stubbed
+  const seeded = (t, extra) => {
+    const r = writer(t, { members: () => ['ryan', 'oscar'] });
+    fs.mkdirSync(path.join(r.home, 'private'), { recursive: true });
+    fs.writeFileSync(path.join(r.home, 'private', 'ontology.json'), JSON.stringify({ v: 1, approved: [], drafts: [], history: [], rejected: [], held: [], wanted: {}, firstFillAt: '2026-12-06T23:08:13.676Z', ...extra }));
+    return r;
+  };
+  const empty = seeded(t, {});
+  empty.w.seed();
+  empty.w.seed();
+  const again = empty.told.filter((m) => m.subject === 'Business dictionary: ask the team again');
+  assert.equal(again.length, 1, 'once, not each launch');
+  assert.equal(empty.told.filter((m) => m.subject === 'Business dictionary: first fill').length, 0);
+  assert.equal(again[0].to, 'god');
+  assert.match(again[0].body, /Ryan, Oscar/);
+  assert.match(again[0].body, /starts "Business dictionary:"/);
+  assert.match(again[0].body, /Messages the app answers/);
+  assert.match(again[0].body, /drop any note that says to wait/);
+  assert.match(again[0].body, /dismissedAt/, 'Michael withdraws a card that told the owner they were missing');
+  assert.equal(empty.w.read().firstFillAt, '2026-12-06T23:08:13.676Z', 'the first ask keeps its time');
+  const reread = new Ontology({ home: () => empty.home, now: () => Date.parse('2026-12-07T10:00:00'), publish: () => 'doc', nameOf: (id) => id, godId: () => 'god', tell: (to, subject) => empty.told.push({ to, subject }), canTell: () => true, members: () => ['ryan'], publishDelayMs: 60_000 });
+  reread.seed();
+  assert.equal(empty.told.filter((m) => m.subject === 'Business dictionary: ask the team again').length, 1, 'a restart does not ask again');
+  const full = seeded(t, { rejected: [{ key: 'lead', name: 'Lead', at: '2026-12-06T23:20:00Z', by: ['ryan'] }] });
+  full.w.seed();
+  assert.equal(full.told.length, 0, 'an office the first fill brought items to is left alone');
+  assert.equal(full.w.read().firstFillRound, 2);
+});
+
+test('members are pointed to the dictionary format: PROTOCOL.md shows it, and Michael never tells the owner it is missing (owner 2026-12-07)', () => {
+  // Value: protects=members finding the "ontology" format where the prompt says the full format lives, and app workings staying off Needs you; fails_when=PROTOCOL.md drops the app's ids, or Michael's rules lose the pointer; why_new=owner, 2026-12-07; seam=source pin
+  const hive = read('src/main/hive.ts');
+  const proto = hive.slice(hive.indexOf('const PROTOCOL_BUSINESS_MD'), hive.indexOf('// ─── cth-hook shim'));
+  assert.match(proto, /## Messages the app answers/);
+  assert.match(proto, /"to": "ontology"[^`]*"need"[^`]*"quote"[^`]*"ref"/);
+  assert.match(proto, /"to": "foundations"/);
+  assert.match(proto, /four checks/);
+  const michael = hive.slice(hive.indexOf('export function michaelInstructions'), hive.indexOf('export function researchInstructions'));
+  assert.match(michael, /Never put the app\\'s own workings on Needs you/);
+  assert.match(michael, /starts "Business dictionary:", and PROTOCOL\.md shows the format: when a member says it cannot find them, point it there and have it send; never tell it to hold, and never tell the owner they are missing/);
+  const member = hive.slice(hive.indexOf('export function teamMemberInstructions'));
+  assert.match(member, /`Business dictionary: the app gives you/, 'the paragraph the pointer names');
 });
 
 test('F1: a member\'s learned foundations answer under an approved rule waits for Michael; the owner\'s and Michael\'s go in', (t) => {

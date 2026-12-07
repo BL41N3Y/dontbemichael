@@ -56,7 +56,8 @@ function TalkToMichael() {
   const composerRef = useRef<HTMLDivElement | null>(null);
   const [replyTo, setReplyTo] = useState<{ inReplyTo: string; conversation: string; text: string } | null>(null);
   const [sending, setSending] = useState(false);
-  const [sendFailed, setSendFailed] = useState(false);
+  // Not sent: true, or the attached files that could not be copied.
+  const [sendFailed, setSendFailed] = useState<boolean | string[]>(false);
   // A notification click opens the dock at its question (12A).
   useEffect(() => window.cth.onOwnerOpenDock?.((id) => setDock(true, id)), [setDock]);
 
@@ -148,9 +149,10 @@ function TalkToMichael() {
     if (!canSend) return;
     setSending(true);
     setSendFailed(false);
-    const ok = await sendToMichael(godId, text, attachments, replyTo ? { inReplyTo: replyTo.inReplyTo, conversation: replyTo.conversation } : undefined);
+    let notCopied: string[] | null = null;
+    const ok = await sendToMichael(godId, text, attachments, replyTo ? { inReplyTo: replyTo.inReplyTo, conversation: replyTo.conversation } : undefined, (names) => { notCopied = names; });
     setSending(false);
-    if (!ok) { setSendFailed(true); return; }
+    if (!ok) { setSendFailed(notCopied ?? true); return; }
     setDraft(godId, '');
     setAttachments([]);
     setReplyTo(null);
@@ -193,7 +195,7 @@ function TalkToMichael() {
             <button onClick={() => setReplyTo(null)} aria-label={t('dock.cancelReply')} title={t('dock.cancelReply')} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cth-ink-3)', fontSize: 13, width: 28, height: 28, display: 'grid', placeItems: 'center', padding: 0, flexShrink: 0 }}>✕</button>
           </div>
         )}
-        {sendFailed && <div role="alert" style={{ fontSize: 11, color: 'var(--cth-ink-2)' }}>{t('dock.notSentNow')}</div>}
+        {sendFailed && <div role="alert" style={{ fontSize: 11, color: 'var(--cth-ink-2)' }}>{Array.isArray(sendFailed) ? t('dock.filesNotCopied', { files: sendFailed.join(', '), godName }) : t('dock.notSentNow')}</div>}
         {attachments.length > 0 && (
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
             {attachments.map((a) => (

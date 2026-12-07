@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { useTranslation } from 'react-i18next';
 import { useStore, type FloorView, ACTION_CLOCKING_IN } from '@/store/store';
 import { stillOut } from './clockingIn';
+import { setupCardOn } from '@shared/firstDay';
 import { Icon } from '@/components/Icon';
 import { useAppTheme, toggleAppTheme } from '@/design/theme';
 import { notifyThemeChangeAll } from '@/components/terminalPool';
@@ -96,7 +97,10 @@ export function ViewTabs() {
         onClick={() => setView(key)}
         aria-pressed={on}
         style={{
-          display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0, whiteSpace: 'nowrap',
+          // The tabs give way first when the bar is short of room (R11): at the
+          // 1280 x 800 minimum the opening pill overlapped a tab. Only a long
+          // label shrinks; shrinking every tab cut Office down to "O...".
+          display: 'inline-flex', alignItems: 'center', gap: 7, flex: `0 ${label.length > 8 ? 1 : 0} auto`, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap',
           height: 32, padding: '0 13px', border: 'none', borderRadius: 'var(--cth-r-md)',
           cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 13, fontWeight: 500,
           background: on ? 'var(--cth-ink)' : 'transparent',
@@ -104,13 +108,13 @@ export function ViewTabs() {
           transition: 'background var(--cth-dur-fast) var(--cth-ease)'
         }}
       >
-        {label}
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
       </button>
     );
   };
 
   return (
-    <div role="group" aria-label={t('floorView.label')} style={{ display: 'flex', alignItems: 'center', gap: 4, marginInlineStart: 26, flex: '0 1 auto', minWidth: 0 }}>
+    <div role="group" aria-label={t('floorView.label')} style={{ display: 'flex', alignItems: 'center', gap: 4, marginInlineStart: 26, flex: '0 1 auto', minWidth: 0, overflow: 'clip', overflowClipMargin: 4 }}>
       {tab('office', t('floorView.office'))}
       {tab('tasks', t('floorView.tasks'))}
       {tab('pulse', t('floorView.pulse'))}
@@ -226,7 +230,11 @@ export function OpeningStatus() {
   const opening = useStore((s) => s.opening.kind === 'opening');
   const total = useStore((s) => s.agents.length);
   const out = useStore((s) => stillOut(s.agents, ACTION_CLOCKING_IN).length);
-  if (!opening) return null;
+  // A first launch says "Setting up", with no count, until the setup card
+  // ends (R7): a count of who is in disagreed with the card's own rows.
+  // A Michael who never started stops the setup, so the pill stops saying it.
+  const setup = useStore((s) => setupCardOn(s.firstDay) && s.godStatus !== 'failed');
+  if (!opening && !setup) return null;
   return (
     <span
       role="status"
@@ -237,8 +245,8 @@ export function OpeningStatus() {
       }}
     >
       <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-indigo)', boxShadow: '0 0 0 3px var(--cth-indigo-soft)', animation: 'cth-pulse 1.6s ease-in-out infinite' }} />
-      <span>{t('shell.opening')}</span>
-      {total > 0 && <span style={{ fontFamily: 'var(--cth-font-mono)' }}>{t('shell.openingCount', { count: total - out, total })}</span>}
+      <span>{t(setup ? 'shell.settingUp' : 'shell.opening')}</span>
+      {!setup && total > 0 && <span style={{ fontFamily: 'var(--cth-font-mono)' }}>{t('shell.openingCount', { count: total - out, total })}</span>}
     </span>
   );
 }

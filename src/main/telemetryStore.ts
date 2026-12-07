@@ -42,7 +42,10 @@ export type TelemetryKind =
   | 'running'
   // The account's weekly usage meter from a status line, in percent, with
   // when its window resets in attrs.r (owner, 2026-10-29: the plan's rate).
-  | 'meter';
+  | 'meter'
+  // A new office's first day (first-launch-setup.md): each step once, in
+  // attrs.step, with how long since the setup card showed in value.
+  | 'first-day';
 
 export interface TelemetryEvent {
   agentId: string | null;

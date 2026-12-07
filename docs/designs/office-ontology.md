@@ -37,7 +37,12 @@ As built, where it differs from the plan above:
   ones wait, and on the next day's first fleet beat Michael gets them as one list card
   (`"ontology": [ids]`).
 - **First fill.** Once the hive runs, Michael is asked a single time to ask each member for what it
-  already knows.
+  already knows, and to tell them where the four checks are: the paragraph of their instructions
+  that starts "Business dictionary:", and "Messages the app answers" in PROTOCOL.md. On
+  2026-12-06 the first ask named neither; the members searched PROTOCOL.md, found no format, and
+  Michael told them to hold and told the owner the instructions were missing. Owner 2026-12-07:
+  an office whose first ask left the dictionary empty is asked once more (round 2), Michael
+  withdraws any such card, and he never puts the app's own workings on Needs you.
 - **Names.** The owner sees "Business dictionary" (question 1 in section 10): the copy in company
   knowledge is titled "Business dictionary" and tagged `ontology`, and Settings, Memory & Knowledge
   has a Business dictionary section.

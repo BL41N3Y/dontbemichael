@@ -712,7 +712,7 @@ function PodCard({ style, dept, members, c, snap, selected, onSelect, missions, 
   const isSel = members.some((a) => a.id === selected);
   const allIdle = members.every((a) => a.status === 'idle');
   return (
-    <div onMouseEnter={onEnter} onMouseLeave={onLeave} style={{
+    <div data-pod={members.map((a) => a.id).join(' ')} onMouseEnter={onEnter} onMouseLeave={onLeave} style={{
       ...style, borderRadius: 'var(--cth-r-xl)', padding: '12px 10px 0 9px',
       background: `color-mix(in srgb, var(--cth-card) ${allIdle ? 86 : 96}%, transparent)`, backdropFilter: 'blur(6px)',
       boxShadow: isSel ? 'inset 0 0 0 1px var(--cth-ink), var(--cth-ring-select), var(--cth-shadow-md)' : 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-md)'
@@ -790,7 +790,7 @@ function MemberRow({ a, c, divider, onSelect, missions, godId }: {
           : <PixelBadge status={status} style={{ position: 'absolute', insetInlineEnd: 0, top: 0, fontSize: 10, lineHeight: '13px', padding: '1px 7px' }} />}
       </div>
       <div style={{ marginTop: 5, marginBottom: 8, fontSize: 10.5, lineHeight: '14px', color: a.status === 'idle' ? 'var(--cth-ink-3)' : 'var(--cth-ink-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-        title={caption}>{caption || t('studio.nothingNow')}</div>
+        title={caption}>{caption || t(QUIET.has(status) ? 'studio.nothingNow' : 'studio.noDetailsYet')}</div>
       {pct > 0 && (
         <div title={t('studio.context')} style={{ height: 3, marginBottom: 6, borderRadius: 2, background: 'var(--cth-neutral-soft)', overflow: 'hidden' }}>
           <div style={{ height: '100%', width: `${pct * 100}%`, background: gauge, borderRadius: 2 }} />
@@ -818,7 +818,8 @@ function PodChip({ style, dept, members, c, snap, onSelect, onEnter, onLeave, qu
   const speakerAt = quote ? members.findIndex((a) => a.id === quote.agentId) : -1;
   const speaker = speakerAt >= 0 ? members[speakerAt] : null;
   return (
-    <div style={style}>
+    // data-pod: the first day tour points at the first person's chip.
+    <div data-pod={members.map((a) => a.id).join(' ')} style={style}>
       {/* The speech bubble belongs to the chip: its tail points at the speaker's avatar. */}
       {quote && speaker && (
         <div key={quote.key} aria-hidden="true"
@@ -867,6 +868,10 @@ function PodChip({ style, dept, members, c, snap, onSelect, onEnter, onLeave, qu
 
 /** Statuses that mean someone is at work, so their pod shows its full card. */
 const ACTIVE = new Set<string>(['thinking', 'working', 'blocked', 'compacting', 'looping']);
+/** Chips that say the member is doing nothing. Under any other chip, "Nothing
+ *  right now" contradicts it (owner 2026-12-07: Working above Nothing right
+ *  now), so a busy member with no caption yet reads "No details yet". */
+const QUIET = new Set<StatusKind>(['idle', 'break', 'success', 'ghost']);
 
 /** "On a break" for a Claude agent that is not mid turn while the plan's
  *  usage limit holds the office (issue 124); otherwise its own status. */

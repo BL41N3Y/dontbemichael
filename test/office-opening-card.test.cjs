@@ -32,7 +32,9 @@ test('who is clocking in: the marker, for at most a minute each, forgotten once 
 test('the floor shows the opening card on every launch, and the stage uses the same rule for the dark desks', () => {
   // Value: protects=the opening minute has words (DESIGN.md principle 3) instead of a dark, silent floor; fails_when=the card is not mounted, only mounts on the office view (the pill would stop moving on), or the stage counts differently; why_new=owner report 2026-10-17, reworked in the design review 2026-10-18; seam=source pins (no DOM harness)
   const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /<TeamClockingIn show=\{floorView === 'office'\} \/>/);
+  // A first launch shows the setup card instead (first-launch-setup.md); the
+  // opening still runs under it.
+  assert.match(app, /<TeamClockingIn show=\{floorView === 'office' && !setupOn\} \/>/);
   const stage = read('src/renderer/src/scene/studio/StudioStage.tsx');
   assert.match(stage, /import \{ useClockingIn \} from '@\/hooks\/useClockingIn';/);
   assert.doesNotMatch(stage, /function useClockingIn\(/, 'one rule, shared');
@@ -120,9 +122,11 @@ test('who is still coming: roster order, the first three, and how many more', ()
 test('the card: one shared look for the opening and Michael\'s start, colored, clickable through, and quiet for screen readers', () => {
   // Value: protects=design review D2 B, 5A, 6A and 7A; fails_when=the card goes back to white, the title leaves t-view, Michael's card drifts, the floor is blocked, or the live region reads every count; why_new=new component; seam=source pins (no DOM harness)
   const card = read('src/renderer/src/components/OpeningCard.tsx');
-  assert.match(card, /indigo: \{ ring: 'var\(--cth-indigo\)', fill: 'var\(--cth-indigo-soft\)'/);
-  assert.match(card, /green: \{ ring: 'var\(--cth-green\)', fill: 'var\(--cth-green-soft\)'/);
-  assert.match(card, /amber: \{ ring: 'var\(--cth-amber\)', fill: 'var\(--cth-amber-soft\)'/);
+  // The soft tint over the card color: opaque in both themes (design review, Pass 5).
+  assert.match(card, /const over = \(soft: string\): string => `linear-gradient\(\$\{soft\}, \$\{soft\}\), var\(--cth-card\)`;/);
+  assert.match(card, /indigo: \{ ring: 'var\(--cth-indigo\)', fill: over\('var\(--cth-indigo-soft\)'\)/);
+  assert.match(card, /green: \{ ring: 'var\(--cth-green\)', fill: over\('var\(--cth-green-soft\)'\)/);
+  assert.match(card, /amber: \{ ring: 'var\(--cth-amber\)', fill: over\('var\(--cth-amber-soft\)'\)/);
   assert.match(card, /fontSize: 20, lineHeight: '26px', fontWeight: 600/, 't-view');
   assert.match(card, /pointerEvents: 'none'/);
   assert.match(card, /role="progressbar"/);
@@ -140,9 +144,11 @@ test('the top bar says Opening and the count while the office opens, and nothing
   const bar = read('src/renderer/src/shell/TopBar.tsx');
   assert.match(bar, /const opening = useStore\(\(s\) => s\.opening\.kind === 'opening'\);/);
   assert.match(bar, /const out = useStore\(\(s\) => stillOut\(s\.agents, ACTION_CLOCKING_IN\)\.length\);/);
-  assert.match(bar, /if \(!opening\) return null;/);
-  assert.match(bar, /<span>\{t\('shell\.opening'\)\}<\/span>/);
-  assert.match(bar, /t\('shell\.openingCount', \{ count: total - out, total \}\)/);
+  // A first launch reads "Setting up", no count, until its card ends (R7).
+  assert.match(bar, /const setup = useStore\(\(s\) => setupCardOn\(s\.firstDay\) && s\.godStatus !== 'failed'\);/);
+  assert.match(bar, /if \(!opening && !setup\) return null;/);
+  assert.match(bar, /<span>\{t\(setup \? 'shell\.settingUp' : 'shell\.opening'\)\}<\/span>/);
+  assert.match(bar, /\{!setup && total > 0 && <span[^\n]*t\('shell\.openingCount', \{ count: total - out, total \}\)/);
   assert.doesNotMatch(bar, /shell\.officeOpen/);
 });
 

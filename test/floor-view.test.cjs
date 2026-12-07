@@ -210,3 +210,15 @@ test('the case study opens as one tab, is never saved, waits while sending, and 
   assert.doesNotMatch(read('src/renderer/src/components/pulse/CaseStudyScreen.tsx'), /<Dialog|from '@\/shell\/Dialog'/, 'no overlay');
   assert.doesNotMatch(read('src/renderer/src/components/pulse/PulseView.tsx'), /<CaseStudyScreen/);
 });
+
+test('a member card never says Nothing right now under a busy chip (owner 2026-12-07)', () => {
+  // Value: protects=the card line agreeing with its status chip; fails_when=Working sits above Nothing right now again; why_new=owner, 2026-12-07 (Pete: Working, Nothing right now); seam=source pin
+  const src = read('src/renderer/src/scene/studio/StudioStage.tsx');
+  assert.match(src, /caption \|\| t\(QUIET\.has\(status\) \? 'studio\.nothingNow' : 'studio\.noDetailsYet'\)/);
+  const quiet = src.match(/const QUIET = new Set<StatusKind>\(\[([^\]]*)\]\)/);
+  assert.ok(quiet, 'the quiet chips are listed');
+  for (const busy of ['thinking', 'working', 'blocked', 'waiting', 'compacting', 'looping', 'typing']) assert.doesNotMatch(quiet[1], new RegExp(`'${busy}'`), `${busy} is not quiet`);
+  assert.match(quiet[1], /'idle'/);
+  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
+  assert.equal(en.studio.noDetailsYet, 'No details yet');
+});

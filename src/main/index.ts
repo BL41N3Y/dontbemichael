@@ -19,7 +19,7 @@ import { resolveCommand as resolveCliCommand, userShellPath, userShellDoNotTrack
 import { buildPtyEnv } from './ptyEnv';
 import { isSameOrInside } from './pathInside';
 import { extractDocumentTextApart } from './docTextProcess';
-import { AttachmentSaveError, TEAMMATE_FILES_FOLDER, handOverAttachment, inAttachmentsFolder, markFromOutsideNow, saveAttachmentFile, saveFilesInOrder } from './attachmentSave';
+import { AttachmentSaveError, TEAMMATE_FILES_FOLDER, copyOwnerFiles, handOverAttachment, ownerFileRefused, inAttachmentsFolder, markFromOutsideNow, saveAttachmentFile, saveFilesInOrder } from './attachmentSave';
 import { OutgoingFiles, parseAttachPaths, readerLaunch, realWalls, type ReaderWalls } from './outgoingFiles';
 import { readOneFile } from './fileReader';
 import { attachmentKind } from '../shared/attachmentKind';
@@ -49,6 +49,8 @@ import { terminalLaunches } from './terminalAtFolder';
 import { readFileBinary, statAbs, expandTilde, askFileVerdict, askFileByName, askFileRootsFor, resolveAskFileRoots, readAskFile, isPackageDir, type AskFileAgent } from './fs';
 import { cardConversation, mergeHumanQA, MICHAEL_ID } from '../shared/askMeRouting';
 import { FIRST_TASK_EDITED_MAX, firstTaskCard, firstTaskCardFromText } from '../shared/firstTask';
+import { cleanDetail, firstMinuteRequest, isFirstDayStep } from '../shared/firstDay';
+import { recordFirstDayStep } from './firstDay';
 import { answerKey, catchUpRequests, OwnerAnswerRetry, ownerWorkOrder } from '../shared/ownerRequests';
 import {
   agentMcpDir, legacyMdMailMcpPath, mdMailMcpPath, privateRoot
@@ -181,7 +183,7 @@ import { claudeCliFlags, claudeCliVersion, lastClaudeCliVersion } from './claude
 import { AUTO_FAILURE_REPORTS } from '../shared/buildFeatures';
 import { APP_NAME, APP_DATA_DIR, APP_URL_SCHEME } from '../shared/appName';
 import { copyOfficeData, homeFolderStatus, homeReadyAtLaunch } from './homeFolder';
-import { backfillOfficeRecord, findOffice, folderLayoutFor, isUsableTeamFolder, officeSwitchGuard, readOfficeRecord, syncOfficeRecord } from './officeFile';
+import { backfillOfficeRecord, credentialFiles, findOffice, folderLayoutFor, isUsableTeamFolder, officeSwitchGuard, readOfficeRecord, syncOfficeRecord } from './officeFile';
 import { addBusiness, adoptOpenOffice, businessDraft, businessNameAt, currentOfficeId, listBusinesses, migrateToOfficeSettings, neverOpenedBusiness, noteOfficeClosed, officeClaudeDir, officesAfterMove, relocateBusiness, removeMissingBusiness, removeUnfinishedBusiness, saveBusinessDraft } from './officeSettings';
 import { folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
@@ -5592,6 +5594,30 @@ ipcMain.handle('agent:restoreConversation', (_evt, id: unknown) => {
   try { liveWebContents()?.send('power:resume', { reason: 'restore-conversation', awayMs: 0, dead: [ptyId], total: 1 }); } catch { /* window gone */ }
   return { ok: true };
 });
+/** Files the owner attached, copied into the folder of the agent they are for
+ *  before the message goes (owner, 2026-12-07): an Ask me answer's go to the
+ *  member who asked, Talk to Michael's to Michael. A member reads only its
+ *  own folders, and Michael hands on only files from his, so the message
+ *  names the copies, not the owner's Dropbox paths. No folder yet (an agent
+ *  not started): ok false, and the message keeps the owner's own paths. */
+ipcMain.handle('ownerFiles:copy', (_evt, agentId: unknown, files: unknown) => {
+  if (typeof agentId !== 'string' || !Array.isArray(files)) return { ok: false as const };
+  const all = files
+    .filter((f): f is { path: string; name: string } => !!f && typeof (f as { path?: unknown }).path === 'string' && typeof (f as { name?: unknown }).name === 'string');
+  // Past 50, the rest are named as not copied, so the owner hears of them
+  // instead of the message quietly leaving them out.
+  const list = all.slice(0, 50);
+  const folder = attachmentFolder(agentId);
+  if (!folder || !list.length) return { ok: false as const };
+  const home = readConfig().harnessHome;
+  const refused = ownerFileRefused({
+    home: homedir(),
+    folders: [...(home ? [join(expandTilde(home), 'private')] : []), dirname(claudeProjectsRoot())],
+    files: credentialFiles()
+  });
+  const copied = copyOwnerFiles({ folder, files: list, refused });
+  return { ok: true as const, files: copied.files, failed: [...copied.failed, ...all.slice(50).map((f) => f.name)] };
+});
 /** The owner's Ask me answer, kept as an owner note for the raising agent's memory (ownerNotes.ts). */
 ipcMain.handle('hive:rememberOwnerAnswer', (_evt, p: unknown) => {
   const o = (p ?? {}) as { agentId?: unknown; task?: unknown; taskId?: unknown; q?: unknown; a?: unknown };
@@ -5647,6 +5673,28 @@ ipcMain.handle('hive:firstTask', (_evt, payload: unknown) => {
   }
   hive.send({ to: MICHAEL_ID, act: 'request', subject: first.card.title, body: first.body, conversation: cardConversation(first.card.id), requires_reply: true }, 'human');
   return { ok: true, sent: true };
+});
+/** A new office's first day (docs/designs/first-launch-setup.md): the
+ *  renderer reports each step, main keeps the record in the office's settings,
+ *  one telemetry row per step, and when the setup card ends sends Michael one
+ *  request, from the app (system), never twice. */
+ipcMain.handle('firstDay:step', (_evt, step: unknown, detail: unknown) => {
+  if (!isFirstDayStep(step)) return { ok: false };
+  return recordFirstDayStep({
+    read: () => readConfig().firstDay,
+    write: (next) => { writeConfig({ firstDay: next }); },
+    log: (s, d) => pulseTelemetry.record({ agentId: null, kind: 'first-day', ts: Date.now(), ...(d.ms !== undefined ? { value: d.ms } : {}), attrs: { step: s, ...(d.reason ? { reason: d.reason } : {}) } }),
+    send: () => {
+      if (!hive.enabled()) throw new Error('hive disabled (no harnessHome)');
+      const reg = hive.registry();
+      const team = Object.entries(reg.agents ?? {})
+        .filter(([id, a]) => id !== reg.godId && id !== MICHAEL_ID && !a?.isGod && !a?.isAssistant && !a?.archived)
+        .map(([id, a]) => ({ name: (typeof a?.name === 'string' && a.name.trim()) || id, role: typeof a?.role === 'string' && a.role.trim() ? a.role.trim() : undefined }));
+      const req = firstMinuteRequest(team);
+      hive.send({ to: MICHAEL_ID, act: 'request', subject: req.subject, body: req.body }, 'system');
+    },
+    now: () => Date.now()
+  }, step, cleanDetail(detail));
 });
 /** The digest an answer is recorded by: its question and answer, word for word. */
 function answerDigest(q: string, a: string): string {

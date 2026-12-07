@@ -1,6 +1,7 @@
 import type { StoppedMember } from '../shared/agentExit';
 import type { DegradedNotice } from '../shared/degradedNotices';
 import type { Period } from '../shared/teamPerformance';
+import type { FirstDayDetail, FirstDayRecord, FirstDayStep } from '../shared/firstDay';
 import type { JobRun, RunSuggestion } from '../shared/runCompare';
 import type { HeldRow } from '../shared/heldRecord';
 import type { LearnedNote } from '../shared/teamLearning';
@@ -276,6 +277,9 @@ export interface HarnessConfig {
   /** Set once the pack's First task text was taken out of existing team
    *  members' Work styles (docs/designs/first-task-card.md, D1). */
   firstTasksRemoved?: boolean;
+  /** A new office's first day (docs/designs/first-launch-setup.md): setup
+   *  writes started, main records each step. Per office. */
+  firstDay?: FirstDayRecord;
   /** Owner decisions on offered job description updates (shared/workStyleUpdates.ts). */
   workStyleUpdatesDecided?: Record<string, 'use' | 'keep'>;
   harnessHome: string | null;
@@ -829,6 +833,9 @@ const api = {
   /** Persist a hire/job role to hive registry.json + identity.md (no respawn). */
   hivePatchAgentRole: (id: string, role: string): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('hive:patchAgentRole', id, role),
+  /** A new office's first day: record a step (main/firstDay.ts). */
+  firstDayStep: (step: FirstDayStep, detail?: FirstDayDetail): Promise<{ ok: boolean; record?: FirstDayRecord }> =>
+    ipcRenderer.invoke('firstDay:step', step, detail ?? {}),
   /** A hire's first task: its card, and a request to Michael to hand it out.
    *  Once per hire; `sent` is false when there was nothing to send, and `ok`
    *  is false when the card could not go on the board, so the words are kept. With
@@ -851,6 +858,10 @@ const api = {
     ipcRenderer.invoke('hive:clearedState', id),
   /** Undo a clear: restart the agent into its earlier conversation. */
   restoreConversation: (id: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('agent:restoreConversation', id),
+  /** Copies files the owner attached into the folder of the agent they go to. */
+  copyOwnerFiles: (agentId: string, files: Array<{ path: string; name: string }>): Promise<
+    { ok: true; files: Array<{ path: string; name: string }>; failed: string[] } | { ok: false }
+  > => ipcRenderer.invoke('ownerFiles:copy', agentId, files),
   /** Keep the owner's Ask me answer as an owner note for the raising agent's memory. */
   hiveRememberOwnerAnswer: (p: { agentId: string; task: string; taskId: string; q: string; a: string }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke('hive:rememberOwnerAnswer', p),

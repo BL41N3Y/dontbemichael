@@ -12,7 +12,7 @@ const path = require('node:path');
 
 test('the memory note comes before the request to Michael', () => {
   const tab = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/src/components/AskMeTab.tsx'), 'utf8');
-  const fn = tab.slice(tab.indexOf('const sendAnswer = async'), tab.indexOf('setSending(null);', tab.indexOf('const sendAnswer = async')));
+  const fn = tab.slice(tab.indexOf('const sendAnswer = async'), tab.indexOf('return onCard;', tab.indexOf('const sendAnswer = async')));
   const patched = fn.indexOf('updateNeedsYouTasks(() => next);');
   const note = fn.indexOf('await window.cth.hiveRememberOwnerAnswer(');
   const request = fn.indexOf('await window.cth.hiveSend(');
