@@ -1846,6 +1846,7 @@
     "doing": "Doing {{count}}",
     "forYou": "{{count}} for you",
     "nothingNow": "Nothing right now",
+    "noDetailsYet": "No details yet",
     "noOwner": "Nobody yet",
     "mailboxBroken": "Password stopped working",
     "whatsappBroken": "WhatsApp stopped working",
