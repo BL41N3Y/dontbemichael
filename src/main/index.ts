@@ -5595,12 +5595,13 @@ ipcMain.handle('agent:restoreConversation', (_evt, id: unknown) => {
   return { ok: true };
 });
 /** The owner's Ask me answer, kept as an owner note for the raising agent's memory (ownerNotes.ts). */
-/** Files the owner attached to an Ask me answer, copied into the asking
- *  member's own folder first (owner, 2026-12-07): a member reads only its own
- *  folders, so the answer names the copies, not the owner's Dropbox paths.
- *  No folder yet (a member not started): ok false, and the answer keeps the
- *  owner's own paths. */
-ipcMain.handle('askMe:ownerFiles', (_evt, agentId: unknown, files: unknown) => {
+/** Files the owner attached, copied into the folder of the agent they are for
+ *  before the message goes (owner, 2026-12-07): an Ask me answer's go to the
+ *  member who asked, Talk to Michael's to Michael. A member reads only its
+ *  own folders, and Michael hands on only files from his, so the message
+ *  names the copies, not the owner's Dropbox paths. No folder yet (an agent
+ *  not started): ok false, and the message keeps the owner's own paths. */
+ipcMain.handle('ownerFiles:copy', (_evt, agentId: unknown, files: unknown) => {
   if (typeof agentId !== 'string' || !Array.isArray(files)) return { ok: false as const };
   const list = files
     .filter((f): f is { path: string; name: string } => !!f && typeof (f as { path?: unknown }).path === 'string' && typeof (f as { name?: unknown }).name === 'string')

@@ -859,10 +859,10 @@ const api = {
   /** Undo a clear: restart the agent into its earlier conversation. */
   restoreConversation: (id: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('agent:restoreConversation', id),
   /** Keep the owner's Ask me answer as an owner note for the raising agent's memory. */
-  /** Copies files attached to an Ask me answer into the asking member's folder. */
-  askMeOwnerFiles: (agentId: string, files: Array<{ path: string; name: string }>): Promise<
+  /** Copies files the owner attached into the folder of the agent they go to. */
+  copyOwnerFiles: (agentId: string, files: Array<{ path: string; name: string }>): Promise<
     { ok: true; files: Array<{ path: string; name: string }>; failed: string[] } | { ok: false }
-  > => ipcRenderer.invoke('askMe:ownerFiles', agentId, files),
+  > => ipcRenderer.invoke('ownerFiles:copy', agentId, files),
   hiveRememberOwnerAnswer: (p: { agentId: string; task: string; taskId: string; q: string; a: string }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke('hive:rememberOwnerAnswer', p),
   hiveMemory: (id: string): Promise<string> => ipcRenderer.invoke('hive:memory', id),

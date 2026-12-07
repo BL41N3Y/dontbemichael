@@ -65,12 +65,22 @@ test('the Ask me answer names the copies, held by the member doing the work', ()
   // Value: protects=the answer text carries the member readable paths, and a failed copy holds the answer; fails_when=the text is built from the owner's paths or a failure sends anyway; why_new=owner 2026-12-07; seam=source pins
   const tab = read('src/renderer/src/components/AskMeTab.tsx');
   assert.match(tab, /const holder = raiser === MICHAEL_ID && worker \? worker : raiser;/);
-  assert.match(tab, /await window\.cth\.askMeOwnerFiles\(holder, files\)/);
+  assert.match(tab, /await window\.cth\.copyOwnerFiles\(holder, files\)/);
   assert.match(tab, /if \(copied\.ok && copied\.failed\.length\) \{\s*setFilesFailed\(\{ key: row\.key, names: copied\.failed \}\);\s*setSending\(null\);\s*return false;/);
   assert.match(tab, /if \(copied\.ok\) given = copied\.files;\s*\}\s*const text = withAttachments\(words, given\);/);
   const main = read('src/main/index.ts');
-  assert.match(main, /ipcMain\.handle\('askMe:ownerFiles'/);
+  assert.match(main, /ipcMain\.handle\('ownerFiles:copy'/);
   assert.match(main, /const keys = new Set\(credentialFiles\(\)\.map\(\(f\) => resolve\(f\)\)\);/);
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
   assert.doesNotMatch(en.askMe.filesNotCopied, /[–—]| - /);
+});
+
+test('Talk to Michael copies attached files into his folder, and he hands them on with the message', () => {
+  // Value: protects=a file the owner gives Michael from Dropbox reaches the member he hands the work to; fails_when=the message names the owner's paths, a failed copy sends anyway, or Michael passes paths alone; why_new=owner 2026-12-07; seam=source pins
+  const send = read('src/renderer/src/shell/ownerSend.ts');
+  assert.match(send, /const copied = await window\.cth\.copyOwnerFiles\(godId, attachments\)/);
+  assert.match(send, /if \(copied\.ok && copied\.failed\.length\) return false;\s*if \(copied\.ok\) given = copied\.files;\s*\}\s*const body = withAttachments\(text, given\);/);
+  const hive = read('src/main/hive.ts');
+  assert.match(hive, /Files the owner attaches reach you as "Attached files:" lines, copied into the From the owner folder in your folder, which no team member can open: when you hand work that needs them to a team member, send the files with that message, "file" set to the file\\'s full path/);
+  assert.match(hive, /Never pass the paths alone\./);
 });

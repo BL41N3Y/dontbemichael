@@ -25,7 +25,17 @@ const COMMANDS: ReadonlySet<string> = new Set([
  * composer keeps the draft.
  */
 export async function sendToMichael(godId: string, text: string, attachments: Array<{ path: string; name: string }>, reply?: { inReplyTo: string; conversation: string }): Promise<boolean> {
-  const body = withAttachments(text, attachments);
+  // Attached files are copied into Michael's folder first and the message
+  // names the copies (owner, 2026-12-07): he hands on only files from his own
+  // folder, and a member can't open a Dropbox path. A file that can't be
+  // copied keeps the draft; with no folder yet the owner's paths go as before.
+  let given = attachments;
+  if (attachments.length) {
+    const copied = await window.cth.copyOwnerFiles(godId, attachments).catch(() => ({ ok: false as const }));
+    if (copied.ok && copied.failed.length) return false;
+    if (copied.ok) given = copied.files;
+  }
+  const body = withAttachments(text, given);
   const { enqueueMessage, setDock } = useStore.getState();
   if (!reply && ownerComposeTarget(text, COMMANDS) === 'terminal' && !attachments.length) {
     enqueueMessage(godId, body);

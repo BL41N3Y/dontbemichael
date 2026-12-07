@@ -20,6 +20,7 @@ Don't Be Michael keeps its own version line, starting at 0.0.1.
 - **Needs you says once why answers wait** while the office opens, instead of twice.
 - **The top bar's tabs give way first** at the smallest window size, so the opening pill never covers a tab.
 - **Files attached to an Ask me answer reach the member who asked**, wherever you keep them: the app copies each one into that member's "From the owner" folder and the answer names the copies. Before, a file in Dropbox or Downloads was out of the member's reach. If a file can't be copied, the answer waits and says which one.
+- **Files you attach in Talk to Michael reach the member he hands the work to**: the app copies them into Michael's "From the owner" folder, and he now sends them on with the work, so they land in the member's "From teammates" folder. Before, a member got only a Dropbox path it couldn't open.
 
 ## [0.5.3] (2026-12-06)
 

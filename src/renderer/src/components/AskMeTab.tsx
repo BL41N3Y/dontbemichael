@@ -364,7 +364,7 @@ export function AskMeTab() {
     const holder = raiser === MICHAEL_ID && worker ? worker : raiser;
     let given = files;
     if (files.length) {
-      const copied = await window.cth.askMeOwnerFiles(holder, files).catch(() => ({ ok: false as const }));
+      const copied = await window.cth.copyOwnerFiles(holder, files).catch(() => ({ ok: false as const }));
       if (copied.ok && copied.failed.length) {
         setFilesFailed({ key: row.key, names: copied.failed });
         setSending(null);
