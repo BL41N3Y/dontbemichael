@@ -41,8 +41,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.5.3: the office floor says who made it.** By Vivek sits on the platform's left side,
-> mirroring the GAACC AI Labs mark; click it to open vivekkumar.ai.
+> **New in 0.5.4: a new office shows itself setting up.** A checklist card shows Michael and the
+> team clocking in, schedules set and first tasks handed out, then a short tour of the office.
 
 ## Contents
 

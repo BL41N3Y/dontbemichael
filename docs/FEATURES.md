@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.5.3). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.5.4). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -373,6 +373,20 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.5.4 (2026-12-07)
+- A new office's first launch shows what it is setting up: a checklist card with Michael in, the
+  team in, schedules set and first tasks handed out, then "All set". A member who did not start
+  shows with Try again, and the card always ends. A three step tour follows, once per office, and
+  Michael leaves a "Your first minute" report on Needs you.
+- Files attached to an Ask me answer or in Talk to Michael are copied into the member's own
+  "From the owner" folder, and Michael sends them on with the work. Keys, login files and the
+  app's private files are never copied.
+- The team fills the business dictionary: the message rules show the format, Michael points
+  members to it and never puts the app's own workings on Needs you, and an office the first ask
+  left empty is asked once more.
+- A busy member's floor card reads "No details yet"; Needs you's answer box says a question goes
+  there too; a Michael whose engine never started gets his own card with Start again.
 
 ### 0.5.3 (2026-12-06)
 - The office floor says who made it: By Vivek is lettered small on the platform's left side,

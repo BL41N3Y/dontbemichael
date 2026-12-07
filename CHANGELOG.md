@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
-## [Unreleased]
+## [0.5.4] (2026-12-07)
 
 ### Added
 - **A new office shows itself setting up.** On its first launch the opening card becomes a checklist of what the office is really doing: Michael clocking in, the team clocking in, schedules set and first tasks handed out, then "All set". The top bar says "Setting up" until it ends. A team member who did not start shows on the card with Try again.
