@@ -1,0 +1,9 @@
+.git
+node_modules
+out
+dist
+blog
+landing-remotion
+prototypes
+branding/archive
+docs/media
